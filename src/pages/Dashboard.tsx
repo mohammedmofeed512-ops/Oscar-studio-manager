@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Briefcase, CheckCircle, Clock, DollarSign, Users, TrendingUp, MessageSquare } from 'lucide-react';
+import { Briefcase, CheckCircle, Clock, DollarSign, Users, TrendingUp, MessageSquare, Target } from 'lucide-react';
 import LoadingSpinner from '../components/LoadingSpinner';
 
 export default function Dashboard() {
@@ -13,6 +13,9 @@ export default function Dashboard() {
     teamCount: 0,
   });
   const [recentUpdates, setRecentUpdates] = useState<any[]>([]);
+  const [goals, setGoals] = useState<any>(null);
+  const [projectsByCategory, setProjectsByCategory] = useState({ wedding: 0, content: 0, commercial: 0, charity: 0 });
+  const [monthlyRevenue, setMonthlyRevenue] = useState(0);
 
   useEffect(() => {
     fetchData();
@@ -20,12 +23,15 @@ export default function Dashboard() {
 
   const fetchData = async () => {
     try {
-      const [projectsRes, tasksRes, expensesRes, teamRes, updatesRes] = await Promise.all([
+      const now = new Date();
+      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const [projectsRes, tasksRes, expensesRes, teamRes, updatesRes, goalsRes] = await Promise.all([
         fetch('/api/projects'),
         fetch('/api/tasks'),
         fetch('/api/expenses'),
         fetch('/api/team'),
         fetch('/api/updates/recent'),
+        fetch(`/api/goals/${currentMonth}`),
       ]);
 
       const projects = await projectsRes.json();
@@ -33,9 +39,21 @@ export default function Dashboard() {
       const expenses = await expensesRes.json();
       const team = await teamRes.json();
       const updates = await updatesRes.json();
+      const goalsData = await goalsRes.json();
 
       const totalRevenue = projects.reduce((sum: number, p: any) => sum + Number(p.budget || 0), 0);
       const completedTasks = tasks.filter((t: any) => t.status === 'done').length;
+
+      const catCounts = { wedding: 0, content: 0, commercial: 0, charity: 0 };
+      const monthlyProjects = projects.filter((p: any) => p.date && p.date.startsWith(currentMonth));
+      monthlyProjects.forEach((p: any) => {
+        if (p.category === 'wedding') catCounts.wedding++;
+        else if (p.category === 'content') catCounts.content++;
+        else if (p.category === 'commercial') catCounts.commercial++;
+        else if (p.category === 'charity') catCounts.charity++;
+      });
+      setProjectsByCategory(catCounts);
+      setMonthlyRevenue(monthlyProjects.reduce((sum: number, p: any) => sum + Number(p.budget || 0), 0));
 
       setStats({
         totalProjects: projects.length,
@@ -43,6 +61,10 @@ export default function Dashboard() {
         totalRevenue,
         teamCount: team.length,
       });
+
+      if (goalsData && goalsData.month) {
+        setGoals(goalsData);
+      }
 
       setRecentUpdates(updates);
     } catch (err) {
@@ -84,6 +106,48 @@ export default function Dashboard() {
           color="yellow"
         />
       </div>
+
+      {goals && (
+        <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+          <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+            <Target className="w-5 h-5 text-emerald-600" />
+            نسبة تحقيق الأهداف — {new Date().toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' })}
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+            <GoalProgressCard
+              label="الهدف المالي"
+              actual={monthlyRevenue}
+              target={goals.revenue_target || 0}
+              unit="₪"
+              color="emerald"
+            />
+            <GoalProgressCard
+              label="الأعراس"
+              actual={projectsByCategory.wedding}
+              target={goals.target_wedding || 0}
+              color="pink"
+            />
+            <GoalProgressCard
+              label="صناعة المحتوى"
+              actual={projectsByCategory.content}
+              target={goals.target_content || 0}
+              color="blue"
+            />
+            <GoalProgressCard
+              label="التجاري"
+              actual={projectsByCategory.commercial}
+              target={goals.target_commercial || 0}
+              color="amber"
+            />
+            <GoalProgressCard
+              label="الخيري"
+              actual={projectsByCategory.charity}
+              target={goals.target_charity || 0}
+              color="purple"
+            />
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 bg-white p-6 rounded-xl shadow-sm border border-gray-100">
@@ -165,6 +229,38 @@ function StatCard({ title, value, icon: Icon, color }: any) {
       <div className={`p-3 rounded-lg ${theme.bg} ${theme.text}`}>
         <Icon className="w-6 h-6" />
       </div>
+    </div>
+  );
+}
+
+function GoalProgressCard({ label, actual, target, unit, color }: { label: string; actual: number; target: number; unit?: string; color: string }) {
+  const percentage = target > 0 ? Math.min(Math.round((actual / target) * 100), 100) : 0;
+  const overTarget = target > 0 && actual > target;
+
+  const colorMap: any = {
+    emerald: { bg: 'bg-emerald-50', bar: 'bg-emerald-500', text: 'text-emerald-700', light: 'text-emerald-600', track: 'bg-emerald-100' },
+    pink: { bg: 'bg-pink-50', bar: 'bg-pink-500', text: 'text-pink-700', light: 'text-pink-600', track: 'bg-pink-100' },
+    blue: { bg: 'bg-blue-50', bar: 'bg-blue-500', text: 'text-blue-700', light: 'text-blue-600', track: 'bg-blue-100' },
+    amber: { bg: 'bg-amber-50', bar: 'bg-amber-500', text: 'text-amber-700', light: 'text-amber-600', track: 'bg-amber-100' },
+    purple: { bg: 'bg-purple-50', bar: 'bg-purple-500', text: 'text-purple-700', light: 'text-purple-600', track: 'bg-purple-100' },
+  };
+  const c = colorMap[color] || colorMap.emerald;
+
+  const formatVal = (v: number) => unit ? `${v.toLocaleString()} ${unit}` : String(v);
+
+  return (
+    <div className={`${c.bg} rounded-xl p-4 border border-gray-100`}>
+      <p className={`text-xs font-semibold ${c.light} mb-2`}>{label}</p>
+      <div className="flex items-end justify-between mb-2">
+        <p className={`text-2xl font-bold ${c.text}`}>{percentage}%</p>
+        {overTarget && <span className="text-[10px] font-bold text-green-600 bg-green-100 px-1.5 py-0.5 rounded-full">تجاوز!</span>}
+      </div>
+      <div className={`w-full ${c.track} rounded-full h-2 mb-2`}>
+        <div className={`${c.bar} h-2 rounded-full transition-all duration-500`} style={{ width: `${percentage}%` }} />
+      </div>
+      <p className="text-[11px] text-gray-500">
+        {formatVal(actual)} / {formatVal(target)}
+      </p>
     </div>
   );
 }
