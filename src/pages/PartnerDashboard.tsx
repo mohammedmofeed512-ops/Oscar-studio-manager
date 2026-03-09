@@ -6,7 +6,7 @@ import Toast from '@/components/Toast';
 import {
   Briefcase, Calendar, CheckCircle, XCircle, AlertTriangle,
   Plus, ChevronRight, ChevronLeft, Video, Megaphone, FileText,
-  Clock, DollarSign, Eye, X, ListChecks
+  Clock, Eye, X, ListChecks, Pencil
 } from 'lucide-react';
 
 type CalendarItem = {
@@ -51,9 +51,16 @@ export default function PartnerDashboard() {
   const [selectedDetailItem, setSelectedDetailItem] = useState<any>(null);
   const [detailType, setDetailType] = useState<'task' | 'ad' | 'reel'>('task');
 
+  const [editingItem, setEditingItem] = useState<any>(null);
+  const [editType, setEditType] = useState<'task' | 'ad' | 'reel'>('task');
+
   const [taskForm, setTaskForm] = useState({ title: '', project_id: '', due_date: '', description: '', content_type: '' });
   const [adForm, setAdForm] = useState({ project_id: '', platform: '', budget: '', start_date: '', end_date: '', notes: '' });
   const [reelForm, setReelForm] = useState({ project_id: '', title: '', shoot_date: '', publish_date: '', notes: '' });
+
+  const [editTaskForm, setEditTaskForm] = useState({ title: '', due_date: '', description: '', content_type: '' });
+  const [editAdForm, setEditAdForm] = useState({ platform: '', budget: '', start_date: '', end_date: '', notes: '' });
+  const [editReelForm, setEditReelForm] = useState({ title: '', shoot_date: '', publish_date: '', notes: '' });
 
   const fetchData = async () => {
     try {
@@ -218,6 +225,75 @@ export default function PartnerDashboard() {
     }
   };
 
+  const openEditTask = (task: any) => {
+    setEditType('task');
+    setEditingItem(task);
+    setEditTaskForm({ title: task.title || '', due_date: task.due_date || '', description: task.description || '', content_type: task.content_type || '' });
+  };
+
+  const openEditAd = (ad: any) => {
+    setEditType('ad');
+    setEditingItem(ad);
+    setEditAdForm({ platform: ad.platform || '', budget: String(ad.budget ?? ''), start_date: ad.start_date || '', end_date: ad.end_date || '', notes: ad.notes || '' });
+  };
+
+  const openEditReel = (reel: any) => {
+    setEditType('reel');
+    setEditingItem(reel);
+    setEditReelForm({ title: reel.title || '', shoot_date: reel.shoot_date || '', publish_date: reel.publish_date || '', notes: reel.notes || '' });
+  };
+
+  const handleEditTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await fetch(`/api/tasks/${editingItem.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(editTaskForm)
+      });
+      if (!res.ok) throw new Error('Failed');
+      setToast({ message: 'تم تعديل المهمة بنجاح', type: 'success' });
+      setEditingItem(null);
+      await fetchData();
+    } catch {
+      setToast({ message: 'حدث خطأ أثناء تعديل المهمة', type: 'error' });
+    }
+  };
+
+  const handleEditAd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await fetch(`/api/sponsored-ads/${editingItem.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...editAdForm, budget: parseFloat(editAdForm.budget) })
+      });
+      if (!res.ok) throw new Error('Failed');
+      setToast({ message: 'تم تعديل الإعلان بنجاح', type: 'success' });
+      setEditingItem(null);
+      await fetchData();
+    } catch {
+      setToast({ message: 'حدث خطأ أثناء تعديل الإعلان', type: 'error' });
+    }
+  };
+
+  const handleEditReel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await fetch(`/api/reels-schedule/${editingItem.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(editReelForm)
+      });
+      if (!res.ok) throw new Error('Failed');
+      setToast({ message: 'تم تعديل الريلز بنجاح', type: 'success' });
+      setEditingItem(null);
+      await fetchData();
+    } catch {
+      setToast({ message: 'حدث خطأ أثناء تعديل الريلز', type: 'error' });
+    }
+  };
+
   const monthNames = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
   const dayNames = ['سبت', 'أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة'];
 
@@ -250,7 +326,7 @@ export default function PartnerDashboard() {
         </h2>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <StatCard label="المشاريع" value={projects.length} icon={Briefcase} color="bg-indigo-500" />
         <StatCard label="المهام" value={tasks.length} icon={ListChecks} color="bg-blue-500" />
         <StatCard label="الإعلانات" value={ads.length} icon={Megaphone} color="bg-purple-500" />
@@ -264,7 +340,7 @@ export default function PartnerDashboard() {
               key={tab.key}
               onClick={() => setActiveTab(tab.key)}
               className={cn(
-                "flex items-center gap-2 px-5 py-3.5 text-sm font-medium border-b-2 whitespace-nowrap transition-colors",
+                "flex items-center gap-2 px-5 py-3 text-sm font-medium border-b-2 whitespace-nowrap transition-colors",
                 activeTab === tab.key
                   ? "border-indigo-600 text-indigo-600 bg-indigo-50/50"
                   : "border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50"
@@ -276,23 +352,23 @@ export default function PartnerDashboard() {
           ))}
         </div>
 
-        <div className="p-4 md:p-6">
+        <div className="p-4 md:p-5">
           {activeTab === 'calendar' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between mb-4">
-                <button onClick={nextMonth} className="p-2 hover:bg-gray-100 rounded-lg"><ChevronRight className="w-5 h-5" /></button>
-                <h3 className="text-lg font-bold text-gray-900">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between mb-2">
+                <button onClick={nextMonth} className="p-1.5 hover:bg-gray-100 rounded-lg"><ChevronRight className="w-4 h-4" /></button>
+                <h3 className="text-sm font-bold text-gray-900">
                   {monthNames[currentMonth.getMonth()]} {currentMonth.getFullYear()}
                 </h3>
-                <button onClick={prevMonth} className="p-2 hover:bg-gray-100 rounded-lg"><ChevronLeft className="w-5 h-5" /></button>
+                <button onClick={prevMonth} className="p-1.5 hover:bg-gray-100 rounded-lg"><ChevronLeft className="w-4 h-4" /></button>
               </div>
 
-              <div className="grid grid-cols-7 gap-1">
+              <div className="grid grid-cols-7 gap-0.5">
                 {dayNames.map(day => (
-                  <div key={day} className="text-center text-xs font-bold text-gray-500 py-2">{day}</div>
+                  <div key={day} className="text-center text-[10px] font-bold text-gray-400 py-1">{day}</div>
                 ))}
                 {calendarDays.map((day, i) => {
-                  if (day === null) return <div key={`pad-${i}`} className="h-20" />;
+                  if (day === null) return <div key={`pad-${i}`} className="h-14" />;
                   const dayItems = getItemsForDay(day);
                   const dateStr = `${currentMonth.getFullYear()}-${String(currentMonth.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                   const isSelected = selectedDate === dateStr;
@@ -302,24 +378,24 @@ export default function PartnerDashboard() {
                       key={day}
                       onClick={() => setSelectedDate(isSelected ? null : dateStr)}
                       className={cn(
-                        "h-20 md:h-24 border rounded-lg p-1 text-right flex flex-col transition-all",
-                        isSelected ? "border-indigo-400 bg-indigo-50 ring-2 ring-indigo-200" :
+                        "h-14 border rounded p-0.5 text-right flex flex-col transition-all",
+                        isSelected ? "border-indigo-400 bg-indigo-50 ring-1 ring-indigo-200" :
                         isToday ? "border-indigo-200 bg-indigo-50/30" :
                         "border-gray-100 hover:border-gray-300 hover:bg-gray-50"
                       )}
                     >
                       <span className={cn(
-                        "text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full",
-                        isToday ? "bg-indigo-600 text-white" : "text-gray-700"
+                        "text-[10px] font-bold w-5 h-5 flex items-center justify-center rounded-full mx-auto",
+                        isToday ? "bg-indigo-600 text-white" : "text-gray-600"
                       )}>{day}</span>
-                      <div className="flex-1 flex flex-col gap-0.5 mt-0.5 overflow-hidden">
-                        {dayItems.slice(0, 3).map(item => (
-                          <div key={`${item.type}-${item.id}`} className={cn("text-[9px] md:text-[10px] px-1 rounded truncate text-white font-medium", typeConfig[item.type].color)}>
+                      <div className="flex-1 flex flex-col gap-px overflow-hidden">
+                        {dayItems.slice(0, 2).map(item => (
+                          <div key={`${item.type}-${item.id}`} className={cn("text-[7px] md:text-[8px] px-0.5 rounded truncate text-white font-medium leading-tight", typeConfig[item.type].color)}>
                             {item.title}
                           </div>
                         ))}
-                        {dayItems.length > 3 && (
-                          <span className="text-[9px] text-gray-500 text-center">+{dayItems.length - 3}</span>
+                        {dayItems.length > 2 && (
+                          <span className="text-[7px] text-gray-400 text-center">+{dayItems.length - 2}</span>
                         )}
                       </div>
                     </button>
@@ -327,34 +403,45 @@ export default function PartnerDashboard() {
                 })}
               </div>
 
+              <div className="flex items-center gap-3 text-[10px] text-gray-400 pt-1">
+                <span className="flex items-center gap-1"><span className="w-2 h-2 bg-blue-500 rounded" /> مهام</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 bg-purple-500 rounded" /> إعلانات</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 bg-pink-500 rounded" /> ريلز</span>
+              </div>
+
               {selectedDate && (
-                <div className="mt-4 bg-gray-50 rounded-xl p-4 border border-gray-200">
-                  <h4 className="font-bold text-gray-900 mb-3 flex items-center gap-2">
+                <div className="bg-gray-50 rounded-xl p-3 border border-gray-200">
+                  <h4 className="font-bold text-gray-900 mb-2 flex items-center gap-2 text-sm">
                     <Calendar className="w-4 h-4 text-indigo-600" />
                     {selectedDate}
                   </h4>
                   {getSelectedDateItems().length === 0 ? (
-                    <p className="text-gray-500 text-sm text-center py-4">لا توجد عناصر في هذا اليوم</p>
+                    <p className="text-gray-500 text-sm text-center py-3">لا توجد عناصر في هذا اليوم</p>
                   ) : (
-                    <div className="space-y-3">
-                      {getSelectedDateItems().map(item => (
-                        <CalendarItemCard
-                          key={`${item.type}-${item.id}`}
-                          item={item}
-                          typeConfig={typeConfig}
-                          onApprove={(approval) => updateApproval(item.type, item.id, approval)}
-                        />
-                      ))}
+                    <div className="space-y-2">
+                      {getSelectedDateItems().map(item => {
+                        const fullItem = item.type === 'task' ? tasks.find(t => t.id === item.id)
+                          : item.type === 'ad' ? ads.find(a => a.id === item.id)
+                          : reels.find(r => r.id === item.id);
+                        return (
+                          <CalendarItemCard
+                            key={`${item.type}-${item.id}`}
+                            item={item}
+                            typeConfig={typeConfig}
+                            onApprove={(approval) => updateApproval(item.type, item.id, approval)}
+                            onEdit={() => {
+                              if (!fullItem) return;
+                              if (item.type === 'task') openEditTask(fullItem);
+                              else if (item.type === 'ad') openEditAd(fullItem);
+                              else openEditReel(fullItem);
+                            }}
+                          />
+                        );
+                      })}
                     </div>
                   )}
                 </div>
               )}
-
-              <div className="flex items-center gap-4 mt-4 text-xs text-gray-500">
-                <span className="flex items-center gap-1"><span className="w-3 h-3 bg-blue-500 rounded" /> مهام</span>
-                <span className="flex items-center gap-1"><span className="w-3 h-3 bg-purple-500 rounded" /> إعلانات</span>
-                <span className="flex items-center gap-1"><span className="w-3 h-3 bg-pink-500 rounded" /> ريلز</span>
-              </div>
             </div>
           )}
 
@@ -380,6 +467,7 @@ export default function PartnerDashboard() {
                       approval={task.client_approval || 'pending'}
                       onApprove={(v) => updateApproval('task', task.id, v)}
                       onView={() => { setSelectedDetailItem(task); setDetailType('task'); }}
+                      onEdit={() => openEditTask(task)}
                       extra={task.description}
                     />
                   ))}
@@ -411,6 +499,7 @@ export default function PartnerDashboard() {
                       approval={ad.client_approval || 'pending'}
                       onApprove={(v) => updateApproval('ad', ad.id, v)}
                       onView={() => { setSelectedDetailItem(ad); setDetailType('ad'); }}
+                      onEdit={() => openEditAd(ad)}
                       extra={ad.notes}
                     />
                   ))}
@@ -441,6 +530,7 @@ export default function PartnerDashboard() {
                       approval={reel.client_approval || 'pending'}
                       onApprove={(v) => updateApproval('reel', reel.id, v)}
                       onView={() => { setSelectedDetailItem(reel); setDetailType('reel'); }}
+                      onEdit={() => openEditReel(reel)}
                       extra={reel.notes}
                       shootDate={reel.shoot_date}
                     />
@@ -554,6 +644,90 @@ export default function PartnerDashboard() {
         </Modal>
       )}
 
+      {editingItem && editType === 'task' && (
+        <Modal title="تعديل المهمة" onClose={() => setEditingItem(null)}>
+          <form onSubmit={handleEditTask} className="space-y-4">
+            <FormField label="عنوان المهمة">
+              <input type="text" required className="form-input" value={editTaskForm.title} onChange={e => setEditTaskForm({...editTaskForm, title: e.target.value})} />
+            </FormField>
+            <FormField label="نوع المحتوى">
+              <select className="form-input" value={editTaskForm.content_type} onChange={e => setEditTaskForm({...editTaskForm, content_type: e.target.value})}>
+                <option value="">اختر النوع</option>
+                <option value="post">منشور</option>
+                <option value="story">ستوري</option>
+                <option value="reel">ريلز</option>
+                <option value="carousel">كاروسيل</option>
+                <option value="video">فيديو</option>
+                <option value="design">تصميم</option>
+              </select>
+            </FormField>
+            <FormField label="تاريخ التسليم">
+              <input type="date" className="form-input" value={editTaskForm.due_date} onChange={e => setEditTaskForm({...editTaskForm, due_date: e.target.value})} />
+            </FormField>
+            <FormField label="الوصف">
+              <textarea className="form-input" rows={3} value={editTaskForm.description} onChange={e => setEditTaskForm({...editTaskForm, description: e.target.value})} />
+            </FormField>
+            <ModalButtons onCancel={() => setEditingItem(null)} submitLabel="حفظ التعديلات" color="indigo" />
+          </form>
+        </Modal>
+      )}
+
+      {editingItem && editType === 'ad' && (
+        <Modal title="تعديل الإعلان" onClose={() => setEditingItem(null)}>
+          <form onSubmit={handleEditAd} className="space-y-4">
+            <FormField label="المنصة">
+              <select required className="form-input" value={editAdForm.platform} onChange={e => setEditAdForm({...editAdForm, platform: e.target.value})}>
+                <option value="">اختر المنصة</option>
+                <option value="Instagram">انستغرام</option>
+                <option value="Facebook">فيسبوك</option>
+                <option value="TikTok">تيك توك</option>
+                <option value="Google">جوجل</option>
+                <option value="Snapchat">سناب شات</option>
+                <option value="YouTube">يوتيوب</option>
+                <option value="Twitter">تويتر</option>
+              </select>
+            </FormField>
+            <FormField label="الميزانية (₪)">
+              <input type="number" required min="0" className="form-input" value={editAdForm.budget} onChange={e => setEditAdForm({...editAdForm, budget: e.target.value})} />
+            </FormField>
+            <div className="grid grid-cols-2 gap-4">
+              <FormField label="تاريخ البدء">
+                <input type="date" required className="form-input" value={editAdForm.start_date} onChange={e => setEditAdForm({...editAdForm, start_date: e.target.value})} />
+              </FormField>
+              <FormField label="تاريخ الانتهاء">
+                <input type="date" required className="form-input" value={editAdForm.end_date} onChange={e => setEditAdForm({...editAdForm, end_date: e.target.value})} />
+              </FormField>
+            </div>
+            <FormField label="ملاحظات">
+              <textarea className="form-input" rows={3} value={editAdForm.notes} onChange={e => setEditAdForm({...editAdForm, notes: e.target.value})} />
+            </FormField>
+            <ModalButtons onCancel={() => setEditingItem(null)} submitLabel="حفظ التعديلات" color="purple" />
+          </form>
+        </Modal>
+      )}
+
+      {editingItem && editType === 'reel' && (
+        <Modal title="تعديل الريلز" onClose={() => setEditingItem(null)}>
+          <form onSubmit={handleEditReel} className="space-y-4">
+            <FormField label="عنوان الريلز">
+              <input type="text" required className="form-input" value={editReelForm.title} onChange={e => setEditReelForm({...editReelForm, title: e.target.value})} />
+            </FormField>
+            <div className="grid grid-cols-2 gap-4">
+              <FormField label="تاريخ التصوير">
+                <input type="date" className="form-input" value={editReelForm.shoot_date} onChange={e => setEditReelForm({...editReelForm, shoot_date: e.target.value})} />
+              </FormField>
+              <FormField label="تاريخ النشر">
+                <input type="date" required className="form-input" value={editReelForm.publish_date} onChange={e => setEditReelForm({...editReelForm, publish_date: e.target.value})} />
+              </FormField>
+            </div>
+            <FormField label="ملاحظات وتفاصيل التنفيذ">
+              <textarea className="form-input" rows={4} value={editReelForm.notes} onChange={e => setEditReelForm({...editReelForm, notes: e.target.value})} />
+            </FormField>
+            <ModalButtons onCancel={() => setEditingItem(null)} submitLabel="حفظ التعديلات" color="pink" />
+          </form>
+        </Modal>
+      )}
+
       {selectedDetailItem && (
         <Modal title={detailType === 'task' ? 'تفاصيل المهمة' : detailType === 'ad' ? 'تفاصيل الإعلان' : 'تفاصيل الريلز'} onClose={() => setSelectedDetailItem(null)}>
           <div className="space-y-4">
@@ -587,7 +761,20 @@ export default function PartnerDashboard() {
               </>
             )}
             <div className="pt-4 border-t border-gray-200">
-              <p className="text-sm font-medium text-gray-700 mb-3">حالة الموافقة</p>
+              <div className="flex items-center justify-between mb-3">
+                <p className="text-sm font-medium text-gray-700">حالة الموافقة</p>
+                <button
+                  onClick={() => {
+                    setSelectedDetailItem(null);
+                    if (detailType === 'task') openEditTask(selectedDetailItem);
+                    else if (detailType === 'ad') openEditAd(selectedDetailItem);
+                    else openEditReel(selectedDetailItem);
+                  }}
+                  className="flex items-center gap-1 text-xs text-indigo-600 hover:text-indigo-800 font-medium"
+                >
+                  <Pencil className="w-3.5 h-3.5" /> تعديل
+                </button>
+              </div>
               <ApprovalBadge approval={selectedDetailItem.client_approval || 'pending'} />
               <div className="flex gap-2 mt-3">
                 {APPROVAL_OPTIONS.map(opt => (
@@ -614,13 +801,13 @@ export default function PartnerDashboard() {
 
 function StatCard({ label, value, icon: Icon, color }: { label: string; value: number; icon: any; color: string }) {
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-4 flex items-center gap-3">
-      <div className={cn("w-10 h-10 rounded-lg flex items-center justify-center text-white", color)}>
-        <Icon className="w-5 h-5" />
+    <div className="bg-white rounded-xl border border-gray-200 p-3 flex items-center gap-3">
+      <div className={cn("w-9 h-9 rounded-lg flex items-center justify-center text-white", color)}>
+        <Icon className="w-4 h-4" />
       </div>
       <div>
-        <p className="text-2xl font-bold text-gray-900">{value}</p>
-        <p className="text-xs text-gray-500">{label}</p>
+        <p className="text-xl font-bold text-gray-900">{value}</p>
+        <p className="text-[11px] text-gray-500">{label}</p>
       </div>
     </div>
   );
@@ -689,9 +876,9 @@ function ApprovalBadge({ approval }: { approval: string }) {
   return <span className={cn("px-3 py-1 rounded-full text-xs font-bold", badge.cls)}>{badge.label}</span>;
 }
 
-function ItemCard({ type, title, subtitle, date, dateTo, approval, onApprove, onView, extra, shootDate }: {
+function ItemCard({ type, title, subtitle, date, dateTo, approval, onApprove, onView, onEdit, extra, shootDate }: {
   type: 'task' | 'ad' | 'reel'; title: string; subtitle: string; date?: string; dateTo?: string;
-  approval: string; onApprove: (v: string) => void; onView: () => void; extra?: string; shootDate?: string;
+  approval: string; onApprove: (v: string) => void; onView: () => void; onEdit: () => void; extra?: string; shootDate?: string;
 }) {
   const typeConfig = {
     task: { icon: ListChecks, color: 'border-r-blue-500' },
@@ -726,9 +913,14 @@ function ItemCard({ type, title, subtitle, date, dateTo, approval, onApprove, on
         </div>
         <div className="flex flex-col items-end gap-2 shrink-0">
           <ApprovalBadge approval={approval} />
-          <button onClick={onView} className="text-xs text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
-            <Eye className="w-3.5 h-3.5" /> تفاصيل
-          </button>
+          <div className="flex items-center gap-2">
+            <button onClick={onEdit} className="text-xs text-amber-600 hover:text-amber-800 flex items-center gap-1">
+              <Pencil className="w-3.5 h-3.5" /> تعديل
+            </button>
+            <button onClick={onView} className="text-xs text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+              <Eye className="w-3.5 h-3.5" /> تفاصيل
+            </button>
+          </div>
         </div>
       </div>
       <div className="flex gap-2 mt-3 pt-3 border-t border-gray-100">
@@ -750,7 +942,7 @@ function ItemCard({ type, title, subtitle, date, dateTo, approval, onApprove, on
   );
 }
 
-function CalendarItemCard({ item, typeConfig, onApprove }: { item: CalendarItem; typeConfig: any; onApprove: (v: string) => void }) {
+function CalendarItemCard({ item, typeConfig, onApprove, onEdit }: { item: CalendarItem; typeConfig: any; onApprove: (v: string) => void; onEdit: () => void }) {
   const config = typeConfig[item.type];
   return (
     <div className="bg-white rounded-lg border border-gray-200 p-3">
@@ -764,7 +956,12 @@ function CalendarItemCard({ item, typeConfig, onApprove }: { item: CalendarItem;
             <p className="text-[10px] text-gray-500">{item.projectTitle} • {config.label}</p>
           </div>
         </div>
-        <ApprovalBadge approval={item.client_approval} />
+        <div className="flex items-center gap-2">
+          <button onClick={onEdit} className="text-xs text-amber-600 hover:text-amber-800 flex items-center gap-1">
+            <Pencil className="w-3 h-3" /> تعديل
+          </button>
+          <ApprovalBadge approval={item.client_approval} />
+        </div>
       </div>
       <div className="flex gap-2">
         {APPROVAL_OPTIONS.map(opt => (
