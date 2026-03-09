@@ -1,318 +1,796 @@
-import React, { useState, useEffect } from 'react';
-import {
-  Briefcase,
-  FolderOpen,
-  CheckCircle,
-  Clock,
-  ListTodo,
-  Package,
-  ChevronDown,
-  ChevronUp,
-  FileText,
-  DollarSign,
-  Calendar,
-  User,
-  AlertCircle
-} from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '@/context/AuthContext';
+import { cn } from '@/lib/utils';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
-import { cn } from '@/lib/utils';
+import {
+  Briefcase, Calendar, CheckCircle, XCircle, AlertTriangle,
+  Plus, ChevronRight, ChevronLeft, Video, Megaphone, FileText,
+  Clock, DollarSign, Eye, X, ListChecks
+} from 'lucide-react';
+
+type CalendarItem = {
+  id: number;
+  type: 'task' | 'ad' | 'reel';
+  title: string;
+  date: string;
+  projectId: number;
+  projectTitle: string;
+  client_approval: string;
+};
+
+const APPROVAL_OPTIONS = [
+  { value: 'approved', label: 'تمت الموافقة', icon: CheckCircle, cls: 'bg-green-100 text-green-700 border-green-200 hover:bg-green-200' },
+  { value: 'needs_edit', label: 'يحتاج تعديل', icon: AlertTriangle, cls: 'bg-yellow-100 text-yellow-700 border-yellow-200 hover:bg-yellow-200' },
+  { value: 'rejected', label: 'مرفوض', icon: XCircle, cls: 'bg-red-100 text-red-700 border-red-200 hover:bg-red-200' },
+];
+
+const APPROVAL_BADGES: Record<string, { label: string; cls: string }> = {
+  pending: { label: 'بانتظار الموافقة', cls: 'bg-gray-100 text-gray-600' },
+  approved: { label: 'تمت الموافقة', cls: 'bg-green-100 text-green-700' },
+  needs_edit: { label: 'يحتاج تعديل', cls: 'bg-yellow-100 text-yellow-700' },
+  rejected: { label: 'مرفوض', cls: 'bg-red-100 text-red-700' },
+};
 
 export default function PartnerDashboard() {
   const { userId } = useAuth();
   const [projects, setProjects] = useState<any[]>([]);
+  const [tasks, setTasks] = useState<any[]>([]);
+  const [ads, setAds] = useState<any[]>([]);
+  const [reels, setReels] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
-  const [expandedProject, setExpandedProject] = useState<string | null>(null);
-  const [projectTasks, setProjectTasks] = useState<Record<string, any[]>>({});
-  const [projectItems, setProjectItems] = useState<Record<string, any[]>>({});
+  const [activeTab, setActiveTab] = useState<'calendar' | 'content' | 'ads' | 'reels'>('calendar');
 
-  useEffect(() => {
-    fetchProjects();
-  }, [userId]);
+  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
-  const fetchProjects = async () => {
+  const [showAddTask, setShowAddTask] = useState(false);
+  const [showAddAd, setShowAddAd] = useState(false);
+  const [showAddReel, setShowAddReel] = useState(false);
+  const [selectedDetailItem, setSelectedDetailItem] = useState<any>(null);
+  const [detailType, setDetailType] = useState<'task' | 'ad' | 'reel'>('task');
+
+  const [taskForm, setTaskForm] = useState({ title: '', project_id: '', due_date: '', description: '', content_type: '' });
+  const [adForm, setAdForm] = useState({ project_id: '', platform: '', budget: '', start_date: '', end_date: '', notes: '' });
+  const [reelForm, setReelForm] = useState({ project_id: '', title: '', shoot_date: '', publish_date: '', notes: '' });
+
+  const fetchData = async () => {
     try {
-      setIsLoading(true);
-      const res = await fetch('/api/projects');
-      if (!res.ok) throw new Error('فشل في تحميل المشاريع');
-      const allProjects = await res.json();
-      const filtered = allProjects.filter((p: any) => p.partner_id === userId || p.partner_id === String(userId));
-      setProjects(filtered);
-      if (filtered.length > 0) {
-        setExpandedProject(filtered[0].id);
-        await loadProjectDetails(filtered[0].id);
+      const projRes = await fetch('/api/projects');
+      const allProjects = await projRes.json();
+      const myProjects = allProjects.filter((p: any) => p.partner_id == userId);
+      setProjects(myProjects);
+
+      if (myProjects.length === 0) {
+        setTasks([]);
+        setAds([]);
+        setReels([]);
+        setIsLoading(false);
+        return;
       }
+
+      const allTasks: any[] = [];
+      const allAds: any[] = [];
+      const allReels: any[] = [];
+
+      const tasksRes = await fetch('/api/tasks');
+      const allTasksData = await tasksRes.json();
+
+      for (const proj of myProjects) {
+        const projectTasks = allTasksData.filter((t: any) => t.project_id === proj.id);
+        projectTasks.forEach((t: any) => { t._projectTitle = proj.title; });
+        allTasks.push(...projectTasks);
+
+        const [adsRes, reelsRes] = await Promise.all([
+          fetch(`/api/projects/${proj.id}/sponsored-ads`),
+          fetch(`/api/projects/${proj.id}/reels-schedule`),
+        ]);
+        const adsData = await adsRes.json();
+        const reelsData = await reelsRes.json();
+        adsData.forEach((a: any) => { a._projectTitle = proj.title; a._projectId = proj.id; });
+        reelsData.forEach((r: any) => { r._projectTitle = proj.title; r._projectId = proj.id; });
+        allAds.push(...adsData);
+        allReels.push(...reelsData);
+      }
+
+      setTasks(allTasks);
+      setAds(allAds);
+      setReels(allReels);
     } catch (error) {
-      setToast({ message: 'حدث خطأ في تحميل المشاريع', type: 'error' });
+      console.error('Error fetching data:', error);
     } finally {
       setIsLoading(false);
     }
   };
 
-  const loadProjectDetails = async (projectId: string) => {
+  useEffect(() => { fetchData(); }, [userId]);
+
+  const calendarItems = useMemo(() => {
+    const items: CalendarItem[] = [];
+    tasks.forEach(t => {
+      if (t.due_date) items.push({ id: t.id, type: 'task', title: t.title, date: t.due_date, projectId: t.project_id, projectTitle: t._projectTitle || '', client_approval: t.client_approval || 'pending' });
+    });
+    ads.forEach(a => {
+      if (a.start_date) items.push({ id: a.id, type: 'ad', title: a.platform || 'إعلان ممول', date: a.start_date, projectId: a._projectId, projectTitle: a._projectTitle || '', client_approval: a.client_approval || 'pending' });
+    });
+    reels.forEach(r => {
+      if (r.publish_date) items.push({ id: r.id, type: 'reel', title: r.title, date: r.publish_date, projectId: r._projectId || r.project_id, projectTitle: r._projectTitle || '', client_approval: r.client_approval || 'pending' });
+    });
+    return items;
+  }, [tasks, ads, reels]);
+
+  const calendarDays = useMemo(() => {
+    const year = currentMonth.getFullYear();
+    const month = currentMonth.getMonth();
+    const firstDay = new Date(year, month, 1);
+    const lastDay = new Date(year, month + 1, 0);
+    const startPad = (firstDay.getDay() + 1) % 7;
+    const days: (number | null)[] = [];
+    for (let i = 0; i < startPad; i++) days.push(null);
+    for (let d = 1; d <= lastDay.getDate(); d++) days.push(d);
+    return days;
+  }, [currentMonth]);
+
+  const getItemsForDay = (day: number) => {
+    const year = currentMonth.getFullYear();
+    const month = currentMonth.getMonth();
+    const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+    return calendarItems.filter(item => item.date === dateStr);
+  };
+
+  const getSelectedDateItems = () => {
+    if (!selectedDate) return [];
+    return calendarItems.filter(item => item.date === selectedDate);
+  };
+
+  const updateApproval = async (type: 'task' | 'ad' | 'reel', id: number, approval: string) => {
     try {
-      const [tasksRes, itemsRes] = await Promise.all([
-        fetch('/api/tasks'),
-        fetch(`/api/projects/${projectId}/items`)
-      ]);
+      let url = '';
+      if (type === 'task') url = `/api/tasks/${id}`;
+      else if (type === 'ad') url = `/api/sponsored-ads/${id}`;
+      else url = `/api/reels-schedule/${id}`;
 
-      if (tasksRes.ok) {
-        const allTasks = await tasksRes.json();
-        const filtered = allTasks.filter((t: any) => String(t.project_id) === String(projectId));
-        setProjectTasks(prev => ({ ...prev, [projectId]: filtered }));
-      }
-
-      if (itemsRes.ok) {
-        const items = await itemsRes.json();
-        setProjectItems(prev => ({ ...prev, [projectId]: items }));
-      }
-    } catch (error) {
-      console.error('Error loading project details:', error);
+      const res = await fetch(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ client_approval: approval })
+      });
+      if (!res.ok) throw new Error('Failed');
+      setToast({ message: 'تم تحديث حالة الموافقة', type: 'success' });
+      await fetchData();
+    } catch {
+      setToast({ message: 'حدث خطأ أثناء التحديث', type: 'error' });
     }
   };
 
-  const toggleProject = async (projectId: string) => {
-    if (expandedProject === projectId) {
-      setExpandedProject(null);
-    } else {
-      setExpandedProject(projectId);
-      if (!projectTasks[projectId]) {
-        await loadProjectDetails(projectId);
-      }
+  const handleAddTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await fetch('/api/tasks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...taskForm, project_id: parseInt(taskForm.project_id), created_by: `partner_${userId}` })
+      });
+      if (!res.ok) throw new Error('Failed');
+      setToast({ message: 'تمت إضافة المهمة بنجاح', type: 'success' });
+      setShowAddTask(false);
+      setTaskForm({ title: '', project_id: '', due_date: '', description: '', content_type: '' });
+      await fetchData();
+    } catch {
+      setToast({ message: 'حدث خطأ أثناء إضافة المهمة', type: 'error' });
     }
   };
 
-  const getStatusBadge = (status: string) => {
-    const map: Record<string, { label: string; cls: string }> = {
-      'active': { label: 'نشط', cls: 'bg-green-100 text-green-700' },
-      'completed': { label: 'مكتمل', cls: 'bg-blue-100 text-blue-700' },
-      'paused': { label: 'متوقف', cls: 'bg-yellow-100 text-yellow-700' },
-      'cancelled': { label: 'ملغي', cls: 'bg-red-100 text-red-700' },
-      'pending': { label: 'قيد الانتظار', cls: 'bg-gray-100 text-gray-700' },
-    };
-    const s = map[status] || { label: status || 'غير محدد', cls: 'bg-gray-100 text-gray-600' };
-    return <span className={cn('text-xs px-3 py-1 rounded-full font-bold', s.cls)}>{s.label}</span>;
+  const handleAddAd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await fetch(`/api/projects/${adForm.project_id}/sponsored-ads`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ platform: adForm.platform, budget: parseFloat(adForm.budget), start_date: adForm.start_date, end_date: adForm.end_date, notes: adForm.notes })
+      });
+      if (!res.ok) throw new Error('Failed');
+      setToast({ message: 'تمت إضافة الإعلان بنجاح', type: 'success' });
+      setShowAddAd(false);
+      setAdForm({ project_id: '', platform: '', budget: '', start_date: '', end_date: '', notes: '' });
+      await fetchData();
+    } catch {
+      setToast({ message: 'حدث خطأ أثناء إضافة الإعلان', type: 'error' });
+    }
   };
 
-  const getTaskStatusBadge = (status: string) => {
-    const map: Record<string, { label: string; cls: string }> = {
-      'todo': { label: 'قيد الانتظار', cls: 'bg-yellow-100 text-yellow-700' },
-      'in_progress': { label: 'قيد التنفيذ', cls: 'bg-blue-100 text-blue-700' },
-      'done': { label: 'مكتمل', cls: 'bg-green-100 text-green-700' },
-      'failed': { label: 'فشل', cls: 'bg-red-100 text-red-700' },
-      'deferred': { label: 'مؤجل', cls: 'bg-gray-100 text-gray-600' },
-    };
-    const s = map[status] || { label: status || 'غير محدد', cls: 'bg-gray-100 text-gray-600' };
-    return <span className={cn('text-xs px-2 py-0.5 rounded-full font-bold', s.cls)}>{s.label}</span>;
+  const handleAddReel = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await fetch(`/api/projects/${reelForm.project_id}/reels-schedule`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: reelForm.title, shoot_date: reelForm.shoot_date, publish_date: reelForm.publish_date, notes: reelForm.notes })
+      });
+      if (!res.ok) throw new Error('Failed');
+      setToast({ message: 'تمت إضافة الريلز بنجاح', type: 'success' });
+      setShowAddReel(false);
+      setReelForm({ project_id: '', title: '', shoot_date: '', publish_date: '', notes: '' });
+      await fetchData();
+    } catch {
+      setToast({ message: 'حدث خطأ أثناء إضافة الريلز', type: 'error' });
+    }
   };
 
-  const getPriorityBadge = (priority: string) => {
-    const map: Record<string, { label: string; cls: string }> = {
-      'high': { label: 'عالية', cls: 'bg-red-100 text-red-700' },
-      'medium': { label: 'متوسطة', cls: 'bg-orange-100 text-orange-700' },
-      'low': { label: 'منخفضة', cls: 'bg-green-100 text-green-700' },
-    };
-    const s = map[priority] || { label: priority || '-', cls: 'bg-gray-100 text-gray-600' };
-    return <span className={cn('text-xs px-2 py-0.5 rounded-full font-bold', s.cls)}>{s.label}</span>;
+  const monthNames = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  const dayNames = ['سبت', 'أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة'];
+
+  const prevMonth = () => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1));
+  const nextMonth = () => setCurrentMonth(new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1));
+
+  const typeConfig = {
+    task: { label: 'مهمة', icon: ListChecks, color: 'bg-blue-500', lightColor: 'bg-blue-100 text-blue-700' },
+    ad: { label: 'إعلان ممول', icon: Megaphone, color: 'bg-purple-500', lightColor: 'bg-purple-100 text-purple-700' },
+    reel: { label: 'ريلز / فيديو', icon: Video, color: 'bg-pink-500', lightColor: 'bg-pink-100 text-pink-700' },
   };
 
   if (isLoading) return <LoadingSpinner />;
 
-  const totalTasks = projects.reduce((sum, p) => sum + (projectTasks[p.id]?.length || 0), 0);
-  const completedTasks = projects.reduce((sum, p) => sum + (projectTasks[p.id]?.filter((t: any) => t.status === 'done').length || 0), 0);
+  const tabs = [
+    { key: 'calendar' as const, label: 'التقويم', icon: Calendar },
+    { key: 'content' as const, label: 'خطة المحتوى', icon: FileText },
+    { key: 'ads' as const, label: 'إعلانات ممولة', icon: Megaphone },
+    { key: 'reels' as const, label: 'ريلز وفيديو', icon: Video },
+  ];
 
   return (
     <div className="space-y-6">
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
 
-      <div className="bg-white p-6 rounded-2xl border border-gray-100 shadow-sm">
-        <div className="flex items-center gap-3 mb-2">
-          <div className="p-3 bg-indigo-50 rounded-xl">
-            <Briefcase className="w-6 h-6 text-indigo-600" />
-          </div>
-          <div>
-            <h2 className="text-2xl font-bold text-gray-900">لوحة تحكم الشريك</h2>
-            <p className="text-gray-500 mt-1">متابعة المشاريع والمهام الخاصة بك</p>
-          </div>
-        </div>
+      <div className="flex items-center justify-between">
+        <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+          <Briefcase className="w-6 h-6 text-indigo-600" />
+          بوابة الشركاء
+        </h2>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-4">
-          <div className="p-3 bg-indigo-50 rounded-xl">
-            <FolderOpen className="w-6 h-6 text-indigo-600" />
-          </div>
-          <div>
-            <p className="text-sm text-gray-500">إجمالي المشاريع</p>
-            <p className="text-2xl font-bold text-gray-900">{projects.length}</p>
-          </div>
-        </div>
-        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-4">
-          <div className="p-3 bg-green-50 rounded-xl">
-            <CheckCircle className="w-6 h-6 text-green-600" />
-          </div>
-          <div>
-            <p className="text-sm text-gray-500">المهام المكتملة</p>
-            <p className="text-2xl font-bold text-gray-900">{completedTasks} / {totalTasks}</p>
-          </div>
-        </div>
-        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex items-center gap-4">
-          <div className="p-3 bg-purple-50 rounded-xl">
-            <DollarSign className="w-6 h-6 text-purple-600" />
-          </div>
-          <div>
-            <p className="text-sm text-gray-500">إجمالي الميزانية</p>
-            <p className="text-2xl font-bold text-gray-900">{projects.reduce((s, p) => s + (Number(p.budget) || 0), 0).toLocaleString()} ر.س</p>
-          </div>
-        </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <StatCard label="المشاريع" value={projects.length} icon={Briefcase} color="bg-indigo-500" />
+        <StatCard label="المهام" value={tasks.length} icon={ListChecks} color="bg-blue-500" />
+        <StatCard label="الإعلانات" value={ads.length} icon={Megaphone} color="bg-purple-500" />
+        <StatCard label="الريلز" value={reels.length} icon={Video} color="bg-pink-500" />
       </div>
 
-      <div className="space-y-4">
-        <h3 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-          <FolderOpen className="w-5 h-5 text-indigo-600" />
-          مشاريعك
-        </h3>
+      <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
+        <div className="flex border-b border-gray-200 overflow-x-auto">
+          {tabs.map(tab => (
+            <button
+              key={tab.key}
+              onClick={() => setActiveTab(tab.key)}
+              className={cn(
+                "flex items-center gap-2 px-5 py-3.5 text-sm font-medium border-b-2 whitespace-nowrap transition-colors",
+                activeTab === tab.key
+                  ? "border-indigo-600 text-indigo-600 bg-indigo-50/50"
+                  : "border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50"
+              )}
+            >
+              <tab.icon className="w-4 h-4" />
+              {tab.label}
+            </button>
+          ))}
+        </div>
 
-        {projects.length === 0 ? (
-          <div className="bg-white rounded-2xl border-2 border-dashed border-gray-200 p-16 text-center">
-            <AlertCircle className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-            <p className="text-gray-500 text-lg">لا توجد مشاريع مرتبطة بحسابك حالياً</p>
-          </div>
-        ) : (
-          projects.map(project => {
-            const isExpanded = expandedProject === project.id;
-            const tasks = projectTasks[project.id] || [];
-            const items = projectItems[project.id] || [];
-
-            return (
-              <div key={project.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
-                <button
-                  onClick={() => toggleProject(project.id)}
-                  className="w-full p-6 flex items-center justify-between hover:bg-gray-50/50 transition-colors"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="p-3 bg-indigo-50 rounded-xl">
-                      <Briefcase className="w-5 h-5 text-indigo-600" />
-                    </div>
-                    <div className="text-right">
-                      <h4 className="text-lg font-bold text-gray-900">{project.title}</h4>
-                      <div className="flex items-center gap-3 mt-1">
-                        {getStatusBadge(project.status)}
-                        {project.type && (
-                          <span className="text-xs text-gray-500 bg-gray-50 px-2 py-0.5 rounded-full">{project.type}</span>
-                        )}
-                        {project.client && (
-                          <span className="text-xs text-gray-500 flex items-center gap-1">
-                            <User className="w-3 h-3" /> {project.client}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    {project.budget && (
-                      <span className="text-sm font-bold text-indigo-600">{Number(project.budget).toLocaleString()} ر.س</span>
-                    )}
-                    {isExpanded ? <ChevronUp className="w-5 h-5 text-gray-400" /> : <ChevronDown className="w-5 h-5 text-gray-400" />}
-                  </div>
-                </button>
-
-                {isExpanded && (
-                  <div className="border-t border-gray-100 p-6 space-y-6">
-                    {project.description && (
-                      <div className="bg-gray-50 rounded-xl p-4">
-                        <p className="text-sm text-gray-600 leading-relaxed">{project.description}</p>
-                      </div>
-                    )}
-
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                      {project.date && (
-                        <div className="flex items-center gap-2 text-gray-600">
-                          <Calendar className="w-4 h-4 text-gray-400" />
-                          <span>{project.date}</span>
-                        </div>
-                      )}
-                      {project.budget && (
-                        <div className="flex items-center gap-2 text-gray-600">
-                          <DollarSign className="w-4 h-4 text-gray-400" />
-                          <span>{Number(project.budget).toLocaleString()} ر.س</span>
-                        </div>
-                      )}
-                    </div>
-
-                    {items.length > 0 && (
-                      <div>
-                        <h5 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
-                          <Package className="w-4 h-4 text-indigo-600" />
-                          عناصر المشروع ({items.length})
-                        </h5>
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                          {items.map((item: any) => (
-                            <div key={item.id} className="bg-gray-50 rounded-xl p-4 border border-gray-100">
-                              <p className="font-bold text-gray-900 text-sm">{item.name}</p>
-                              {item.description && <p className="text-xs text-gray-500 mt-1">{item.description}</p>}
-                              {item.quantity && <p className="text-xs text-gray-500 mt-1">الكمية: {item.quantity}</p>}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    <div>
-                      <h5 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
-                        <ListTodo className="w-4 h-4 text-indigo-600" />
-                        المهام ({tasks.length})
-                      </h5>
-                      {tasks.length > 0 ? (
-                        <div className="space-y-3">
-                          {tasks.map((task: any) => (
-                            <div key={task.id} className="bg-gray-50 rounded-xl p-4 border border-gray-100 flex items-center justify-between">
-                              <div className="flex items-center gap-3">
-                                <div className={cn(
-                                  "w-2 h-2 rounded-full",
-                                  task.status === 'done' ? 'bg-green-500' :
-                                  task.status === 'in_progress' ? 'bg-blue-500' :
-                                  'bg-yellow-500'
-                                )} />
-                                <div>
-                                  <p className="font-bold text-gray-900 text-sm">{task.title}</p>
-                                  <div className="flex items-center gap-2 mt-1">
-                                    {task.assigned_to && (
-                                      <span className="text-xs text-gray-500 flex items-center gap-1">
-                                        <User className="w-3 h-3" /> {task.assigned_to_name || task.assigned_to}
-                                      </span>
-                                    )}
-                                    {task.due_date && (
-                                      <span className="text-xs text-gray-500 flex items-center gap-1">
-                                        <Clock className="w-3 h-3" /> {task.due_date}
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              </div>
-                              <div className="flex items-center gap-2">
-                                {getPriorityBadge(task.priority)}
-                                {getTaskStatusBadge(task.status)}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="text-center py-8 bg-gray-50 rounded-xl border-2 border-dashed border-gray-200">
-                          <FileText className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-                          <p className="text-gray-400 text-sm">لا توجد مهام لهذا المشروع</p>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
+        <div className="p-4 md:p-6">
+          {activeTab === 'calendar' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between mb-4">
+                <button onClick={nextMonth} className="p-2 hover:bg-gray-100 rounded-lg"><ChevronRight className="w-5 h-5" /></button>
+                <h3 className="text-lg font-bold text-gray-900">
+                  {monthNames[currentMonth.getMonth()]} {currentMonth.getFullYear()}
+                </h3>
+                <button onClick={prevMonth} className="p-2 hover:bg-gray-100 rounded-lg"><ChevronLeft className="w-5 h-5" /></button>
               </div>
-            );
-          })
-        )}
+
+              <div className="grid grid-cols-7 gap-1">
+                {dayNames.map(day => (
+                  <div key={day} className="text-center text-xs font-bold text-gray-500 py-2">{day}</div>
+                ))}
+                {calendarDays.map((day, i) => {
+                  if (day === null) return <div key={`pad-${i}`} className="h-20" />;
+                  const dayItems = getItemsForDay(day);
+                  const dateStr = `${currentMonth.getFullYear()}-${String(currentMonth.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                  const isSelected = selectedDate === dateStr;
+                  const isToday = dateStr === new Date().toISOString().slice(0, 10);
+                  return (
+                    <button
+                      key={day}
+                      onClick={() => setSelectedDate(isSelected ? null : dateStr)}
+                      className={cn(
+                        "h-20 md:h-24 border rounded-lg p-1 text-right flex flex-col transition-all",
+                        isSelected ? "border-indigo-400 bg-indigo-50 ring-2 ring-indigo-200" :
+                        isToday ? "border-indigo-200 bg-indigo-50/30" :
+                        "border-gray-100 hover:border-gray-300 hover:bg-gray-50"
+                      )}
+                    >
+                      <span className={cn(
+                        "text-xs font-bold w-6 h-6 flex items-center justify-center rounded-full",
+                        isToday ? "bg-indigo-600 text-white" : "text-gray-700"
+                      )}>{day}</span>
+                      <div className="flex-1 flex flex-col gap-0.5 mt-0.5 overflow-hidden">
+                        {dayItems.slice(0, 3).map(item => (
+                          <div key={`${item.type}-${item.id}`} className={cn("text-[9px] md:text-[10px] px-1 rounded truncate text-white font-medium", typeConfig[item.type].color)}>
+                            {item.title}
+                          </div>
+                        ))}
+                        {dayItems.length > 3 && (
+                          <span className="text-[9px] text-gray-500 text-center">+{dayItems.length - 3}</span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {selectedDate && (
+                <div className="mt-4 bg-gray-50 rounded-xl p-4 border border-gray-200">
+                  <h4 className="font-bold text-gray-900 mb-3 flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-indigo-600" />
+                    {selectedDate}
+                  </h4>
+                  {getSelectedDateItems().length === 0 ? (
+                    <p className="text-gray-500 text-sm text-center py-4">لا توجد عناصر في هذا اليوم</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {getSelectedDateItems().map(item => (
+                        <CalendarItemCard
+                          key={`${item.type}-${item.id}`}
+                          item={item}
+                          typeConfig={typeConfig}
+                          onApprove={(approval) => updateApproval(item.type, item.id, approval)}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex items-center gap-4 mt-4 text-xs text-gray-500">
+                <span className="flex items-center gap-1"><span className="w-3 h-3 bg-blue-500 rounded" /> مهام</span>
+                <span className="flex items-center gap-1"><span className="w-3 h-3 bg-purple-500 rounded" /> إعلانات</span>
+                <span className="flex items-center gap-1"><span className="w-3 h-3 bg-pink-500 rounded" /> ريلز</span>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'content' && (
+            <div className="space-y-4">
+              <div className="flex justify-between items-center">
+                <h3 className="font-bold text-gray-900">خطة المحتوى والمهام</h3>
+                <button onClick={() => setShowAddTask(true)} className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 text-sm">
+                  <Plus className="w-4 h-4" /> إضافة مهمة
+                </button>
+              </div>
+              {tasks.length === 0 ? (
+                <EmptyState icon={FileText} text="لا توجد مهام حالياً" />
+              ) : (
+                <div className="space-y-3">
+                  {tasks.map(task => (
+                    <ItemCard
+                      key={task.id}
+                      type="task"
+                      title={task.title}
+                      subtitle={task._projectTitle}
+                      date={task.due_date}
+                      approval={task.client_approval || 'pending'}
+                      onApprove={(v) => updateApproval('task', task.id, v)}
+                      onView={() => { setSelectedDetailItem(task); setDetailType('task'); }}
+                      extra={task.description}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'ads' && (
+            <div className="space-y-4">
+              <div className="flex justify-between items-center">
+                <h3 className="font-bold text-gray-900">الإعلانات الممولة</h3>
+                <button onClick={() => setShowAddAd(true)} className="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 text-sm">
+                  <Plus className="w-4 h-4" /> إضافة إعلان
+                </button>
+              </div>
+              {ads.length === 0 ? (
+                <EmptyState icon={Megaphone} text="لا توجد إعلانات ممولة حالياً" />
+              ) : (
+                <div className="space-y-3">
+                  {ads.map(ad => (
+                    <ItemCard
+                      key={ad.id}
+                      type="ad"
+                      title={`${ad.platform || 'إعلان'} - ${ad._projectTitle}`}
+                      subtitle={`الميزانية: ${ad.budget || 0} ₪`}
+                      date={ad.start_date}
+                      dateTo={ad.end_date}
+                      approval={ad.client_approval || 'pending'}
+                      onApprove={(v) => updateApproval('ad', ad.id, v)}
+                      onView={() => { setSelectedDetailItem(ad); setDetailType('ad'); }}
+                      extra={ad.notes}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {activeTab === 'reels' && (
+            <div className="space-y-4">
+              <div className="flex justify-between items-center">
+                <h3 className="font-bold text-gray-900">ريلز وفيديو</h3>
+                <button onClick={() => setShowAddReel(true)} className="flex items-center gap-2 bg-pink-600 text-white px-4 py-2 rounded-lg hover:bg-pink-700 text-sm">
+                  <Plus className="w-4 h-4" /> إضافة ريلز
+                </button>
+              </div>
+              {reels.length === 0 ? (
+                <EmptyState icon={Video} text="لا توجد ريلز أو فيديوهات حالياً" />
+              ) : (
+                <div className="space-y-3">
+                  {reels.map(reel => (
+                    <ItemCard
+                      key={reel.id}
+                      type="reel"
+                      title={reel.title}
+                      subtitle={reel._projectTitle}
+                      date={reel.publish_date}
+                      approval={reel.client_approval || 'pending'}
+                      onApprove={(v) => updateApproval('reel', reel.id, v)}
+                      onView={() => { setSelectedDetailItem(reel); setDetailType('reel'); }}
+                      extra={reel.notes}
+                      shootDate={reel.shoot_date}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
+
+      {showAddTask && (
+        <Modal title="إضافة مهمة جديدة" onClose={() => setShowAddTask(false)}>
+          <form onSubmit={handleAddTask} className="space-y-4">
+            <FormField label="المشروع">
+              <select required className="form-input" value={taskForm.project_id} onChange={e => setTaskForm({...taskForm, project_id: e.target.value})}>
+                <option value="">اختر المشروع</option>
+                {projects.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
+              </select>
+            </FormField>
+            <FormField label="عنوان المهمة">
+              <input type="text" required className="form-input" value={taskForm.title} onChange={e => setTaskForm({...taskForm, title: e.target.value})} />
+            </FormField>
+            <FormField label="نوع المحتوى">
+              <select className="form-input" value={taskForm.content_type} onChange={e => setTaskForm({...taskForm, content_type: e.target.value})}>
+                <option value="">اختر النوع</option>
+                <option value="post">منشور</option>
+                <option value="story">ستوري</option>
+                <option value="reel">ريلز</option>
+                <option value="carousel">كاروسيل</option>
+                <option value="video">فيديو</option>
+                <option value="design">تصميم</option>
+              </select>
+            </FormField>
+            <FormField label="تاريخ التسليم">
+              <input type="date" className="form-input" value={taskForm.due_date} onChange={e => setTaskForm({...taskForm, due_date: e.target.value})} />
+            </FormField>
+            <FormField label="الوصف">
+              <textarea className="form-input" rows={3} value={taskForm.description} onChange={e => setTaskForm({...taskForm, description: e.target.value})} />
+            </FormField>
+            <ModalButtons onCancel={() => setShowAddTask(false)} submitLabel="إضافة المهمة" color="indigo" />
+          </form>
+        </Modal>
+      )}
+
+      {showAddAd && (
+        <Modal title="إضافة إعلان ممول" onClose={() => setShowAddAd(false)}>
+          <form onSubmit={handleAddAd} className="space-y-4">
+            <FormField label="المشروع">
+              <select required className="form-input" value={adForm.project_id} onChange={e => setAdForm({...adForm, project_id: e.target.value})}>
+                <option value="">اختر المشروع</option>
+                {projects.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
+              </select>
+            </FormField>
+            <FormField label="المنصة">
+              <select required className="form-input" value={adForm.platform} onChange={e => setAdForm({...adForm, platform: e.target.value})}>
+                <option value="">اختر المنصة</option>
+                <option value="Instagram">انستغرام</option>
+                <option value="Facebook">فيسبوك</option>
+                <option value="TikTok">تيك توك</option>
+                <option value="Google">جوجل</option>
+                <option value="Snapchat">سناب شات</option>
+                <option value="YouTube">يوتيوب</option>
+                <option value="Twitter">تويتر</option>
+              </select>
+            </FormField>
+            <FormField label="الميزانية (₪)">
+              <input type="number" required min="0" className="form-input" value={adForm.budget} onChange={e => setAdForm({...adForm, budget: e.target.value})} />
+            </FormField>
+            <div className="grid grid-cols-2 gap-4">
+              <FormField label="تاريخ البدء">
+                <input type="date" required className="form-input" value={adForm.start_date} onChange={e => setAdForm({...adForm, start_date: e.target.value})} />
+              </FormField>
+              <FormField label="تاريخ الانتهاء">
+                <input type="date" required className="form-input" value={adForm.end_date} onChange={e => setAdForm({...adForm, end_date: e.target.value})} />
+              </FormField>
+            </div>
+            <FormField label="ملاحظات">
+              <textarea className="form-input" rows={3} value={adForm.notes} onChange={e => setAdForm({...adForm, notes: e.target.value})} />
+            </FormField>
+            <ModalButtons onCancel={() => setShowAddAd(false)} submitLabel="إضافة الإعلان" color="purple" />
+          </form>
+        </Modal>
+      )}
+
+      {showAddReel && (
+        <Modal title="إضافة ريلز / فيديو" onClose={() => setShowAddReel(false)}>
+          <form onSubmit={handleAddReel} className="space-y-4">
+            <FormField label="المشروع">
+              <select required className="form-input" value={reelForm.project_id} onChange={e => setReelForm({...reelForm, project_id: e.target.value})}>
+                <option value="">اختر المشروع</option>
+                {projects.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
+              </select>
+            </FormField>
+            <FormField label="عنوان الريلز">
+              <input type="text" required className="form-input" value={reelForm.title} onChange={e => setReelForm({...reelForm, title: e.target.value})} />
+            </FormField>
+            <div className="grid grid-cols-2 gap-4">
+              <FormField label="تاريخ التصوير">
+                <input type="date" className="form-input" value={reelForm.shoot_date} onChange={e => setReelForm({...reelForm, shoot_date: e.target.value})} />
+              </FormField>
+              <FormField label="تاريخ النشر">
+                <input type="date" required className="form-input" value={reelForm.publish_date} onChange={e => setReelForm({...reelForm, publish_date: e.target.value})} />
+              </FormField>
+            </div>
+            <FormField label="ملاحظات وتفاصيل التنفيذ">
+              <textarea className="form-input" rows={4} value={reelForm.notes} onChange={e => setReelForm({...reelForm, notes: e.target.value})} placeholder="مثل: الموقع، الفكرة، المدة المطلوبة..." />
+            </FormField>
+            <ModalButtons onCancel={() => setShowAddReel(false)} submitLabel="إضافة الريلز" color="pink" />
+          </form>
+        </Modal>
+      )}
+
+      {selectedDetailItem && (
+        <Modal title={detailType === 'task' ? 'تفاصيل المهمة' : detailType === 'ad' ? 'تفاصيل الإعلان' : 'تفاصيل الريلز'} onClose={() => setSelectedDetailItem(null)}>
+          <div className="space-y-4">
+            {detailType === 'task' && (
+              <>
+                <DetailRow label="العنوان" value={selectedDetailItem.title} />
+                <DetailRow label="المشروع" value={selectedDetailItem._projectTitle} />
+                <DetailRow label="الوصف" value={selectedDetailItem.description} />
+                <DetailRow label="تاريخ التسليم" value={selectedDetailItem.due_date} />
+                <DetailRow label="الحالة" value={selectedDetailItem.status === 'done' ? 'مكتمل' : selectedDetailItem.status === 'in_progress' ? 'جاري' : 'قيد الانتظار'} />
+                <DetailRow label="نوع المحتوى" value={selectedDetailItem.content_type} />
+              </>
+            )}
+            {detailType === 'ad' && (
+              <>
+                <DetailRow label="المنصة" value={selectedDetailItem.platform} />
+                <DetailRow label="المشروع" value={selectedDetailItem._projectTitle} />
+                <DetailRow label="الميزانية" value={`${selectedDetailItem.budget || 0} ₪`} />
+                <DetailRow label="تاريخ البدء" value={selectedDetailItem.start_date} />
+                <DetailRow label="تاريخ الانتهاء" value={selectedDetailItem.end_date} />
+                <DetailRow label="ملاحظات" value={selectedDetailItem.notes} />
+              </>
+            )}
+            {detailType === 'reel' && (
+              <>
+                <DetailRow label="العنوان" value={selectedDetailItem.title} />
+                <DetailRow label="المشروع" value={selectedDetailItem._projectTitle} />
+                <DetailRow label="تاريخ التصوير" value={selectedDetailItem.shoot_date} />
+                <DetailRow label="تاريخ النشر" value={selectedDetailItem.publish_date} />
+                <DetailRow label="ملاحظات" value={selectedDetailItem.notes} />
+              </>
+            )}
+            <div className="pt-4 border-t border-gray-200">
+              <p className="text-sm font-medium text-gray-700 mb-3">حالة الموافقة</p>
+              <ApprovalBadge approval={selectedDetailItem.client_approval || 'pending'} />
+              <div className="flex gap-2 mt-3">
+                {APPROVAL_OPTIONS.map(opt => (
+                  <button
+                    key={opt.value}
+                    onClick={() => {
+                      updateApproval(detailType, selectedDetailItem.id, opt.value);
+                      setSelectedDetailItem({ ...selectedDetailItem, client_approval: opt.value });
+                    }}
+                    className={cn("flex-1 flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-xs font-bold border transition-colors", opt.cls)}
+                  >
+                    <opt.icon className="w-3.5 h-3.5" />
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function StatCard({ label, value, icon: Icon, color }: { label: string; value: number; icon: any; color: string }) {
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 p-4 flex items-center gap-3">
+      <div className={cn("w-10 h-10 rounded-lg flex items-center justify-center text-white", color)}>
+        <Icon className="w-5 h-5" />
+      </div>
+      <div>
+        <p className="text-2xl font-bold text-gray-900">{value}</p>
+        <p className="text-xs text-gray-500">{label}</p>
+      </div>
+    </div>
+  );
+}
+
+function EmptyState({ icon: Icon, text }: { icon: any; text: string }) {
+  return (
+    <div className="text-center py-12 bg-gray-50 rounded-xl border border-dashed border-gray-200">
+      <Icon className="w-12 h-12 text-gray-300 mx-auto mb-3" />
+      <p className="text-gray-500">{text}</p>
+    </div>
+  );
+}
+
+function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] p-4">
+      <div className="bg-white rounded-xl max-w-lg w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-gray-900">{title}</h3>
+          <button onClick={onClose} className="p-1 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-100">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function FormField({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
+      {React.Children.map(children, child => {
+        if (React.isValidElement(child)) {
+          const existing = (child.props as any).className || '';
+          if (existing.includes('form-input')) {
+            return React.cloneElement(child as React.ReactElement<any>, {
+              className: 'w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 bg-white'
+            });
+          }
+        }
+        return child;
+      })}
+    </div>
+  );
+}
+
+function ModalButtons({ onCancel, submitLabel, color }: { onCancel: () => void; submitLabel: string; color: string }) {
+  const colorMap: Record<string, string> = {
+    indigo: 'bg-indigo-600 hover:bg-indigo-700',
+    purple: 'bg-purple-600 hover:bg-purple-700',
+    pink: 'bg-pink-600 hover:bg-pink-700',
+  };
+  return (
+    <div className="flex justify-end gap-3 pt-2">
+      <button type="button" onClick={onCancel} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">إلغاء</button>
+      <button type="submit" className={cn("px-4 py-2 text-white rounded-lg transition-colors", colorMap[color] || colorMap.indigo)}>{submitLabel}</button>
+    </div>
+  );
+}
+
+function ApprovalBadge({ approval }: { approval: string }) {
+  const badge = APPROVAL_BADGES[approval] || APPROVAL_BADGES.pending;
+  return <span className={cn("px-3 py-1 rounded-full text-xs font-bold", badge.cls)}>{badge.label}</span>;
+}
+
+function ItemCard({ type, title, subtitle, date, dateTo, approval, onApprove, onView, extra, shootDate }: {
+  type: 'task' | 'ad' | 'reel'; title: string; subtitle: string; date?: string; dateTo?: string;
+  approval: string; onApprove: (v: string) => void; onView: () => void; extra?: string; shootDate?: string;
+}) {
+  const typeConfig = {
+    task: { icon: ListChecks, color: 'border-r-blue-500' },
+    ad: { icon: Megaphone, color: 'border-r-purple-500' },
+    reel: { icon: Video, color: 'border-r-pink-500' },
+  };
+  const config = typeConfig[type];
+
+  return (
+    <div className={cn("bg-white border border-gray-200 rounded-xl p-4 border-r-4 hover:shadow-md transition-shadow", config.color)}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-1">
+            <config.icon className="w-4 h-4 text-gray-400 shrink-0" />
+            <h4 className="font-bold text-gray-900 truncate">{title}</h4>
+          </div>
+          <p className="text-xs text-gray-500 mb-2">{subtitle}</p>
+          {extra && <p className="text-xs text-gray-600 bg-gray-50 rounded-lg p-2 mb-2 line-clamp-2">{extra}</p>}
+          <div className="flex items-center gap-3 text-xs text-gray-500">
+            {date && (
+              <span className="flex items-center gap-1">
+                <Clock className="w-3 h-3" />
+                {dateTo ? `${date} → ${dateTo}` : date}
+              </span>
+            )}
+            {shootDate && (
+              <span className="flex items-center gap-1">
+                <Video className="w-3 h-3" /> تصوير: {shootDate}
+              </span>
+            )}
+          </div>
+        </div>
+        <div className="flex flex-col items-end gap-2 shrink-0">
+          <ApprovalBadge approval={approval} />
+          <button onClick={onView} className="text-xs text-indigo-600 hover:text-indigo-800 flex items-center gap-1">
+            <Eye className="w-3.5 h-3.5" /> تفاصيل
+          </button>
+        </div>
+      </div>
+      <div className="flex gap-2 mt-3 pt-3 border-t border-gray-100">
+        {APPROVAL_OPTIONS.map(opt => (
+          <button
+            key={opt.value}
+            onClick={() => onApprove(opt.value)}
+            className={cn(
+              "flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-bold border transition-colors",
+              approval === opt.value ? opt.cls + ' ring-2 ring-offset-1' : 'border-gray-200 text-gray-500 hover:bg-gray-50'
+            )}
+          >
+            <opt.icon className="w-3 h-3" />
+            {opt.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CalendarItemCard({ item, typeConfig, onApprove }: { item: CalendarItem; typeConfig: any; onApprove: (v: string) => void }) {
+  const config = typeConfig[item.type];
+  return (
+    <div className="bg-white rounded-lg border border-gray-200 p-3">
+      <div className="flex items-center justify-between mb-2">
+        <div className="flex items-center gap-2">
+          <div className={cn("w-6 h-6 rounded flex items-center justify-center text-white", config.color)}>
+            <config.icon className="w-3.5 h-3.5" />
+          </div>
+          <div>
+            <p className="text-sm font-bold text-gray-900">{item.title}</p>
+            <p className="text-[10px] text-gray-500">{item.projectTitle} • {config.label}</p>
+          </div>
+        </div>
+        <ApprovalBadge approval={item.client_approval} />
+      </div>
+      <div className="flex gap-2">
+        {APPROVAL_OPTIONS.map(opt => (
+          <button
+            key={opt.value}
+            onClick={() => onApprove(opt.value)}
+            className={cn(
+              "flex-1 flex items-center justify-center gap-1 px-2 py-1 rounded text-[10px] font-bold border transition-colors",
+              item.client_approval === opt.value ? opt.cls + ' ring-1 ring-offset-1' : 'border-gray-200 text-gray-500 hover:bg-gray-50'
+            )}
+          >
+            <opt.icon className="w-3 h-3" />
+            {opt.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function DetailRow({ label, value }: { label: string; value?: string }) {
+  if (!value) return null;
+  return (
+    <div>
+      <p className="text-xs font-medium text-gray-500">{label}</p>
+      <p className="text-sm text-gray-900 mt-0.5">{value}</p>
     </div>
   );
 }

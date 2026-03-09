@@ -258,9 +258,19 @@ async function startServer() {
   });
 
   app.put('/api/sponsored-ads/:id', (req, res) => {
-    const { platform, budget, start_date, end_date, notes, client_approval } = req.body;
+    const current = db.prepare('SELECT * FROM sponsored_ads WHERE id = ?').get(req.params.id) as any;
+    if (!current) return res.status(404).json({ error: 'Ad not found' });
+    const b = req.body;
     const stmt = db.prepare('UPDATE sponsored_ads SET platform = ?, budget = ?, start_date = ?, end_date = ?, notes = ?, client_approval = ? WHERE id = ?');
-    stmt.run(platform, budget, start_date, end_date, notes, client_approval || 'pending', req.params.id);
+    stmt.run(
+      b.platform ?? current.platform,
+      b.budget ?? current.budget,
+      b.start_date ?? current.start_date,
+      b.end_date ?? current.end_date,
+      b.notes ?? current.notes,
+      b.client_approval ?? current.client_approval ?? 'pending',
+      req.params.id
+    );
     res.json({ success: true });
   });
 
@@ -290,9 +300,20 @@ async function startServer() {
   });
 
   app.put('/api/reels-schedule/:id', (req, res) => {
-    const { title, shoot_date, publish_date, assigned_to, notes, status, client_approval } = req.body;
+    const current = db.prepare('SELECT * FROM reels_schedule WHERE id = ?').get(req.params.id) as any;
+    if (!current) return res.status(404).json({ error: 'Reel not found' });
+    const b = req.body;
     const stmt = db.prepare('UPDATE reels_schedule SET title = ?, shoot_date = ?, publish_date = ?, assigned_to = ?, notes = ?, status = ?, client_approval = ? WHERE id = ?');
-    stmt.run(title, shoot_date, publish_date, assigned_to, notes, status, client_approval || 'pending', req.params.id);
+    stmt.run(
+      b.title ?? current.title,
+      b.shoot_date ?? current.shoot_date,
+      b.publish_date ?? current.publish_date,
+      b.assigned_to ?? current.assigned_to,
+      b.notes ?? current.notes,
+      b.status ?? current.status,
+      b.client_approval ?? current.client_approval ?? 'pending',
+      req.params.id
+    );
     res.json({ success: true });
   });
 
