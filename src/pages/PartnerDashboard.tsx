@@ -54,11 +54,11 @@ export default function PartnerDashboard() {
   const [editingItem, setEditingItem] = useState<any>(null);
   const [editType, setEditType] = useState<'task' | 'ad' | 'reel'>('task');
 
-  const [taskForm, setTaskForm] = useState({ title: '', project_id: '', due_date: '', description: '', content_type: '' });
+  const [taskForm, setTaskForm] = useState({ title: '', project_id: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '' });
   const [adForm, setAdForm] = useState({ project_id: '', platform: '', budget: '', start_date: '', end_date: '', notes: '' });
   const [reelForm, setReelForm] = useState({ project_id: '', title: '', shoot_date: '', publish_date: '', notes: '' });
 
-  const [editTaskForm, setEditTaskForm] = useState({ title: '', due_date: '', description: '', content_type: '' });
+  const [editTaskForm, setEditTaskForm] = useState({ title: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '' });
   const [editAdForm, setEditAdForm] = useState({ platform: '', budget: '', start_date: '', end_date: '', notes: '' });
   const [editReelForm, setEditReelForm] = useState({ title: '', shoot_date: '', publish_date: '', notes: '' });
 
@@ -182,7 +182,7 @@ export default function PartnerDashboard() {
       if (!res.ok) throw new Error('Failed');
       setToast({ message: 'تمت إضافة المهمة بنجاح', type: 'success' });
       setShowAddTask(false);
-      setTaskForm({ title: '', project_id: '', due_date: '', description: '', content_type: '' });
+      setTaskForm({ title: '', project_id: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '' });
       await fetchData();
     } catch {
       setToast({ message: 'حدث خطأ أثناء إضافة المهمة', type: 'error' });
@@ -228,7 +228,7 @@ export default function PartnerDashboard() {
   const openEditTask = (task: any) => {
     setEditType('task');
     setEditingItem(task);
-    setEditTaskForm({ title: task.title || '', due_date: task.due_date || '', description: task.description || '', content_type: task.content_type || '' });
+    setEditTaskForm({ title: task.title || '', due_date: task.due_date || '', description: task.description || '', content_type: task.content_type || '', caption: task.caption || '', hashtags: task.hashtags || '' });
   };
 
   const openEditAd = (ad: any) => {
@@ -415,6 +415,15 @@ export default function PartnerDashboard() {
                     <Calendar className="w-4 h-4 text-indigo-600" />
                     {selectedDate}
                   </h4>
+                  <button
+                    onClick={() => {
+                      setTaskForm({ ...taskForm, project_id: '', due_date: selectedDate || '', caption: '', hashtags: '' });
+                      setShowAddTask(true);
+                    }}
+                    className="w-full flex items-center justify-center gap-2 bg-indigo-50 text-indigo-600 border border-dashed border-indigo-300 rounded-lg py-2 text-sm font-medium hover:bg-indigo-100 transition-colors mb-2"
+                  >
+                    <Plus className="w-4 h-4" /> إضافة محتوى لهذا اليوم
+                  </button>
                   {getSelectedDateItems().length === 0 ? (
                     <p className="text-gray-500 text-sm text-center py-3">لا توجد عناصر في هذا اليوم</p>
                   ) : (
@@ -571,6 +580,12 @@ export default function PartnerDashboard() {
             <FormField label="الوصف">
               <textarea className="form-input" rows={3} value={taskForm.description} onChange={e => setTaskForm({...taskForm, description: e.target.value})} />
             </FormField>
+            <FormField label="الكابشن">
+              <textarea className="form-input" rows={3} value={taskForm.caption} onChange={e => setTaskForm({...taskForm, caption: e.target.value})} placeholder="نص الكابشن الذي سيظهر مع المنشور..." />
+            </FormField>
+            <FormField label="الهاشتاقات">
+              <textarea className="form-input" rows={2} value={taskForm.hashtags} onChange={e => setTaskForm({...taskForm, hashtags: e.target.value})} placeholder="#هاشتاق1 #هاشتاق2 #هاشتاق3" />
+            </FormField>
             <ModalButtons onCancel={() => setShowAddTask(false)} submitLabel="إضافة المهمة" color="indigo" />
           </form>
         </Modal>
@@ -667,6 +682,12 @@ export default function PartnerDashboard() {
             <FormField label="الوصف">
               <textarea className="form-input" rows={3} value={editTaskForm.description} onChange={e => setEditTaskForm({...editTaskForm, description: e.target.value})} />
             </FormField>
+            <FormField label="الكابشن">
+              <textarea className="form-input" rows={3} value={editTaskForm.caption} onChange={e => setEditTaskForm({...editTaskForm, caption: e.target.value})} placeholder="نص الكابشن الذي سيظهر مع المنشور..." />
+            </FormField>
+            <FormField label="الهاشتاقات">
+              <textarea className="form-input" rows={2} value={editTaskForm.hashtags} onChange={e => setEditTaskForm({...editTaskForm, hashtags: e.target.value})} placeholder="#هاشتاق1 #هاشتاق2 #هاشتاق3" />
+            </FormField>
             <ModalButtons onCancel={() => setEditingItem(null)} submitLabel="حفظ التعديلات" color="indigo" />
           </form>
         </Modal>
@@ -739,6 +760,8 @@ export default function PartnerDashboard() {
                 <DetailRow label="تاريخ التسليم" value={selectedDetailItem.due_date} />
                 <DetailRow label="الحالة" value={selectedDetailItem.status === 'done' ? 'مكتمل' : selectedDetailItem.status === 'in_progress' ? 'جاري' : 'قيد الانتظار'} />
                 <DetailRow label="نوع المحتوى" value={selectedDetailItem.content_type} />
+                <DetailRow label="الكابشن" value={selectedDetailItem.caption} />
+                <DetailRow label="الهاشتاقات" value={selectedDetailItem.hashtags} />
               </>
             )}
             {detailType === 'ad' && (
