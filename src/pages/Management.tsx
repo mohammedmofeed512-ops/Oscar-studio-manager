@@ -34,8 +34,8 @@ export default function Management() {
   });
 
   useEffect(() => {
-    const unsubscribe = (() => (() => {})) => {
-      const admins = data.filter((m: any) => m.type === 'admin');
+    const unsubscribe = () => {};
+  /* Disabled: const admins = data.filter((m: any) => m.type === 'admin');
       setTeam(admins);
       setIsLoading(false);
     });
@@ -44,8 +44,7 @@ export default function Management() {
   }, []);
 
   const fetchData = async () => {
-    // Handled by subscribe
-  };
+    // Handled by subscribe */
 
   const handleRefresh = async () => {
     setIsRefreshing(true);

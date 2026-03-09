@@ -35,8 +35,8 @@ export default function Projects() {
   });
 
   useEffect(() => {
-    const unsubscribeProjects = (() => (() => {})) => {
-      setProjects(data);
+    const unsubscribeProjects = () => {};
+  /* Disabled: setProjects(data);
       setIsLoading(false);
     });
     
@@ -47,8 +47,7 @@ export default function Projects() {
 
     return () => {
       unsubscribeProjects();
-      unsubscribeTeam();
-    };
+      unsubscribeTeam(); */
   }, []);
 
   const fetchPartners = async () => {

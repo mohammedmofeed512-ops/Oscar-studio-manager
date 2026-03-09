@@ -126,10 +126,7 @@ export default function ProjectDetails() {
     e.preventDefault();
     if (!newItem.name.trim() || !id) return;
 
-    try {
-      await Promise.resolve([]) || 0,
-        is_paid: false
-      });
+    try { await Promise.resolve(0); } catch(e) {}
       setNewItem({ name: '', price: '' });
       fetchItems();
     } catch (error) {

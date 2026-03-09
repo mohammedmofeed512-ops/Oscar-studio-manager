@@ -20,8 +20,8 @@ export default function Expenses() {
   });
 
   useEffect(() => {
-    const unsubscribeExpenses = (() => (() => {})) => {
-      setExpenses(data);
+    const unsubscribeExpenses = () => {};
+  /* Disabled: setExpenses(data);
       setIsLoading(false);
     });
 
@@ -31,8 +31,7 @@ export default function Expenses() {
 
     return () => {
       unsubscribeExpenses();
-      unsubscribeProjects();
-    };
+      unsubscribeProjects(); */
   }, []);
 
   const fetchData = async () => {
@@ -42,9 +41,8 @@ export default function Expenses() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await Promise.resolve([]),
-        created_by: 'Admin' // Should be dynamic based on auth
-      });
+      await Promise.resolve([]); /* created_by: 'Admin' // Should be dynamic based on auth
+      } */
 
       setShowModal(false);
       setFormData({

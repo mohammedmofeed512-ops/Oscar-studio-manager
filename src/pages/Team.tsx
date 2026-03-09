@@ -75,8 +75,8 @@ export default function Team() {
       setIsLoading(false);
     };
 
-    const unsubscribeTeam = (() => (() => {})) => {
-      teamData = data;
+    const unsubscribeTeam = () => {};
+  /* Disabled: teamData = data;
       updateStats();
     });
 
@@ -95,8 +95,7 @@ export default function Team() {
     return () => {
       unsubscribeTeam();
       unsubscribeTasks();
-      unsubscribeProjects();
-    };
+      unsubscribeProjects(); */
   }, []);
 
   const fetchStats = async () => {

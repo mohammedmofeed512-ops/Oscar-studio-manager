@@ -37,8 +37,8 @@ export default function Tasks() {
   });
 
   useEffect(() => {
-    const unsubscribeTasks = (() => (() => {})) => {
-      setTasks(data);
+    const unsubscribeTasks = () => {};
+  /* Disabled: setTasks(data);
       setIsLoading(false);
     });
 
@@ -53,8 +53,7 @@ export default function Tasks() {
     return () => {
       unsubscribeTasks();
       unsubscribeProjects();
-      unsubscribeTeam();
-    };
+      unsubscribeTeam(); */
   }, []);
 
   const fetchProjectsAndTeam = async () => {

@@ -21,8 +21,8 @@ export default function Login() {
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = (() => (() => {})) => {
-      const adminList = data.filter((m: any) => m.type === 'admin');
+    const unsubscribe = () => {};
+  /* Disabled: const adminList = data.filter((m: any) => m.type === 'admin');
       const memberList = data.filter((m: any) => m.type === 'member');
       const traineeList = data.filter((m: any) => m.type && m.type.startsWith('trainee_'));
       const partnerList = data.filter((m: any) => m.type === 'partner');
@@ -97,8 +97,7 @@ export default function Login() {
         // Check hardcoded managers first
         const hardcoded = MANAGERS.find(m => m === selectedManager);
         if (hardcoded && password === '123456') { // Default password for hardcoded managers
-          user = { name: hardcoded, id: hardcoded, type: 'admin' };
-        } else {
+          user = { name: hardcoded, id: hardcoded, type: 'admin' }; } else {
           // Check Firestore admins
           user = admins.find(m => m.name === selectedManager && m.password === password);
         }

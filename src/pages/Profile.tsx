@@ -129,8 +129,8 @@ export default function Profile() {
 
   useEffect(() => {
     if (userId) {
-      const unsubscribe = (() => (() => {})) => {
-        const myProfile = data.find((m: any) => m.id === userId);
+      const unsubscribe = () => {};
+  /* Disabled: const myProfile = data.find((m: any) => m.id === userId);
         if (myProfile) {
           setMember(myProfile);
           setFormData({
@@ -158,8 +158,7 @@ export default function Profile() {
     } catch (error) {
       console.error('Error updating profile:', error);
       setToast({ message: 'حدث خطأ أثناء حفظ البيانات', type: 'error' });
-    }
-  };
+    } */
 
   if (isLoading) return <LoadingSpinner />;
   if (!member) return <div>Member not found</div>;

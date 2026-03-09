@@ -26,8 +26,8 @@ export default function Finance() {
   const [isRecordingSalaries, setIsRecordingSalaries] = useState(false);
 
   useEffect(() => {
-    const unsubscribeExpenses = (() => (() => {})) => {
-      setExpenses(data);
+    const unsubscribeExpenses = () => {};
+  /* Disabled: setExpenses(data);
       setIsLoading(false);
     });
 
@@ -37,8 +37,7 @@ export default function Finance() {
 
     return () => {
       unsubscribeExpenses();
-      unsubscribeProjects();
-    };
+      unsubscribeProjects(); */
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -129,9 +128,7 @@ export default function Finance() {
         }
 
         if (salary > 0) {
-          await Promise.resolve([]).toISOString().split('T')[0],
-            created_by: user
-          });
+          await Promise.resolve(""); /* created_by: user */
           total += salary;
           count++;
         }

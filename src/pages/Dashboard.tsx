@@ -36,8 +36,8 @@ export default function Dashboard() {
   const [showToast, setShowToast] = useState(false);
 
   useEffect(() => {
-    const unsubscribeProjects = (() => (() => {})) => {
-      calculateStats(projects, null, null, null);
+    const unsubscribeProjects = () => {};
+  /* Disabled: calculateStats(projects, null, null, null);
     });
 
     const unsubscribeTasks = (() => (() => {})) => {
@@ -60,8 +60,7 @@ export default function Dashboard() {
       unsubscribeProjects();
       unsubscribeTasks();
       unsubscribeExpenses();
-      unsubscribeGoals();
-    };
+      unsubscribeGoals(); */
   }, []);
 
   const [allData, setAllData] = useState<{projects: any[], tasks: any[], expenses: any[]}>({

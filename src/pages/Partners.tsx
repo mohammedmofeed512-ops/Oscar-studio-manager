@@ -23,8 +23,8 @@ export default function Partners() {
   });
 
   useEffect(() => {
-    const unsubscribe = (() => (() => {})) => {
-      setPartners(data.filter((m: any) => m.type === 'partner'));
+    const unsubscribe = () => {};
+  /* Disabled: setPartners(data.filter((m: any) => m.type === 'partner'));
       setIsLoading(false);
     });
 
@@ -32,8 +32,7 @@ export default function Partners() {
   }, []);
 
   const fetchData = async () => {
-    // Handled by subscribe
-  };
+    // Handled by subscribe */
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -60,8 +60,8 @@ export default function PartnerDashboard() {
   const [editingItem, setEditingItem] = useState<any>(null);
 
   useEffect(() => {
-    const unsubscribeProjects = (() => (() => {})) => {
-      let filteredProjects = data;
+    const unsubscribeProjects = () => {};
+  /* Disabled: let filteredProjects = data;
       if (role === 'partner') {
         filteredProjects = data.filter((p: any) => p.partner_id === userId);
       }
@@ -78,8 +78,7 @@ export default function PartnerDashboard() {
 
     return () => {
       unsubscribeProjects();
-      unsubscribeTeam();
-    };
+      unsubscribeTeam(); */
   }, [userId, role]);
 
   useEffect(() => {

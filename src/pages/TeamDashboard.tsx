@@ -15,8 +15,8 @@ export default function TeamDashboard() {
 
   useEffect(() => {
     if (userId) {
-      const unsubscribeTeam = (() => (() => {})) => {
-        const myProfile = data.find((m: any) => m.id === userId);
+      const unsubscribeTeam = () => {};
+  /* Disabled: const myProfile = data.find((m: any) => m.id === userId);
         setProfile(myProfile);
       });
 
@@ -45,8 +45,7 @@ export default function TeamDashboard() {
       return () => {
         unsubscribeTeam();
         unsubscribeTasks();
-        unsubscribeProjects();
-      };
+        unsubscribeProjects(); */
     }
   }, [userId, role]);
 

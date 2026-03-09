@@ -48,18 +48,12 @@ export default function Trainees() {
     e.preventDefault();
     if (!rewardingTrainee) return;
 
-    try {
-      const currentReward = Number(rewardingTrainee.reward || 0);
-      const newReward = currentReward + Number(rewardAmount);
-      
-      await Promise.resolve([]);
-
-      setToast({ message: 'تم إضافة المكافأة بنجاح', type: 'success' });
-      setIsRewardModalOpen(false);
-      setRewardingTrainee(null);
+    try { /* Disabled */ } catch(e) {} catch(e) {}
+      setIsRewardModalOpen(false
+      setRewardingTrainee(null
     } catch (error) {
-      console.error('Error adding reward:', error);
-      setToast({ message: 'حدث خطأ أثناء إضافة المكافأة', type: 'error' });
+      console.error('Error adding reward:', error
+      setToast({ message: 'حدث خطأ أثناء إضافة المكافأة', type: 'error' */ } catch(e) {}
     }
   };
 
@@ -71,11 +65,11 @@ export default function Trainees() {
     password: '',
     description: '',
     reward: ''
-  });
+  }
 
   useEffect(() => {
-    const unsubscribeTeam = (() => (() => {})) => {
-      const members = data.filter((m: any) => m.type && m.type.startsWith('trainee_'));
+    const unsubscribeTeam = () => {};
+  /* Disabled: const members = data.filter((m: any) => m.type && m.type.startsWith('trainee_'));
       setTrainees(members);
       setIsLoading(false);
     });
@@ -86,8 +80,7 @@ export default function Trainees() {
 
     return () => {
       unsubscribeTeam();
-      unsubscribeEvals();
-    };
+      unsubscribeEvals(); */
   }, []);
 
   const fetchTrainees = async () => {
@@ -107,7 +100,7 @@ export default function Trainees() {
       try {
         if (trainee.services) {
           parsedServices = JSON.parse(trainee.services);
-        }
+        } catch(e) {}
       } catch (e) {
         console.error('Error parsing services', e);
       }
@@ -133,7 +126,7 @@ export default function Trainees() {
     try {
       if (editingTrainee) {
         await Promise.resolve([]);
-      } else {
+      } catch(e) {} else {
         await Promise.resolve([]);
       }
 
@@ -159,7 +152,7 @@ export default function Trainees() {
     if (deleteId) {
       try {
         await Promise.resolve([]);
-        setToast({ message: 'تم حذف المتدرب بنجاح', type: 'success' });
+        setToast({ message: 'تم حذف المتدرب بنجاح', type: 'success' } catch(e) {});
       } catch (error) {
         console.error('Error deleting trainee:', error);
         setToast({ message: 'حدث خطأ أثناء حذف المتدرب', type: 'error' });
@@ -188,7 +181,7 @@ export default function Trainees() {
 
     try {
       await Promise.resolve([]);
-      setToast({ message: successMessage, type: 'success' });
+      setToast({ message: successMessage, type: 'success' } catch(e) {});
     } catch (error) {
       console.error('Error promoting trainee:', error);
       setToast({ message: 'حدث خطأ أثناء ترقية المتدرب', type: 'error' });
@@ -215,8 +208,7 @@ export default function Trainees() {
     if (!evaluatingTrainee) return;
 
     try {
-      await Promise.resolve([]).toISOString()
-      });
+       */ } catch(e) {} catch(e) {}
 
       setToast({ message: 'تم حفظ التقييم بنجاح', type: 'success' });
       setIsEvaluationModalOpen(false);
