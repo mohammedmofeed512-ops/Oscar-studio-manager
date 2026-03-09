@@ -219,8 +219,8 @@ export default function Finance() {
             {expenseRecords.map((r: any) => (
               <div key={r.id} className="flex justify-between items-center py-2.5 px-3 bg-red-50 rounded-lg border border-red-100">
                 <div>
-                  <p className="text-sm font-medium text-gray-800">{r.title}</p>
-                  <p className="text-[11px] text-gray-500">{r.date} • {r.category === 'salaries' ? 'رواتب' : r.category || 'عام'} • {r.created_by}</p>
+                  <p className="text-sm font-medium text-gray-800">{r.title?.replace(/\s*\[.*?\]\s*$/, '')}</p>
+                  <p className="text-[11px] text-gray-500">{r.date} • {r.category === 'salaries' ? 'رواتب' : r.category === 'تكلفة_مهمة' ? 'تكلفة تنفيذ مهمة' : r.category || 'عام'} • {r.created_by}</p>
                 </div>
                 <span className="text-sm font-bold text-red-600">-{Number(r.amount).toLocaleString()} ₪</span>
               </div>

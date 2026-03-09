@@ -590,11 +590,48 @@ export default function Tasks() {
                   >
                     <option value="">غير محدد</option>
                     {team.filter((t: any) => t.type === 'member').map((t: any) => (
-                      <option key={t.id} value={t.id}>{t.name}</option>
+                      <option key={t.id} value={t.id}>{t.name}{t.contract_type === 'piecework' ? ' (قطعة)' : ''}</option>
                     ))}
                   </select>
                 </div>
               </div>
+
+              {(() => {
+                const selectedMember = team.find((t: any) => String(t.id) === String(newTask.assigned_to));
+                if (!selectedMember || selectedMember.contract_type !== 'piecework') return null;
+                let services: any[] = [];
+                try { if (selectedMember.services) services = JSON.parse(selectedMember.services); } catch {}
+                if (services.length === 0) return null;
+                return (
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">الخدمة</label>
+                      <select
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none"
+                        value={newTask.service_name}
+                        onChange={e => {
+                          const svc = services.find((s: any) => s.name === e.target.value);
+                          setNewTask({...newTask, service_name: e.target.value, service_price: svc ? String(svc.price) : ''});
+                        }}
+                      >
+                        <option value="">اختر الخدمة</option>
+                        {services.map((s: any, i: number) => (
+                          <option key={i} value={s.name}>{s.name} — {s.price} ₪</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">سعر الخدمة</label>
+                      <input
+                        type="number"
+                        className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none bg-gray-50"
+                        value={newTask.service_price}
+                        readOnly
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">المتدربين المشاركين</label>
@@ -641,27 +678,6 @@ export default function Tasks() {
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none"
                     value={newTask.due_date}
                     onChange={e => setNewTask({...newTask, due_date: e.target.value})}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">اسم الخدمة</label>
-                  <input
-                    type="text"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none"
-                    value={newTask.service_name}
-                    onChange={e => setNewTask({...newTask, service_name: e.target.value})}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">سعر الخدمة</label>
-                  <input
-                    type="text"
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none"
-                    value={newTask.service_price}
-                    onChange={e => setNewTask({...newTask, service_price: e.target.value})}
                   />
                 </div>
               </div>

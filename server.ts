@@ -247,6 +247,19 @@ async function startServer() {
       const taskPrice = b.service_price ?? currentTask.service_price;
       const taskProjectId = b.project_id ?? currentTask.project_id;
       const taskDate = b.due_date ?? currentTask.due_date ?? new Date().toISOString().slice(0, 10);
+      const taskAssignedTo = b.assigned_to ?? currentTask.assigned_to;
+
+      if (taskPrice && taskPrice > 0 && taskAssignedTo) {
+        const assignedMember = db.prepare('SELECT name, contract_type FROM team WHERE id = ?').get(taskAssignedTo) as any;
+        if (assignedMember && assignedMember.contract_type === 'piecework') {
+          const existingCost = db.prepare("SELECT id FROM expenses WHERE category = 'تكلفة_مهمة' AND title LIKE ?").get(`%[تكلفة_مهمة: ${currentTask.id}]%`);
+          if (!existingCost) {
+            db.prepare('INSERT INTO expenses (title, amount, category, date, project_id, created_by) VALUES (?, ?, ?, ?, ?, ?)').run(
+              `تكلفة تنفيذ: ${taskTitle} — ${assignedMember.name} [تكلفة_مهمة: ${currentTask.id}]`, taskPrice, 'تكلفة_مهمة', taskDate, taskProjectId || null, 'نظام تلقائي'
+            );
+          }
+        }
+      }
 
       if (taskPrice && taskPrice > 0) {
         const existing = db.prepare('SELECT id FROM expenses WHERE category = ? AND title LIKE ? AND project_id = ?').get('إيرادات_مهمة', `%[مهمة: ${currentTask.id}]%`, taskProjectId);
@@ -276,6 +289,7 @@ async function startServer() {
 
     if (currentTask.status === 'done' && newStatus !== 'done') {
       db.prepare("DELETE FROM expenses WHERE category = 'إيرادات_مهمة' AND title LIKE ?").run(`%[مهمة: ${currentTask.id}]%`);
+      db.prepare("DELETE FROM expenses WHERE category = 'تكلفة_مهمة' AND title LIKE ?").run(`%[تكلفة_مهمة: ${currentTask.id}]%`);
     }
 
     if (currentTask.status === 'done' && newStatus === 'done') {
@@ -288,6 +302,28 @@ async function startServer() {
           `إيرادات مهمة: ${updatedTitle} [مهمة: ${currentTask.id}]`, updatedPrice, updatedDate, existingRec.id
         );
       }
+      const updatedAssignedTo = b.assigned_to ?? currentTask.assigned_to;
+      const existingCostRec = db.prepare("SELECT id FROM expenses WHERE category = 'تكلفة_مهمة' AND title LIKE ?").get(`%[تكلفة_مهمة: ${currentTask.id}]%`) as any;
+      let shouldHaveCost = false;
+      let costMemberName = '';
+      if (updatedAssignedTo && updatedPrice && updatedPrice > 0) {
+        const mem = db.prepare('SELECT name, contract_type FROM team WHERE id = ?').get(updatedAssignedTo) as any;
+        if (mem && mem.contract_type === 'piecework') {
+          shouldHaveCost = true;
+          costMemberName = mem.name;
+        }
+      }
+      if (shouldHaveCost && existingCostRec) {
+        db.prepare('UPDATE expenses SET title = ?, amount = ?, date = ? WHERE id = ?').run(
+          `تكلفة تنفيذ: ${updatedTitle} — ${costMemberName} [تكلفة_مهمة: ${currentTask.id}]`, updatedPrice, updatedDate, existingCostRec.id
+        );
+      } else if (shouldHaveCost && !existingCostRec) {
+        db.prepare('INSERT INTO expenses (title, amount, category, date, project_id, created_by) VALUES (?, ?, ?, ?, ?, ?)').run(
+          `تكلفة تنفيذ: ${updatedTitle} — ${costMemberName} [تكلفة_مهمة: ${currentTask.id}]`, updatedPrice, 'تكلفة_مهمة', updatedDate, (b.project_id ?? currentTask.project_id) || null, 'نظام تلقائي'
+        );
+      } else if (!shouldHaveCost && existingCostRec) {
+        db.prepare("DELETE FROM expenses WHERE id = ?").run(existingCostRec.id);
+      }
     }
     
     res.json({ success: true });
@@ -295,6 +331,7 @@ async function startServer() {
 
   app.delete('/api/tasks/:id', (req, res) => {
     db.prepare("DELETE FROM expenses WHERE category = 'إيرادات_مهمة' AND title LIKE ?").run(`%[مهمة: ${req.params.id}]%`);
+    db.prepare("DELETE FROM expenses WHERE category = 'تكلفة_مهمة' AND title LIKE ?").run(`%[تكلفة_مهمة: ${req.params.id}]%`);
     const stmt = db.prepare('DELETE FROM tasks WHERE id = ?');
     stmt.run(req.params.id);
     res.json({ success: true });

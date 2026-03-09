@@ -55,11 +55,11 @@ export default function PartnerDashboard() {
   const [editingItem, setEditingItem] = useState<any>(null);
   const [editType, setEditType] = useState<'task' | 'ad' | 'reel'>('task');
 
-  const [taskForm, setTaskForm] = useState({ title: '', project_id: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '', participating_trainees: [] as number[] });
+  const [taskForm, setTaskForm] = useState({ title: '', project_id: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '', participating_trainees: [] as number[], service_name: '', service_price: '' });
   const [adForm, setAdForm] = useState({ project_id: '', platform: '', budget: '', start_date: '', end_date: '', notes: '', assigned_to: '', supervisor_id: '', participating_trainees: [] as number[] });
   const [reelForm, setReelForm] = useState({ project_id: '', title: '', shoot_date: '', publish_date: '', notes: '', assigned_to: '', supervisor_id: '', participating_trainees: [] as number[] });
 
-  const [editTaskForm, setEditTaskForm] = useState({ title: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '', participating_trainees: [] as number[] });
+  const [editTaskForm, setEditTaskForm] = useState({ title: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '', participating_trainees: [] as number[], service_name: '', service_price: '' });
   const [editAdForm, setEditAdForm] = useState({ platform: '', budget: '', start_date: '', end_date: '', notes: '', assigned_to: '', supervisor_id: '', participating_trainees: [] as number[] });
   const [editReelForm, setEditReelForm] = useState({ title: '', shoot_date: '', publish_date: '', notes: '', assigned_to: '', supervisor_id: '', participating_trainees: [] as number[] });
 
@@ -195,7 +195,7 @@ export default function PartnerDashboard() {
       if (!res.ok) throw new Error('Failed');
       setToast({ message: 'تمت إضافة المهمة بنجاح', type: 'success' });
       setShowAddTask(false);
-      setTaskForm({ title: '', project_id: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '', participating_trainees: [] });
+      setTaskForm({ title: '', project_id: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '', participating_trainees: [], service_name: '', service_price: '' });
       await fetchData();
     } catch {
       setToast({ message: 'حدث خطأ أثناء إضافة المهمة', type: 'error' });
@@ -243,7 +243,7 @@ export default function PartnerDashboard() {
     setEditingItem(task);
     let parsedTrainees: number[] = [];
     try { if (task.participating_trainees) parsedTrainees = JSON.parse(task.participating_trainees); } catch {}
-    setEditTaskForm({ title: task.title || '', due_date: task.due_date || '', description: task.description || '', content_type: task.content_type || '', caption: task.caption || '', hashtags: task.hashtags || '', assigned_to: String(task.assigned_to ?? ''), supervisor_id: String(task.supervisor_id ?? ''), participating_trainees: parsedTrainees });
+    setEditTaskForm({ title: task.title || '', due_date: task.due_date || '', description: task.description || '', content_type: task.content_type || '', caption: task.caption || '', hashtags: task.hashtags || '', assigned_to: String(task.assigned_to ?? ''), supervisor_id: String(task.supervisor_id ?? ''), participating_trainees: parsedTrainees, service_name: task.service_name || '', service_price: String(task.service_price ?? '') });
   };
 
   const openEditAd = (ad: any) => {
@@ -441,7 +441,7 @@ export default function PartnerDashboard() {
                   </h4>
                   <button
                     onClick={() => {
-                      setTaskForm({ ...taskForm, project_id: '', due_date: selectedDate || '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '', participating_trainees: [] });
+                      setTaskForm({ ...taskForm, project_id: '', due_date: selectedDate || '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '', participating_trainees: [], service_name: '', service_price: '' });
                       setShowAddTask(true);
                     }}
                     className="w-full flex items-center justify-center gap-2 bg-indigo-50 text-indigo-600 border border-dashed border-indigo-300 rounded-lg py-2 text-sm font-medium hover:bg-indigo-100 transition-colors mb-2"
@@ -600,11 +600,34 @@ export default function PartnerDashboard() {
             </FormField>
             <div className="grid grid-cols-2 gap-4">
               <FormField label="الموظف المنفذ">
-                <select className="form-input" value={taskForm.assigned_to} onChange={e => setTaskForm({...taskForm, assigned_to: e.target.value})}>
+                <select className="form-input" value={taskForm.assigned_to} onChange={e => setTaskForm({...taskForm, assigned_to: e.target.value, service_name: '', service_price: ''})}>
                   <option value="">اختر الموظف</option>
-                  {teamMembers.filter(m => m.type === 'member').map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  {teamMembers.filter(m => m.type === 'member').map(m => <option key={m.id} value={m.id}>{m.name}{m.contract_type === 'piecework' ? ' (قطعة)' : ''}</option>)}
                 </select>
               </FormField>
+              {(() => {
+                const sel = teamMembers.find(m => String(m.id) === String(taskForm.assigned_to));
+                if (!sel || sel.contract_type !== 'piecework') return null;
+                let svcs: any[] = [];
+                try { if (sel.services) svcs = JSON.parse(sel.services); } catch {}
+                if (svcs.length === 0) return null;
+                return (
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField label="الخدمة">
+                      <select className="form-input" value={taskForm.service_name} onChange={e => {
+                        const svc = svcs.find((s: any) => s.name === e.target.value);
+                        setTaskForm({...taskForm, service_name: e.target.value, service_price: svc ? String(svc.price) : ''});
+                      }}>
+                        <option value="">اختر الخدمة</option>
+                        {svcs.map((s: any, i: number) => <option key={i} value={s.name}>{s.name} — {s.price} ₪</option>)}
+                      </select>
+                    </FormField>
+                    <FormField label="سعر الخدمة">
+                      <input type="number" className="form-input bg-gray-50" value={taskForm.service_price} readOnly />
+                    </FormField>
+                  </div>
+                );
+              })()}
               <FormField label="المدير المسؤول">
                 <select className="form-input" value={taskForm.supervisor_id} onChange={e => setTaskForm({...taskForm, supervisor_id: e.target.value})}>
                   <option value="">اختر المدير</option>
@@ -747,11 +770,34 @@ export default function PartnerDashboard() {
             </FormField>
             <div className="grid grid-cols-2 gap-4">
               <FormField label="الموظف المنفذ">
-                <select className="form-input" value={editTaskForm.assigned_to} onChange={e => setEditTaskForm({...editTaskForm, assigned_to: e.target.value})}>
+                <select className="form-input" value={editTaskForm.assigned_to} onChange={e => setEditTaskForm({...editTaskForm, assigned_to: e.target.value, service_name: '', service_price: ''})}>
                   <option value="">اختر الموظف</option>
-                  {teamMembers.filter(m => m.type === 'member').map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  {teamMembers.filter(m => m.type === 'member').map(m => <option key={m.id} value={m.id}>{m.name}{m.contract_type === 'piecework' ? ' (قطعة)' : ''}</option>)}
                 </select>
               </FormField>
+              {(() => {
+                const sel = teamMembers.find(m => String(m.id) === String(editTaskForm.assigned_to));
+                if (!sel || sel.contract_type !== 'piecework') return null;
+                let svcs: any[] = [];
+                try { if (sel.services) svcs = JSON.parse(sel.services); } catch {}
+                if (svcs.length === 0) return null;
+                return (
+                  <div className="grid grid-cols-2 gap-4">
+                    <FormField label="الخدمة">
+                      <select className="form-input" value={editTaskForm.service_name} onChange={e => {
+                        const svc = svcs.find((s: any) => s.name === e.target.value);
+                        setEditTaskForm({...editTaskForm, service_name: e.target.value, service_price: svc ? String(svc.price) : ''});
+                      }}>
+                        <option value="">اختر الخدمة</option>
+                        {svcs.map((s: any, i: number) => <option key={i} value={s.name}>{s.name} — {s.price} ₪</option>)}
+                      </select>
+                    </FormField>
+                    <FormField label="سعر الخدمة">
+                      <input type="number" className="form-input bg-gray-50" value={editTaskForm.service_price} readOnly />
+                    </FormField>
+                  </div>
+                );
+              })()}
               <FormField label="المدير المسؤول">
                 <select className="form-input" value={editTaskForm.supervisor_id} onChange={e => setEditTaskForm({...editTaskForm, supervisor_id: e.target.value})}>
                   <option value="">اختر المدير</option>
