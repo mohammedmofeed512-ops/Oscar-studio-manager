@@ -13,14 +13,24 @@ export default function Finance() {
   const [salaryMonth, setSalaryMonth] = useState(new Date().toISOString().slice(0, 7));
   const [isRecordingSalaries, setIsRecordingSalaries] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [incomeRecords, setIncomeRecords] = useState<any[]>([]);
+  const [expenseRecords, setExpenseRecords] = useState<any[]>([]);
 
   const fetchStats = async (month: string) => {
     setIsLoading(true);
     try {
-      const res = await fetch(`/api/stats/${month}`);
-      if (!res.ok) throw new Error('Failed to fetch stats');
-      const data = await res.json();
+      const [statsRes, expensesRes] = await Promise.all([
+        fetch(`/api/stats/${month}`),
+        fetch('/api/expenses'),
+      ]);
+      if (!statsRes.ok) throw new Error('Failed to fetch stats');
+      const data = await statsRes.json();
       setStats(data);
+
+      const allExpenses = await expensesRes.json();
+      const monthExpenses = allExpenses.filter((e: any) => e.date && e.date.startsWith(month));
+      setIncomeRecords(monthExpenses.filter((e: any) => e.category === 'إيرادات_مشروع' || e.category === 'إيرادات_مهمة'));
+      setExpenseRecords(monthExpenses.filter((e: any) => e.category !== 'إيرادات_مشروع' && e.category !== 'إيرادات_مهمة'));
     } catch (error) {
       console.error('Error fetching stats:', error);
       setToast({ message: 'حدث خطأ في تحميل البيانات المالية', type: 'error' });
@@ -178,6 +188,46 @@ export default function Finance() {
           </div>
         )}
       </div>
+
+      {incomeRecords.length > 0 && (
+        <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+          <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+            <TrendingUp className="w-5 h-5 text-green-600" />
+            سجل الإيرادات ({incomeRecords.length})
+          </h3>
+          <div className="space-y-2 max-h-64 overflow-y-auto">
+            {incomeRecords.map((r: any) => (
+              <div key={r.id} className="flex justify-between items-center py-2.5 px-3 bg-green-50 rounded-lg border border-green-100">
+                <div>
+                  <p className="text-sm font-medium text-gray-800">{r.title?.replace(/\s*\[.*?\]\s*$/, '')}</p>
+                  <p className="text-[11px] text-gray-500">{r.date} • {r.created_by}</p>
+                </div>
+                <span className="text-sm font-bold text-green-600">+{Number(r.amount).toLocaleString()} ₪</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {expenseRecords.length > 0 && (
+        <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+          <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+            <TrendingDown className="w-5 h-5 text-red-600" />
+            سجل المصروفات ({expenseRecords.length})
+          </h3>
+          <div className="space-y-2 max-h-64 overflow-y-auto">
+            {expenseRecords.map((r: any) => (
+              <div key={r.id} className="flex justify-between items-center py-2.5 px-3 bg-red-50 rounded-lg border border-red-100">
+                <div>
+                  <p className="text-sm font-medium text-gray-800">{r.title}</p>
+                  <p className="text-[11px] text-gray-500">{r.date} • {r.category === 'salaries' ? 'رواتب' : r.category || 'عام'} • {r.created_by}</p>
+                </div>
+                <span className="text-sm font-bold text-red-600">-{Number(r.amount).toLocaleString()} ₪</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {isSalariesModalOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
