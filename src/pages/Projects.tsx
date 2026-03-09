@@ -6,7 +6,6 @@ import { useAuth } from '@/context/AuthContext';
 import ConfirmationModal from '@/components/ConfirmationModal';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
-import { firestoreService } from '@/services/firestoreService';
 
 export default function Projects() {
   const navigate = useNavigate();

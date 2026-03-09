@@ -7,7 +7,6 @@ import Avatar from '@/components/Avatar';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
 import { format } from 'date-fns';
-import { firestoreService } from '@/services/firestoreService';
 
 export default function Management() {
   const { userId } = useAuth();

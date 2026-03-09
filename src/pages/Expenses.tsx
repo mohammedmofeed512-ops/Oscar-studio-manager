@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Search, Filter, Trash2, FileText, Calendar, ArrowDownRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { firestoreService } from '@/services/firestoreService';
 import LoadingSpinner from '@/components/LoadingSpinner';
 
 export default function Expenses() {

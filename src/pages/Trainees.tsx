@@ -6,7 +6,6 @@ import Toast from '@/components/Toast';
 import Avatar from '@/components/Avatar';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
-import { firestoreService } from '@/services/firestoreService';
 
 export default function Trainees() {
   const { userId } = useAuth();

@@ -4,7 +4,6 @@ import { useNavigate } from 'react-router-dom';
 import ConfirmationModal from '@/components/ConfirmationModal';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
-import { firestoreService } from '@/services/firestoreService';
 
 export default function Partners() {
   const navigate = useNavigate();

@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Save, Target, TrendingUp, CheckCircle, AlertCircle, Loader2 } from 'lucide-react';
 import { format } from 'date-fns';
-import { firestoreService } from '@/services/firestoreService';
 
 export default function FinancialGoal() {
   const [currentMonth, setCurrentMonth] = useState(format(new Date(), 'yyyy-MM'));

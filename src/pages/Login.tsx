@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth, MANAGERS } from '../context/AuthContext';
 import { UserCircle, Users, GraduationCap, Handshake, Mail, Lock } from 'lucide-react';
-import { auth } from '../firebase';
 import { signInWithEmailAndPassword } from 'firebase/auth';
-import { firestoreService } from '@/services/firestoreService';
 
 export default function Login() {
   const { login } = useAuth();

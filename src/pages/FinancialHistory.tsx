@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { FileText, TrendingUp, TrendingDown, DollarSign } from 'lucide-react';
 import { format } from 'date-fns';
 import { ar } from 'date-fns/locale';
-import { firestoreService } from '@/services/firestoreService';
 
 export default function FinancialHistory() {
   const [history, setHistory] = useState<any[]>([]);

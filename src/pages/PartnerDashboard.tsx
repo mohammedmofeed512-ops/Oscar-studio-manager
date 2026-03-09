@@ -31,7 +31,6 @@ import ConfirmationModal from '@/components/ConfirmationModal';
 import { format, parseISO, isSameDay, startOfMonth, endOfMonth, eachDayOfInterval, addMonths, subMonths } from 'date-fns';
 import { ar } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
-import { firestoreService } from '@/services/firestoreService';
 
 type Tab = 'strategies' | 'content' | 'ads' | 'reels' | 'info';
 

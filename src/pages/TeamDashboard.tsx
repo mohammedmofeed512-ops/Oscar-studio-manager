@@ -4,7 +4,6 @@ import { CheckCircle, Clock, AlertCircle, Calendar, Briefcase, CheckSquare, Star
 import { cn } from '@/lib/utils';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import { format } from 'date-fns';
-import { firestoreService } from '@/services/firestoreService';
 
 export default function TeamDashboard() {
   const { user, userId, role } = useAuth();

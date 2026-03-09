@@ -5,7 +5,6 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
 import ConfirmationModal from '@/components/ConfirmationModal';
 import { format } from 'date-fns';
-import { firestoreService } from '@/services/firestoreService';
 
 export default function ProjectDetails() {
   const { id } = useParams<{ id: string }>();

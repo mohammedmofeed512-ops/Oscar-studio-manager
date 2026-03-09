@@ -5,7 +5,6 @@ import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
 import { cn } from '@/lib/utils';
 import Avatar, { ICONS_MAP } from '@/components/Avatar';
-import { firestoreService } from '@/services/firestoreService';
 
 const AVATAR_COLORS = [
   'bg-indigo-100 text-indigo-600',

@@ -14,7 +14,6 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { Briefcase, CheckCircle, Clock, DollarSign, Target, TrendingUp, MessageSquare } from 'lucide-react';
 import { format } from 'date-fns';
-import { firestoreService } from '@/services/firestoreService';
 
 export default function Dashboard() {
   const navigate = useNavigate();

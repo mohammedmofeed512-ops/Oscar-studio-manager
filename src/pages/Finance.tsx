@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, TrendingDown, TrendingUp, UserCheck, Edit, RefreshCw } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import ConfirmationModal from '@/components/ConfirmationModal';
-import { firestoreService } from '@/services/firestoreService';
 import LoadingSpinner from '@/components/LoadingSpinner';
 
 export default function Finance() {

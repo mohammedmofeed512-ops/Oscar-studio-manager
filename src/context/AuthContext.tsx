@@ -1,9 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { auth, db as firestore } from '../firebase';
-import { onAuthStateChanged, signOut, signInWithEmailAndPassword } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
-import { firestoreService } from '@/services/firestoreService';
 
 interface AuthContextType {
   user: string | null;
@@ -44,20 +40,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const location = useLocation();
 
   useEffect(() => {
-    if (!auth) {
-      setLoading(false);
-      return;
-    }
-
-    const unsubscribe = onAuthStateChanged(auth, async (fUser) => {
-      setFirebaseUser(fUser);
-      setLoading(false);
-    }, (error) => {
-      console.error("Auth state change error:", error);
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -72,8 +55,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const refreshProfile = async () => {
     if (!userId) return;
     try {
-      const data = await firestoreService.getById('team', userId.toString()) as any;
-      if (data) {
+      const response = await fetch(`/api/team/${userId}`);
+      if (response.ok) {
+        const data = await response.json();
         setAvatar(data.avatar || null);
         setAvatarIcon(data.avatar_icon || null);
       }
@@ -101,7 +85,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
-    await signOut(auth);
     setUser(null);
     setRole(null);
     setUserId(null);
