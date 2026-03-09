@@ -395,7 +395,7 @@ async function startServer() {
 
       if (b.reward !== undefined && !isNaN(newReward) && newReward !== oldReward && newReward > oldReward) {
         const targetGroup = (currentMember.type && currentMember.type.startsWith('trainee')) ? 'trainees' : 'team';
-        const message = `حصل زميلكم ${currentMember.name} على مكافأة!`;
+        const message = `حصل زميلك ${currentMember.name} على مكافأة كن انت التالي`;
         db.prepare('INSERT INTO notifications (type, message, target_group, source_id) VALUES (?, ?, ?, ?)').run('reward', message, targetGroup, req.params.id);
       }
 
@@ -453,7 +453,7 @@ async function startServer() {
       db.prepare('UPDATE team SET reward = ? WHERE id = ?').run(newReward, req.params.id);
 
       const targetGroup = (member.type && member.type.startsWith('trainee')) ? 'trainees' : 'team';
-      const message = `حصل زميلكم ${member.name} على مكافأة!`;
+      const message = `حصل زميلك ${member.name} على مكافأة كن انت التالي`;
       db.prepare('INSERT INTO notifications (type, message, target_group, source_id) VALUES (?, ?, ?, ?)').run('reward', message, targetGroup, req.params.id);
 
       res.json({ success: true, new_reward: newReward });
