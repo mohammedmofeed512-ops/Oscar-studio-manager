@@ -152,7 +152,18 @@ export default function Trainees() {
     }
   };
 
-  const promoteTrainee = async (trainee: any) => {
+  const [isPromoteModalOpen, setIsPromoteModalOpen] = useState(false);
+  const [promotingTrainee, setPromotingTrainee] = useState<any>(null);
+
+  const handlePromoteClick = (trainee: any) => {
+    setPromotingTrainee(trainee);
+    setIsPromoteModalOpen(true);
+  };
+
+  const confirmPromotion = async () => {
+    if (!promotingTrainee) return;
+    const trainee = promotingTrainee;
+
     let nextType = '';
     let successMessage = '';
 
@@ -170,16 +181,22 @@ export default function Trainees() {
     }
 
     try {
-      await fetch(`/api/team/${trainee.id}`, {
+      const res = await fetch(`/api/team/${trainee.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ type: nextType })
       });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'فشل في الترقية');
+      }
       setToast({ message: successMessage, type: 'success' });
+      setIsPromoteModalOpen(false);
+      setPromotingTrainee(null);
       await fetchTrainees();
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error promoting trainee:', error);
-      setToast({ message: 'حدث خطأ أثناء ترقية المتدرب', type: 'error' });
+      setToast({ message: error.message || 'حدث خطأ أثناء ترقية المتدرب', type: 'error' });
     }
   };
 
@@ -191,22 +208,26 @@ export default function Trainees() {
 
   const handleRewardSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!rewardingTrainee) return;
+    if (!rewardingTrainee || !rewardAmount) return;
 
     try {
-      const newReward = (parseFloat(rewardingTrainee.reward || '0') + parseFloat(rewardAmount || '0'));
-      await fetch(`/api/team/${rewardingTrainee.id}`, {
-        method: 'PUT',
+      const res = await fetch(`/api/team/${rewardingTrainee.id}/reward`, {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reward: newReward.toString() })
+        body: JSON.stringify({ amount: parseFloat(rewardAmount) })
       });
-      setToast({ message: 'تم إضافة المكافأة بنجاح', type: 'success' });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || 'فشل في إضافة المكافأة');
+      }
+      setToast({ message: `تم إضافة مكافأة ${rewardAmount} شيكل لـ ${rewardingTrainee.name}`, type: 'success' });
       setIsRewardModalOpen(false);
       setRewardingTrainee(null);
+      setRewardAmount('');
       await fetchTrainees();
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error adding reward:', error);
-      setToast({ message: 'حدث خطأ أثناء إضافة المكافأة', type: 'error' });
+      setToast({ message: error.message || 'حدث خطأ أثناء إضافة المكافأة', type: 'error' });
     }
   };
 
@@ -263,6 +284,7 @@ export default function Trainees() {
       case 'trainee_3': return 'bg-gray-100 text-gray-700 border-gray-200';
       case 'trainee_2': return 'bg-blue-100 text-blue-700 border-blue-200';
       case 'trainee_1': return 'bg-indigo-100 text-indigo-700 border-indigo-200';
+      case 'member': return 'bg-green-100 text-green-700 border-green-200';
       default: return 'bg-gray-100 text-gray-700 border-gray-200';
     }
   };
@@ -376,7 +398,7 @@ export default function Trainees() {
                       مكافأة
                     </button>
                     <button
-                      onClick={() => promoteTrainee(trainee)}
+                      onClick={() => handlePromoteClick(trainee)}
                       className="flex-1 flex items-center justify-center gap-1 bg-indigo-50 text-indigo-700 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-indigo-100 transition-colors"
                     >
                       <ArrowUpCircle className="w-3.5 h-3.5" />
@@ -582,35 +604,95 @@ export default function Trainees() {
         message="هل أنت متأكد من حذف هذا المتدرب؟ لا يمكن التراجع عن هذا الإجراء."
       />
 
-      {isRewardModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl max-w-sm w-full p-6">
-            <h3 className="text-lg font-bold mb-4">إضافة مكافأة - {rewardingTrainee?.name}</h3>
+      {isPromoteModalOpen && promotingTrainee && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] p-4">
+          <div className="bg-white rounded-xl max-w-sm w-full p-6 shadow-xl">
+            <div className="text-center mb-4">
+              <div className="w-14 h-14 bg-indigo-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                <ArrowUpCircle className="w-7 h-7 text-indigo-600" />
+              </div>
+              <h3 className="text-lg font-bold text-gray-900">ترقية المتدرب</h3>
+            </div>
+            <p className="text-gray-600 text-center mb-2">
+              هل تريد ترقية <span className="font-bold text-gray-900">{promotingTrainee.name}</span>؟
+            </p>
+            <div className="flex items-center justify-center gap-2 mb-6">
+              <span className={cn("px-3 py-1 text-xs rounded-full border font-bold", getLevelColor(promotingTrainee.type))}>
+                {getLevelLabel(promotingTrainee.type)}
+              </span>
+              <span className="text-gray-400">←</span>
+              <span className={cn("px-3 py-1 text-xs rounded-full border font-bold",
+                getLevelColor(
+                  promotingTrainee.type === 'trainee_3' ? 'trainee_2' :
+                  promotingTrainee.type === 'trainee_2' ? 'trainee_1' : 'member'
+                )
+              )}>
+                {promotingTrainee.type === 'trainee_3' ? 'مستوى ثاني' :
+                 promotingTrainee.type === 'trainee_2' ? 'مستوى أول' : 'موظف'}
+              </span>
+            </div>
+            <div className="flex justify-center gap-3">
+              <button
+                onClick={() => { setIsPromoteModalOpen(false); setPromotingTrainee(null); }}
+                className="px-5 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+              >
+                إلغاء
+              </button>
+              <button
+                onClick={confirmPromotion}
+                className="px-5 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
+              >
+                تأكيد الترقية
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isRewardModalOpen && rewardingTrainee && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] p-4">
+          <div className="bg-white rounded-xl max-w-sm w-full p-6 shadow-xl">
+            <div className="text-center mb-4">
+              <div className="w-14 h-14 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                <Star className="w-7 h-7 text-yellow-600" />
+              </div>
+              <h3 className="text-lg font-bold text-gray-900">إضافة مكافأة</h3>
+              <p className="text-sm text-gray-500 mt-1">{rewardingTrainee.name}</p>
+            </div>
+            {rewardingTrainee.reward > 0 && (
+              <div className="mb-4 p-3 bg-yellow-50 rounded-lg border border-yellow-100 text-center">
+                <span className="text-xs text-yellow-600">الرصيد الحالي</span>
+                <p className="text-lg font-bold text-yellow-700">{rewardingTrainee.reward} ₪</p>
+              </div>
+            )}
             <form onSubmit={handleRewardSubmit} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">قيمة المكافأة (شيكل)</label>
                 <input
                   type="number"
                   required
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none"
+                  min="1"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-yellow-500 text-center text-lg font-bold"
                   value={rewardAmount}
                   onChange={e => setRewardAmount(e.target.value)}
-                  placeholder="0"
+                  placeholder="أدخل المبلغ"
+                  autoFocus
                 />
               </div>
-              <div className="flex justify-end gap-3">
+              <div className="flex justify-center gap-3">
                 <button
                   type="button"
-                  onClick={() => setIsRewardModalOpen(false)}
-                  className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg"
+                  onClick={() => { setIsRewardModalOpen(false); setRewardingTrainee(null); }}
+                  className="px-5 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
                 >
                   إلغاء
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-yellow-500 text-white rounded-lg hover:bg-yellow-600"
+                  disabled={!rewardAmount || parseFloat(rewardAmount) <= 0}
+                  className="px-5 py-2 bg-yellow-500 text-white rounded-lg hover:bg-yellow-600 transition-colors disabled:opacity-50"
                 >
-                  إضافة
+                  إضافة المكافأة
                 </button>
               </div>
             </form>
