@@ -55,11 +55,11 @@ export default function PartnerDashboard() {
   const [editingItem, setEditingItem] = useState<any>(null);
   const [editType, setEditType] = useState<'task' | 'ad' | 'reel'>('task');
 
-  const [taskForm, setTaskForm] = useState({ title: '', project_id: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '' });
+  const [taskForm, setTaskForm] = useState({ title: '', project_id: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '', participating_trainees: [] as number[] });
   const [adForm, setAdForm] = useState({ project_id: '', platform: '', budget: '', start_date: '', end_date: '', notes: '' });
   const [reelForm, setReelForm] = useState({ project_id: '', title: '', shoot_date: '', publish_date: '', notes: '' });
 
-  const [editTaskForm, setEditTaskForm] = useState({ title: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '' });
+  const [editTaskForm, setEditTaskForm] = useState({ title: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '', participating_trainees: [] as number[] });
   const [editAdForm, setEditAdForm] = useState({ platform: '', budget: '', start_date: '', end_date: '', notes: '' });
   const [editReelForm, setEditReelForm] = useState({ title: '', shoot_date: '', publish_date: '', notes: '' });
 
@@ -188,13 +188,14 @@ export default function PartnerDashboard() {
           project_id: parseInt(taskForm.project_id),
           assigned_to: taskForm.assigned_to ? parseInt(taskForm.assigned_to) : undefined,
           supervisor_id: taskForm.supervisor_id ? parseInt(taskForm.supervisor_id) : undefined,
+          participating_trainees: taskForm.participating_trainees.length > 0 ? taskForm.participating_trainees : undefined,
           created_by: `partner_${userId}`
         })
       });
       if (!res.ok) throw new Error('Failed');
       setToast({ message: 'تمت إضافة المهمة بنجاح', type: 'success' });
       setShowAddTask(false);
-      setTaskForm({ title: '', project_id: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '' });
+      setTaskForm({ title: '', project_id: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '', participating_trainees: [] });
       await fetchData();
     } catch {
       setToast({ message: 'حدث خطأ أثناء إضافة المهمة', type: 'error' });
@@ -240,7 +241,9 @@ export default function PartnerDashboard() {
   const openEditTask = (task: any) => {
     setEditType('task');
     setEditingItem(task);
-    setEditTaskForm({ title: task.title || '', due_date: task.due_date || '', description: task.description || '', content_type: task.content_type || '', caption: task.caption || '', hashtags: task.hashtags || '', assigned_to: String(task.assigned_to ?? ''), supervisor_id: String(task.supervisor_id ?? '') });
+    let parsedTrainees: number[] = [];
+    try { if (task.participating_trainees) parsedTrainees = JSON.parse(task.participating_trainees); } catch {}
+    setEditTaskForm({ title: task.title || '', due_date: task.due_date || '', description: task.description || '', content_type: task.content_type || '', caption: task.caption || '', hashtags: task.hashtags || '', assigned_to: String(task.assigned_to ?? ''), supervisor_id: String(task.supervisor_id ?? ''), participating_trainees: parsedTrainees });
   };
 
   const openEditAd = (ad: any) => {
@@ -265,6 +268,7 @@ export default function PartnerDashboard() {
           ...editTaskForm,
           assigned_to: editTaskForm.assigned_to ? parseInt(editTaskForm.assigned_to) : undefined,
           supervisor_id: editTaskForm.supervisor_id ? parseInt(editTaskForm.supervisor_id) : undefined,
+          participating_trainees: editTaskForm.participating_trainees,
         })
       });
       if (!res.ok) throw new Error('Failed');
@@ -433,7 +437,7 @@ export default function PartnerDashboard() {
                   </h4>
                   <button
                     onClick={() => {
-                      setTaskForm({ ...taskForm, project_id: '', due_date: selectedDate || '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '' });
+                      setTaskForm({ ...taskForm, project_id: '', due_date: selectedDate || '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '', participating_trainees: [] });
                       setShowAddTask(true);
                     }}
                     className="w-full flex items-center justify-center gap-2 bg-indigo-50 text-indigo-600 border border-dashed border-indigo-300 rounded-lg py-2 text-sm font-medium hover:bg-indigo-100 transition-colors mb-2"
@@ -594,7 +598,7 @@ export default function PartnerDashboard() {
               <FormField label="الموظف المنفذ">
                 <select className="form-input" value={taskForm.assigned_to} onChange={e => setTaskForm({...taskForm, assigned_to: e.target.value})}>
                   <option value="">اختر الموظف</option>
-                  {teamMembers.filter(m => m.type === 'member' || m.type?.startsWith('trainee')).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  {teamMembers.filter(m => m.type === 'member').map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                 </select>
               </FormField>
               <FormField label="المدير المسؤول">
@@ -604,6 +608,11 @@ export default function PartnerDashboard() {
                 </select>
               </FormField>
             </div>
+            <TraineeCheckboxList
+              trainees={teamMembers.filter(m => m.type?.startsWith('trainee'))}
+              selected={taskForm.participating_trainees}
+              onChange={(ids) => setTaskForm({...taskForm, participating_trainees: ids})}
+            />
             <FormField label="تاريخ التسليم">
               <input type="date" className="form-input" value={taskForm.due_date} onChange={e => setTaskForm({...taskForm, due_date: e.target.value})} />
             </FormField>
@@ -710,7 +719,7 @@ export default function PartnerDashboard() {
               <FormField label="الموظف المنفذ">
                 <select className="form-input" value={editTaskForm.assigned_to} onChange={e => setEditTaskForm({...editTaskForm, assigned_to: e.target.value})}>
                   <option value="">اختر الموظف</option>
-                  {teamMembers.filter(m => m.type === 'member' || m.type?.startsWith('trainee')).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  {teamMembers.filter(m => m.type === 'member').map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
                 </select>
               </FormField>
               <FormField label="المدير المسؤول">
@@ -720,6 +729,11 @@ export default function PartnerDashboard() {
                 </select>
               </FormField>
             </div>
+            <TraineeCheckboxList
+              trainees={teamMembers.filter(m => m.type?.startsWith('trainee'))}
+              selected={editTaskForm.participating_trainees}
+              onChange={(ids) => setEditTaskForm({...editTaskForm, participating_trainees: ids})}
+            />
             <FormField label="تاريخ التسليم">
               <input type="date" className="form-input" value={editTaskForm.due_date} onChange={e => setEditTaskForm({...editTaskForm, due_date: e.target.value})} />
             </FormField>
@@ -806,6 +820,12 @@ export default function PartnerDashboard() {
                 <DetailRow label="نوع المحتوى" value={selectedDetailItem.content_type} />
                 <DetailRow label="الموظف المنفذ" value={teamMembers.find(m => m.id === selectedDetailItem.assigned_to)?.name} />
                 <DetailRow label="المدير المسؤول" value={teamMembers.find(m => m.id === selectedDetailItem.supervisor_id)?.name} />
+                {(() => {
+                  let pt: number[] = [];
+                  try { if (selectedDetailItem.participating_trainees) pt = JSON.parse(selectedDetailItem.participating_trainees); } catch {}
+                  const names = pt.map((id: number) => teamMembers.find(m => m.id === id)?.name).filter(Boolean).join('، ');
+                  return names ? <DetailRow label="المتدربين المشاركين" value={names} /> : null;
+                })()}
                 <DetailRow label="الكابشن" value={selectedDetailItem.caption} />
                 <DetailRow label="الهاشتاقات" value={selectedDetailItem.hashtags} />
               </>
@@ -1045,6 +1065,31 @@ function CalendarItemCard({ item, typeConfig, onApprove, onEdit }: { item: Calen
             <opt.icon className="w-3 h-3" />
             {opt.label}
           </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function TraineeCheckboxList({ trainees, selected, onChange }: { trainees: any[]; selected: number[]; onChange: (ids: number[]) => void }) {
+  if (trainees.length === 0) return null;
+  const toggle = (id: number) => {
+    onChange(selected.includes(id) ? selected.filter(x => x !== id) : [...selected, id]);
+  };
+  return (
+    <div>
+      <label className="block text-sm font-medium text-gray-700 mb-1">المتدربين المشاركين</label>
+      <div className="border border-gray-300 rounded-lg p-3 max-h-36 overflow-y-auto space-y-2 bg-white">
+        {trainees.map(t => (
+          <label key={t.id} className="flex items-center gap-2 cursor-pointer hover:bg-gray-50 rounded px-1 py-0.5">
+            <input
+              type="checkbox"
+              checked={selected.includes(t.id)}
+              onChange={() => toggle(t.id)}
+              className="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+            />
+            <span className="text-sm text-gray-800">{t.name}</span>
+          </label>
         ))}
       </div>
     </div>
