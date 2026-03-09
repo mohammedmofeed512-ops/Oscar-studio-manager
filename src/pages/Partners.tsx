@@ -22,17 +22,21 @@ export default function Partners() {
     description: ''
   });
 
-  useEffect(() => {
-    const unsubscribe = () => {};
-  /* Disabled: setPartners(data.filter((m: any) => m.type === 'partner'));
+  const fetchPartners = async () => {
+    try {
+      const res = await fetch('/api/team');
+      const data = await res.json();
+      setPartners(data.filter((m: any) => m.type === 'partner'));
+    } catch {
+      setToast({ message: 'حدث خطأ أثناء تحميل البيانات', type: 'error' });
+    } finally {
       setIsLoading(false);
-    });
+    }
+  };
 
-    return () => unsubscribe();
+  useEffect(() => {
+    fetchPartners();
   }, []);
-
-  const fetchData = async () => {
-    // Handled by subscribe */
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,16 +49,27 @@ export default function Partners() {
       };
 
       if (editingPartner) {
-        await Promise.resolve([]);
+        const res = await fetch(`/api/team/${editingPartner.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error();
       } else {
-        await Promise.resolve([]);
+        const res = await fetch('/api/team', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error();
       }
 
       setToast({ message: editingPartner ? 'تم التحديث بنجاح' : 'تمت الإضافة بنجاح', type: 'success' });
       setIsModalOpen(false);
       setFormData({ name: '', phone: '', password: '', description: '' });
       setEditingPartner(null);
-    } catch (error) {
+      fetchPartners();
+    } catch {
       setToast({ message: 'حدث خطأ أثناء حفظ البيانات', type: 'error' });
     }
   };
@@ -62,9 +77,11 @@ export default function Partners() {
   const handleDelete = async () => {
     if (deleteId) {
       try {
-        await Promise.resolve([]);
+        const res = await fetch(`/api/team/${deleteId}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error();
         setToast({ message: 'تم الحذف بنجاح', type: 'success' });
-      } catch (error) {
+        fetchPartners();
+      } catch {
         setToast({ message: 'حدث خطأ أثناء الحذف', type: 'error' });
       }
       setIsDeleteModalOpen(false);

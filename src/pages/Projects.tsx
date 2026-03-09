@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Search, Filter, MoreVertical, Calendar, DollarSign, UserCheck, Trash2, LayoutGrid, List, Clock, RefreshCw } from 'lucide-react';
+import { Plus, Search, Trash2, Calendar, DollarSign, UserCheck, LayoutGrid, List, Clock, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
@@ -13,6 +13,7 @@ export default function Projects() {
   const [projects, setProjects] = useState<any[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [filter, setFilter] = useState('all');
+  const [search, setSearch] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'timeline'>('grid');
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -34,39 +35,39 @@ export default function Projects() {
     partner_package: ''
   });
 
-  useEffect(() => {
-    const unsubscribeProjects = () => {};
-  /* Disabled: setProjects(data);
+  const fetchProjects = async () => {
+    try {
+      const res = await fetch('/api/projects');
+      const data = await res.json();
+      setProjects(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error('Error fetching projects:', error);
+    } finally {
       setIsLoading(false);
-    });
-    
-    const unsubscribeTeam = (() => (() => {})) => {
-      setTeam(data);
-      setPartners(data.filter((m: any) => m.type === 'partner'));
-    });
-
-    return () => {
-      unsubscribeProjects();
-      unsubscribeTeam(); */
-  }, []);
-
-  const fetchPartners = async () => {
-    // Handled by subscribe
+    }
   };
 
   const fetchTeam = async () => {
-    // Handled by subscribe
+    try {
+      const res = await fetch('/api/team');
+      const data = await res.json();
+      setTeam(Array.isArray(data) ? data : []);
+      setPartners(Array.isArray(data) ? data.filter((m: any) => m.type === 'partner') : []);
+    } catch (error) {
+      console.error('Error fetching team:', error);
+    }
   };
 
-  const fetchProjects = async () => {
-    // Handled by subscribe
-  };
+  useEffect(() => {
+    fetchProjects();
+    fetchTeam();
+  }, []);
 
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
-    // Refreshing is handled by real-time subscription, but we can re-fetch if needed
+    await fetchProjects();
     setIsRefreshing(false);
   };
 
@@ -79,7 +80,9 @@ export default function Projects() {
   const confirmDelete = async () => {
     if (deleteId) {
       try {
-        await Promise.resolve([]);
+        const res = await fetch(`/api/projects/${deleteId}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('Failed to delete');
+        setProjects(prev => prev.filter(p => p.id !== Number(deleteId) && p.id !== deleteId));
         setToast({ message: 'تم حذف المشروع بنجاح', type: 'success' });
       } catch (error) {
         console.error('Error deleting project:', error);
@@ -93,7 +96,18 @@ export default function Projects() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await Promise.resolve([]);
+      const res = await fetch('/api/projects', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...newProject,
+          budget: newProject.budget ? Number(newProject.budget) : 0,
+          created_by: user
+        })
+      });
+      if (!res.ok) throw new Error('Failed to create');
+      const created = await res.json();
+      setProjects(prev => [...prev, created]);
       setToast({ message: 'تم إضافة المشروع بنجاح', type: 'success' });
       setIsModalOpen(false);
       setNewProject({
@@ -115,8 +129,12 @@ export default function Projects() {
     }
   };
 
-  const filteredProjects = Array.isArray(projects) 
-    ? (filter === 'all' ? projects : projects.filter((p: any) => p.type === filter))
+  const filteredProjects = Array.isArray(projects)
+    ? projects.filter((p: any) => {
+        const matchesFilter = filter === 'all' || p.type === filter;
+        const matchesSearch = !search || (p.title && p.title.includes(search));
+        return matchesFilter && matchesSearch;
+      })
     : [];
 
   const sortedProjects = [...filteredProjects].sort((a: any, b: any) => {
@@ -133,14 +151,6 @@ export default function Projects() {
       'charity': 'خيري'
     };
     return map[type] || type;
-  };
-
-  const getCategoryLabel = (category: string) => {
-    const map: Record<string, string> = {
-      'piecework': 'بالقطعة',
-      'contract': 'عقود'
-    };
-    return map[category] || category;
   };
 
   const getTypeColor = (type: string) => {
@@ -201,25 +211,35 @@ export default function Projects() {
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="flex gap-2 overflow-x-auto pb-2">
-        {['all', 'wedding', 'content', 'commercial', 'charity'].map((type) => (
-          <button
-            key={type}
-            onClick={() => setFilter(type)}
-            className={cn(
-              "px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap",
-              filter === type 
-                ? "bg-gray-900 text-white" 
-                : "bg-white text-gray-600 border border-gray-200 hover:bg-gray-50"
-            )}
-          >
-            {type === 'all' ? 'الكل' : getTypeLabel(type)}
-          </button>
-        ))}
+      <div className="flex flex-col sm:flex-row gap-4">
+        <div className="relative flex-1">
+          <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+          <input
+            type="text"
+            placeholder="بحث بالاسم..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            className="w-full pr-10 pl-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"
+          />
+        </div>
+        <div className="flex gap-2 overflow-x-auto pb-2">
+          {['all', 'wedding', 'content', 'commercial', 'charity'].map((type) => (
+            <button
+              key={type}
+              onClick={() => setFilter(type)}
+              className={cn(
+                "px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap",
+                filter === type 
+                  ? "bg-gray-900 text-white" 
+                  : "bg-white text-gray-600 border border-gray-200 hover:bg-gray-50"
+              )}
+            >
+              {type === 'all' ? 'الكل' : getTypeLabel(type)}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Projects View */}
       {viewMode === 'grid' ? (
         <div className="space-y-12">
           {[
@@ -323,7 +343,6 @@ export default function Projects() {
             
             return (
               <div key={project.id} className="relative pr-8 md:pr-12">
-                {/* Timeline Dot */}
                 <div className={cn(
                   "absolute -right-[9px] top-6 w-4 h-4 rounded-full border-2 border-white shadow-sm z-10",
                   project.status === 'completed' ? "bg-green-500" :
@@ -334,7 +353,6 @@ export default function Projects() {
                   onClick={() => navigate(`/projects/${project.id}`)}
                   className="bg-white rounded-xl border border-gray-200 p-4 hover:shadow-md transition-shadow cursor-pointer grid grid-cols-1 md:grid-cols-12 gap-4 items-center"
                 >
-                  {/* Project Info */}
                   <div className="md:col-span-4">
                     <div className="flex items-center gap-2 mb-1">
                       <h3 className="font-bold text-gray-900">{project.title}</h3>
@@ -345,7 +363,6 @@ export default function Projects() {
                     <p className="text-sm text-gray-500">{project.client}</p>
                   </div>
 
-                  {/* Date & Status */}
                   <div className="md:col-span-3 flex flex-col gap-1">
                     <div className="flex items-center gap-2 text-sm text-gray-600">
                       <Calendar className="w-4 h-4" />
@@ -364,7 +381,6 @@ export default function Projects() {
                     </div>
                   </div>
 
-                  {/* Progress */}
                   <div className="md:col-span-4">
                     <div className="flex justify-between text-xs mb-1">
                       <span className="text-gray-600">التقدم</span>
@@ -384,7 +400,6 @@ export default function Projects() {
                     </div>
                   </div>
 
-                  {/* Actions */}
                   <div className="md:col-span-1 flex justify-end">
                     <button 
                       onClick={(e) => handleDelete(e, project.id)}
@@ -407,10 +422,9 @@ export default function Projects() {
         </div>
       )}
 
-      {/* Add Project Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6">
+          <div className="bg-white rounded-xl max-w-md w-full p-6 max-h-[90vh] overflow-y-auto">
             <h3 className="text-lg font-bold mb-4">إضافة مشروع جديد</h3>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>

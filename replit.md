@@ -1,25 +1,45 @@
 # Studio Management App
 
-A full-stack studio/photography business management application with Arabic UI.
+A full-stack studio/photography business management application with Arabic RTL UI.
 
 ## Architecture
 
 - **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS
 - **Backend**: Express.js (TypeScript) serving both API routes and Vite dev middleware
 - **Database**: SQLite via `better-sqlite3` (file: `studio.db`)
-- **Auth**: Firebase Authentication (optional, requires env vars)
+- **Auth**: localStorage-based authentication (no Firebase). Hardcoded MANAGERS: اسلام مفيد, احمد حسن, محمد مفيد (password: 123456)
 - **Notifications**: Twilio WhatsApp (optional, requires env vars)
 
 ## Project Structure
 
 - `server.ts` - Express server with all API routes + Vite middleware
-- `db.ts` - SQLite database setup and schema initialization
+- `db.ts` - SQLite database setup and schema initialization (13 tables)
 - `src/` - React frontend
-  - `pages/` - Application pages (Dashboard, Projects, Tasks, Finance, etc.)
-  - `components/` - Shared components
-  - `context/` - React context (Auth)
-  - `services/` - API service functions
+  - `pages/` - 16 application pages (Login, Dashboard, Projects, ProjectDetails, Tasks, Team, Partners, Trainees, Management, Finance, Expenses, FinancialGoal, FinancialHistory, TeamDashboard, PartnerDashboard, Profile)
+  - `components/` - Shared components (Layout, Avatar, Toast, ConfirmationModal, LoadingSpinner, Notifications)
+  - `context/AuthContext.tsx` - React auth context (localStorage-based)
+  - `lib/utils.ts` - Utility functions (cn)
 - `vite.config.ts` - Vite configuration
+
+## Database Tables
+
+projects, tasks, team, expenses, goals, evaluations, trainee_evaluations, notifications, project_updates, project_items, marketing_strategies, sponsored_ads, reels_schedule
+
+## API Routes
+
+All routes prefixed with `/api/`:
+- Projects: GET/POST /projects, GET/PUT/DELETE /projects/:id
+- Project updates: GET/POST /projects/:id/updates, GET /updates/recent
+- Project items: GET/POST /projects/:id/items, PUT/DELETE /project-items/:id
+- Tasks: GET/POST /tasks, PUT/DELETE /tasks/:id
+- Marketing: GET/POST/DELETE /projects/:id/marketing-strategies, sponsored-ads, reels-schedule
+- Team: GET/POST /team, GET/PUT/DELETE /team/:id, POST /team/:id/reward, GET /team-stats
+- Notifications: GET/DELETE /notifications
+- Evaluations: GET/POST /evaluations, GET /evaluations/:employeeId
+- Trainee evaluations: GET/POST /trainee-evaluations, GET /trainee-evaluations/:traineeId
+- Auth: POST /login
+- Expenses: GET/POST /expenses, PUT/DELETE /expenses/:id, POST /expenses/record-salaries
+- Goals: GET /goals/:month, GET /goals-history, POST /goals, GET /stats/:month
 
 ## Running
 
@@ -27,12 +47,12 @@ A full-stack studio/photography business management application with Arabic UI.
 - **Build**: `npm run build` - builds Vite frontend to `dist/`
 - **Production**: `node --import tsx server.ts` (serves built frontend from `dist/`)
 
-## Environment Variables
+## User Roles
 
-See `.env.example` for required variables:
-- `VITE_FIREBASE_*` - Firebase configuration (required for auth)
-- `TWILIO_*` - Twilio credentials (optional, for WhatsApp notifications)
-- `GEMINI_API_KEY` - Google Gemini AI (optional)
+- **admin**: Full access to all pages (Dashboard, Projects, Tasks, Team, Partners, Trainees, Management, Finance, Expenses, Goals, Financial History, Profile)
+- **team/member**: Access to TeamDashboard and Profile
+- **trainee**: Access to TeamDashboard and Profile
+- **partner**: Access to PartnerDashboard
 
 ## Replit Configuration
 

@@ -1,80 +1,142 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Search, Filter, Trash2, FileText, Calendar, ArrowDownRight } from 'lucide-react';
+import { Plus, Search, Filter, Trash2, Edit2, FileText, Calendar, ArrowDownRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import LoadingSpinner from '@/components/LoadingSpinner';
+import { useAuth } from '@/context/AuthContext';
+
+const CATEGORY_LABELS: Record<string, string> = {
+  general: 'نثريات عامة',
+  equipment: 'معدات',
+  rent: 'إيجار',
+  salaries: 'رواتب',
+  marketing: 'تسويق',
+  maintenance: 'صيانة',
+  hospitality: 'ضيافة',
+};
+
+const initialForm = {
+  title: '',
+  amount: '',
+  category: 'general',
+  date: new Date().toISOString().split('T')[0],
+  project_id: '',
+};
 
 export default function Expenses() {
+  const { user } = useAuth();
   const [expenses, setExpenses] = useState<any[]>([]);
   const [projects, setProjects] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterCategory, setFilterCategory] = useState('all');
-  
-  const [formData, setFormData] = useState({
-    title: '',
-    amount: '',
-    category: 'general',
-    date: new Date().toISOString().split('T')[0],
-    project_id: ''
-  });
+  const [formData, setFormData] = useState(initialForm);
+
+  const fetchExpenses = async () => {
+    try {
+      const res = await fetch('/api/expenses');
+      if (res.ok) {
+        const data = await res.json();
+        setExpenses(data);
+      }
+    } catch (err) {
+      console.error('Error fetching expenses:', err);
+    }
+  };
+
+  const fetchProjects = async () => {
+    try {
+      const res = await fetch('/api/projects');
+      if (res.ok) {
+        const data = await res.json();
+        setProjects(data);
+      }
+    } catch (err) {
+      console.error('Error fetching projects:', err);
+    }
+  };
 
   useEffect(() => {
-    const unsubscribeExpenses = () => {};
-  /* Disabled: setExpenses(data);
-      setIsLoading(false);
-    });
-
-    const unsubscribeProjects = (() => (() => {})) => {
-      setProjects(data);
-    });
-
-    return () => {
-      unsubscribeExpenses();
-      unsubscribeProjects(); */
+    Promise.all([fetchExpenses(), fetchProjects()]).finally(() => setIsLoading(false));
   }, []);
 
-  const fetchData = async () => {
-    // Handled by subscribe
+  const openAdd = () => {
+    setEditingId(null);
+    setFormData(initialForm);
+    setShowModal(true);
+  };
+
+  const openEdit = (expense: any) => {
+    setEditingId(expense.id);
+    setFormData({
+      title: expense.title || '',
+      amount: String(expense.amount || ''),
+      category: expense.category || 'general',
+      date: expense.date || new Date().toISOString().split('T')[0],
+      project_id: expense.project_id ? String(expense.project_id) : '',
+    });
+    setShowModal(true);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await Promise.resolve([]); /* created_by: 'Admin' // Should be dynamic based on auth
-      } */
+      const payload = {
+        title: formData.title,
+        amount: parseFloat(formData.amount),
+        category: formData.category,
+        date: formData.date,
+        project_id: formData.project_id ? parseInt(formData.project_id) : null,
+        created_by: user || 'Admin',
+      };
+
+      if (editingId) {
+        await fetch(`/api/expenses/${editingId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      } else {
+        await fetch('/api/expenses', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      }
 
       setShowModal(false);
-      setFormData({
-        title: '',
-        amount: '',
-        category: 'general',
-        date: new Date().toISOString().split('T')[0],
-        project_id: ''
-      });
+      setEditingId(null);
+      setFormData(initialForm);
+      await fetchExpenses();
     } catch (error) {
       console.error('Error saving expense:', error);
     }
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async (id: number) => {
     if (!confirm('هل أنت متأكد من حذف هذا السجل؟')) return;
-    
     try {
-      await Promise.resolve([]);
+      await fetch(`/api/expenses/${id}`, { method: 'DELETE' });
+      await fetchExpenses();
     } catch (error) {
       console.error('Error deleting expense:', error);
     }
   };
 
   const filteredExpenses = expenses.filter(expense => {
-    const matchesSearch = expense.title.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = (expense.title || '').toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = filterCategory === 'all' || expense.category === filterCategory;
     return matchesSearch && matchesCategory;
   });
 
   if (isLoading) return <LoadingSpinner />;
+
   const totalExpenses = filteredExpenses.reduce((sum, exp) => sum + (exp.amount || 0), 0);
+  const currentMonth = new Date().toISOString().slice(0, 7);
+  const thisMonthTotal = filteredExpenses
+    .filter(e => (e.date || '').startsWith(currentMonth))
+    .reduce((sum, e) => sum + (e.amount || 0), 0);
 
   return (
     <div className="space-y-6">
@@ -84,7 +146,7 @@ export default function Expenses() {
           <p className="text-gray-500">إدارة مصروفات وفواتير الاستوديو</p>
         </div>
         <button
-          onClick={() => setShowModal(true)}
+          onClick={openAdd}
           className="bg-indigo-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 hover:bg-indigo-700 transition-colors"
         >
           <Plus className="w-5 h-5" />
@@ -92,7 +154,6 @@ export default function Expenses() {
         </button>
       </div>
 
-      {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
           <div className="flex justify-between items-start mb-4">
@@ -103,7 +164,7 @@ export default function Expenses() {
           <h3 className="text-gray-500 text-sm font-medium">إجمالي المصروفات</h3>
           <p className="text-2xl font-bold text-gray-900 mt-1">{totalExpenses.toLocaleString()} ₪</p>
         </div>
-        
+
         <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
           <div className="flex justify-between items-start mb-4">
             <div className="p-3 bg-blue-50 rounded-lg">
@@ -121,15 +182,10 @@ export default function Expenses() {
             </div>
           </div>
           <h3 className="text-gray-500 text-sm font-medium">هذا الشهر</h3>
-          <p className="text-2xl font-bold text-gray-900 mt-1">
-            {filteredExpenses
-              .filter(e => e.date.startsWith(new Date().toISOString().slice(0, 7)))
-              .reduce((sum, e) => sum + (e.amount || 0), 0).toLocaleString()} ₪
-          </p>
+          <p className="text-2xl font-bold text-gray-900 mt-1">{thisMonthTotal.toLocaleString()} ₪</p>
         </div>
       </div>
 
-      {/* Filters */}
       <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm flex flex-wrap gap-4 items-center justify-between">
         <div className="flex items-center gap-4 flex-1 min-w-[300px]">
           <div className="relative flex-1">
@@ -150,19 +206,14 @@ export default function Expenses() {
               className="border border-gray-300 rounded-lg py-2 px-3 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
             >
               <option value="all">جميع التصنيفات</option>
-              <option value="general">نثريات عامة</option>
-              <option value="equipment">معدات</option>
-              <option value="rent">إيجار</option>
-              <option value="salaries">رواتب</option>
-              <option value="marketing">تسويق</option>
-              <option value="maintenance">صيانة</option>
-              <option value="hospitality">ضيافة</option>
+              {Object.entries(CATEGORY_LABELS).map(([key, label]) => (
+                <option key={key} value={key}>{label}</option>
+              ))}
             </select>
           </div>
         </div>
       </div>
 
-      {/* Expenses List */}
       <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
         <table className="w-full text-right">
           <thead className="bg-gray-50 border-b border-gray-200">
@@ -189,29 +240,30 @@ export default function Expenses() {
                       expense.category === 'marketing' ? "bg-purple-100 text-purple-800" :
                       "bg-gray-100 text-gray-800"
                     )}>
-                      {expense.category === 'general' ? 'نثريات عامة' :
-                       expense.category === 'equipment' ? 'معدات' :
-                       expense.category === 'rent' ? 'إيجار' :
-                       expense.category === 'salaries' ? 'رواتب' :
-                       expense.category === 'marketing' ? 'تسويق' :
-                       expense.category === 'maintenance' ? 'صيانة' :
-                       expense.category === 'hospitality' ? 'ضيافة' :
-                       expense.category}
+                      {CATEGORY_LABELS[expense.category] || expense.category}
                     </span>
                   </td>
-                  <td className="px-6 py-4 text-sm font-bold text-gray-900">{expense.amount.toLocaleString()} ₪</td>
+                  <td className="px-6 py-4 text-sm font-bold text-gray-900">{(expense.amount || 0).toLocaleString()} ₪</td>
                   <td className="px-6 py-4 text-sm text-gray-500">{expense.date}</td>
                   <td className="px-6 py-4 text-sm text-gray-500">
                     {projects.find(p => p.id === expense.project_id)?.title || '-'}
                   </td>
                   <td className="px-6 py-4 text-sm text-gray-500">{expense.created_by || '-'}</td>
                   <td className="px-6 py-4 text-sm text-gray-500">
-                    <button
-                      onClick={() => handleDelete(expense.id)}
-                      className="text-red-600 hover:text-red-900 p-1 hover:bg-red-50 rounded"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => openEdit(expense)}
+                        className="text-indigo-600 hover:text-indigo-900 p-1 hover:bg-indigo-50 rounded"
+                      >
+                        <Edit2 className="w-4 h-4" />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(expense.id)}
+                        className="text-red-600 hover:text-red-900 p-1 hover:bg-red-50 rounded"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))
@@ -226,17 +278,16 @@ export default function Expenses() {
         </table>
       </div>
 
-      {/* Add Expense Modal */}
       {showModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden">
             <div className="px-6 py-4 border-b border-gray-200 flex justify-between items-center bg-gray-50">
-              <h3 className="font-bold text-lg">تسجيل مصروف جديد</h3>
-              <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-gray-600">
+              <h3 className="font-bold text-lg">{editingId ? 'تعديل مصروف' : 'تسجيل مصروف جديد'}</h3>
+              <button onClick={() => { setShowModal(false); setEditingId(null); }} className="text-gray-400 hover:text-gray-600">
                 <span className="text-2xl">&times;</span>
               </button>
             </div>
-            
+
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">عنوان المصروف</label>
@@ -282,13 +333,9 @@ export default function Expenses() {
                   onChange={(e) => setFormData({...formData, category: e.target.value})}
                   className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
                 >
-                  <option value="general">نثريات عامة</option>
-                  <option value="equipment">معدات</option>
-                  <option value="rent">إيجار</option>
-                  <option value="salaries">رواتب</option>
-                  <option value="marketing">تسويق</option>
-                  <option value="maintenance">صيانة</option>
-                  <option value="hospitality">ضيافة</option>
+                  {Object.entries(CATEGORY_LABELS).map(([key, label]) => (
+                    <option key={key} value={key}>{label}</option>
+                  ))}
                 </select>
               </div>
 
@@ -309,7 +356,7 @@ export default function Expenses() {
               <div className="pt-4 flex gap-3">
                 <button
                   type="button"
-                  onClick={() => setShowModal(false)}
+                  onClick={() => { setShowModal(false); setEditingId(null); }}
                   className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50"
                 >
                   إلغاء
@@ -318,7 +365,7 @@ export default function Expenses() {
                   type="submit"
                   className="flex-1 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
                 >
-                  حفظ
+                  {editingId ? 'تحديث' : 'حفظ'}
                 </button>
               </div>
             </form>

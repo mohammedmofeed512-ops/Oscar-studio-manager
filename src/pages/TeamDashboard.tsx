@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { CheckCircle, Clock, AlertCircle, Calendar, Briefcase, CheckSquare, Star, TrendingUp, GraduationCap } from 'lucide-react';
+import { CheckCircle, Clock, AlertCircle, Calendar, Briefcase, CheckSquare, Star, GraduationCap } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import LoadingSpinner from '@/components/LoadingSpinner';
-import { format } from 'date-fns';
+import Toast from '@/components/Toast';
 
 export default function TeamDashboard() {
   const { user, userId, role } = useAuth();
@@ -12,16 +12,31 @@ export default function TeamDashboard() {
   const [evaluations, setEvaluations] = useState<any[]>([]);
   const [profile, setProfile] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   useEffect(() => {
     if (userId) {
-      const unsubscribeTeam = () => {};
-  /* Disabled: const myProfile = data.find((m: any) => m.id === userId);
-        setProfile(myProfile);
-      });
+      fetchAll();
+    }
+  }, [userId, role]);
 
-      const unsubscribeTasks = (() => (() => {})) => {
-        const myTasks = data.filter((t: any) => {
+  const fetchAll = async () => {
+    setIsLoading(true);
+    try {
+      const [profileRes, tasksRes, projectsRes] = await Promise.all([
+        fetch(`/api/team/${userId}`),
+        fetch('/api/tasks'),
+        fetch('/api/projects'),
+      ]);
+
+      if (profileRes.ok) {
+        const profileData = await profileRes.json();
+        setProfile(profileData);
+      }
+
+      if (tasksRes.ok) {
+        const allTasks = await tasksRes.json();
+        const myTasks = allTasks.filter((t: any) => {
           if (t.assigned_to === userId) return true;
           try {
             if (t.participating_trainees) {
@@ -30,43 +45,41 @@ export default function TeamDashboard() {
                 return true;
               }
             }
-          } catch(e) {}
+          } catch (e) {}
           return false;
         });
         setTasks(myTasks);
-      });
+      }
 
-      const unsubscribeProjects = (() => (() => {})) => {
-        setProjects(data);
-      });
+      if (projectsRes.ok) {
+        const allProjects = await projectsRes.json();
+        setProjects(allProjects);
+      }
 
-      fetchEvaluations();
-
-      return () => {
-        unsubscribeTeam();
-        unsubscribeTasks();
-        unsubscribeProjects(); */
+      await fetchEvaluations();
+    } catch (err) {
+      console.error('Error fetching data:', err);
+      setToast({ message: 'حدث خطأ في تحميل البيانات', type: 'error' });
+    } finally {
+      setIsLoading(false);
     }
-  }, [userId, role]);
+  };
 
   const fetchEvaluations = async () => {
     if (!userId) return;
     try {
-      const evals = await Promise.resolve([]);
-      setEvaluations(evals);
-      setIsLoading(false);
+      const isTrainee = role === 'trainee';
+      const url = isTrainee
+        ? `/api/trainee-evaluations/${userId}`
+        : `/api/evaluations/${userId}`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        setEvaluations(Array.isArray(data) ? data : []);
+      }
     } catch (err) {
       console.error('Error fetching evaluations:', err);
-      setIsLoading(false);
     }
-  };
-
-  const fetchData = async () => {
-    // Handled by subscribe
-  };
-
-  const fetchProfile = async () => {
-    // Handled by subscribe
   };
 
   const toggleTaskStatus = async (task: any) => {
@@ -76,9 +89,18 @@ export default function TeamDashboard() {
     else if (task.status === 'deferred') newStatus = 'todo';
 
     try {
-      await Promise.resolve([]);
+      const res = await fetch(`/api/tasks/${task.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...task, status: newStatus }),
+      });
+      if (res.ok) {
+        setTasks(prev => prev.map(t => t.id === task.id ? { ...t, status: newStatus } : t));
+        setToast({ message: 'تم تحديث حالة المهمة', type: 'success' });
+      }
     } catch (error) {
       console.error('Error updating task:', error);
+      setToast({ message: 'حدث خطأ في تحديث المهمة', type: 'error' });
     }
   };
 
@@ -91,15 +113,6 @@ export default function TeamDashboard() {
     }
   };
 
-  if (isLoading) return <LoadingSpinner />;
-
-      // Filter projects the user is involved in (has tasks in)
-      const myProjectIds = new Set(tasks.map((t: any) => t.project_id).filter(Boolean));
-      const myProjects = projects.filter((p: any) => myProjectIds.has(p.id));
-
-      const pendingTasks = tasks.filter((t: any) => t.status !== 'done').length;
-      const completedTasks = tasks.filter((t: any) => t.status === 'done').length;
-
   const getLevelLabel = (type: string) => {
     switch (type) {
       case 'trainee_3': return 'مستوى ثالث';
@@ -109,8 +122,17 @@ export default function TeamDashboard() {
     }
   };
 
+  if (isLoading) return <LoadingSpinner />;
+
+  const myProjectIds = new Set(tasks.map((t: any) => t.project_id).filter(Boolean));
+  const myProjects = projects.filter((p: any) => myProjectIds.has(p.id));
+  const pendingTasks = tasks.filter((t: any) => t.status !== 'done').length;
+  const completedTasks = tasks.filter((t: any) => t.status === 'done').length;
+
   return (
     <div className="space-y-8">
+      {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
+
       {profile && profile.reward > 0 && role !== 'trainee' && (
         <div className="bg-gradient-to-r from-yellow-500 to-amber-600 p-6 rounded-xl text-white shadow-lg flex items-center justify-between">
           <div className="flex items-center gap-4">
@@ -144,14 +166,14 @@ export default function TeamDashboard() {
               </div>
             </div>
           </div>
-          
+
           {profile.description && (
             <div className="mt-4 p-3 bg-white/10 rounded-lg border border-white/20 text-sm italic">
               <p className="text-indigo-100 text-xs mb-1 font-bold uppercase tracking-wider">ملاحظات الإدارة:</p>
-              " {profile.description} "
+              &quot; {profile.description} &quot;
             </div>
           )}
-          
+
           {profile.reward > 0 && (
             <div className="mt-4 p-4 bg-yellow-500/20 rounded-lg border border-yellow-400/30 flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -167,7 +189,7 @@ export default function TeamDashboard() {
       <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
         <h1 className="text-2xl font-bold text-gray-900 mb-2">مرحباً، {user} 👋</h1>
         <p className="text-gray-500">إليك نظرة عامة على مهامك ومشاريعك الحالية</p>
-        
+
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
           <div className="bg-indigo-50 p-4 rounded-lg border border-indigo-100">
             <div className="flex items-center gap-3 mb-2">
@@ -178,7 +200,7 @@ export default function TeamDashboard() {
             </div>
             <p className="text-2xl font-bold text-indigo-700">{pendingTasks}</p>
           </div>
-          
+
           <div className="bg-green-50 p-4 rounded-lg border border-green-100">
             <div className="flex items-center gap-3 mb-2">
               <div className="p-2 bg-white rounded-full text-green-600">
@@ -196,13 +218,12 @@ export default function TeamDashboard() {
               </div>
               <span className="font-medium text-purple-900">المشاريع النشطة</span>
             </div>
-            <p className="text-2xl font-bold text-purple-700">{projects.length}</p>
+            <p className="text-2xl font-bold text-purple-700">{myProjects.length}</p>
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        {/* Tasks List */}
         <div className="space-y-4">
           <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
             <CheckSquare className="w-5 h-5 text-indigo-600" />
@@ -214,7 +235,7 @@ export default function TeamDashboard() {
                 tasks.map((task: any) => (
                   <div key={task.id} className="p-4 hover:bg-gray-50 transition-colors">
                     <div className="flex items-start gap-3">
-                      <button 
+                      <button
                         onClick={() => toggleTaskStatus(task)}
                         className={cn(
                           "mt-1 flex-shrink-0 w-5 h-5 rounded-full border-2 flex items-center justify-center transition-colors",
@@ -226,7 +247,7 @@ export default function TeamDashboard() {
                       >
                         <CheckCircle className="w-3 h-3" />
                       </button>
-                      
+
                       <div className="flex-1">
                         <div className="flex justify-between items-start">
                           <h3 className={cn(
@@ -239,18 +260,13 @@ export default function TeamDashboard() {
                             {task.priority === 'high' ? 'عالي' : task.priority === 'medium' ? 'متوسط' : 'منخفض'}
                           </span>
                         </div>
-                        
+
                         <p className="text-sm text-gray-500 mt-1">{task.description}</p>
-                        
+
                         <div className="flex items-center gap-3 mt-2 text-xs text-gray-400">
                           {task.project_title && (
                             <span className="bg-gray-100 px-2 py-0.5 rounded text-gray-600">
                               {task.project_title}
-                            </span>
-                          )}
-                          {task.service_name && (
-                            <span className="bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded border border-emerald-100">
-                              {task.service_name} ({task.service_price} ₪)
                             </span>
                           )}
                           {task.due_date && (
@@ -274,7 +290,6 @@ export default function TeamDashboard() {
         </div>
 
         <div className="space-y-8">
-          {/* Evaluations Section */}
           <div className="space-y-4">
             <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
               <Star className="w-5 h-5 text-yellow-500" />
@@ -286,19 +301,19 @@ export default function TeamDashboard() {
                   {evaluations.map((ev: any) => {
                     const isTrainee = role === 'trainee';
                     const avgScore = isTrainee ? (
-                      ev.discipline_score + 
-                      ev.punctuality_score + 
-                      ev.technical_score + 
-                      ev.productivity_score + 
-                      ev.teamwork_score + 
-                      ev.belonging_score
+                      (ev.discipline_score || 0) +
+                      (ev.punctuality_score || 0) +
+                      (ev.technical_score || 0) +
+                      (ev.productivity_score || 0) +
+                      (ev.teamwork_score || 0) +
+                      (ev.belonging_score || 0)
                     ) / 6 : (
-                      ev.attendance_score + 
-                      ev.deadline_score + 
-                      ev.policy_score + 
-                      ev.teamwork_score + 
-                      ev.development_score + 
-                      ev.property_score
+                      (ev.attendance_score || 0) +
+                      (ev.deadline_score || 0) +
+                      (ev.policy_score || 0) +
+                      (ev.teamwork_score || 0) +
+                      (ev.development_score || 0) +
+                      (ev.property_score || 0)
                     ) / 6;
 
                     return (
@@ -306,9 +321,11 @@ export default function TeamDashboard() {
                         <div className="flex justify-between items-center mb-4">
                           <div>
                             <span className="text-sm font-bold text-gray-900">{ev.month}</span>
-                            <p className="text-xs text-gray-400 mt-1">
-                              تاريخ التقييم: {format(new Date(ev.created_at), 'yyyy-MM-dd')}
-                            </p>
+                            {ev.created_at && (
+                              <p className="text-xs text-gray-400 mt-1">
+                                تاريخ التقييم: {new Date(ev.created_at).toLocaleDateString('en-CA')}
+                              </p>
+                            )}
                           </div>
                           <div className="flex items-center gap-2 bg-yellow-50 px-3 py-1 rounded-full border border-yellow-100">
                             <Star className="w-4 h-4 text-yellow-500 fill-current" />
@@ -340,7 +357,7 @@ export default function TeamDashboard() {
 
                         {ev.notes && (
                           <div className="mt-4 p-3 bg-gray-50 rounded-lg border border-gray-100 italic text-sm text-gray-600">
-                            " {ev.notes} "
+                            &quot; {ev.notes} &quot;
                           </div>
                         )}
                       </div>
@@ -355,7 +372,6 @@ export default function TeamDashboard() {
             </div>
           </div>
 
-          {/* Projects List */}
           <div className="space-y-4">
             <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
               <Briefcase className="w-5 h-5 text-indigo-600" />
@@ -363,8 +379,8 @@ export default function TeamDashboard() {
             </h2>
             <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
               <div className="divide-y divide-gray-100">
-                {projects.length > 0 ? (
-                  projects.map((project: any) => (
+                {myProjects.length > 0 ? (
+                  myProjects.map((project: any) => (
                     <div key={project.id} className="p-4 hover:bg-gray-50 transition-colors">
                       <div className="flex justify-between items-start mb-2">
                         <h3 className="font-bold text-gray-900">{project.title}</h3>
@@ -399,17 +415,17 @@ export default function TeamDashboard() {
   );
 }
 
-function ScoreItem({ label, score }: { label: string, score: number }) {
+function ScoreItem({ label, score }: { label: string; score: number }) {
   return (
     <div className="flex justify-between items-center py-1">
       <span className="text-xs text-gray-500">{label}</span>
       <div className="flex gap-0.5">
         {[1, 2, 3, 4, 5].map((s) => (
-          <div 
-            key={s} 
+          <div
+            key={s}
             className={cn(
               "w-2 h-2 rounded-full",
-              score >= s ? "bg-yellow-400" : "bg-gray-200"
+              (score || 0) >= s ? "bg-yellow-400" : "bg-gray-200"
             )}
           />
         ))}

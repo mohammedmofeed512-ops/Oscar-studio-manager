@@ -1,24 +1,38 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Trash2, User, Edit2, BarChart2, List, ClipboardCheck, Star, RefreshCw, ShieldCheck } from 'lucide-react';
+import { Plus, Trash2, Edit2, RefreshCw, ShieldCheck, Star, BarChart2, ClipboardCheck } from 'lucide-react';
 import ConfirmationModal from '@/components/ConfirmationModal';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
 import Avatar from '@/components/Avatar';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
-import { format } from 'date-fns';
 
 export default function Management() {
   const { userId } = useAuth();
   const [team, setTeam] = useState<any[]>([]);
+  const [teamStats, setTeamStats] = useState<any[]>([]);
+  const [evaluations, setEvaluations] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
-  
+
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<any>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+
+  const [evalModalOpen, setEvalModalOpen] = useState(false);
+  const [evalTarget, setEvalTarget] = useState<any>(null);
+  const [evalForm, setEvalForm] = useState({
+    month: new Date().toISOString().slice(0, 7),
+    attendance_score: 5,
+    deadline_score: 5,
+    policy_score: 5,
+    teamwork_score: 5,
+    development_score: 5,
+    property_score: 5,
+    notes: ''
+  });
 
   const [formData, setFormData] = useState({
     name: '',
@@ -33,18 +47,33 @@ export default function Management() {
     password: ''
   });
 
-  useEffect(() => {
-    const unsubscribe = () => {};
-  /* Disabled: const admins = data.filter((m: any) => m.type === 'admin');
-      setTeam(admins);
-      setIsLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, []);
+  const [activeTab, setActiveTab] = useState<'admins' | 'stats' | 'evaluations'>('admins');
 
   const fetchData = async () => {
-    // Handled by subscribe */
+    try {
+      const [teamRes, statsRes, evalsRes] = await Promise.all([
+        fetch('/api/team'),
+        fetch('/api/team-stats'),
+        fetch('/api/evaluations')
+      ]);
+      const teamData = await teamRes.json();
+      const statsData = await statsRes.json();
+      const evalsData = await evalsRes.json();
+
+      setTeam(teamData.filter((m: any) => m.type === 'admin'));
+      setTeamStats(statsData);
+      setEvaluations(evalsData);
+    } catch (error) {
+      console.error('Error fetching data:', error);
+      setToast({ message: 'حدث خطأ أثناء تحميل البيانات', type: 'error' });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, []);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -59,13 +88,13 @@ export default function Management() {
         name: member.name,
         email: member.email || '',
         role: member.role,
-        phone: member.phone,
+        phone: member.phone || '',
         type: 'admin',
         contract_type: member.contract_type || 'contract',
         salary: member.salary || '',
         piece_name: member.piece_name || '',
         piece_price: member.piece_price || '',
-        password: member.password || ''
+        password: ''
       });
     } else {
       setEditingMember(null);
@@ -77,19 +106,32 @@ export default function Management() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      const payload: any = { ...formData };
+      if (!payload.password && editingMember) delete payload.password;
+
       if (editingMember) {
-        await Promise.resolve([]);
+        const res = await fetch(`/api/team/${editingMember.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('Failed to update');
       } else {
-        await Promise.resolve([]);
+        const res = await fetch('/api/team', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error('Failed to create');
       }
 
-      setToast({ 
-        message: editingMember ? 'تم تحديث بيانات المدير بنجاح' : 'تم إضافة المدير بنجاح', 
-        type: 'success' 
+      setToast({
+        message: editingMember ? 'تم تحديث بيانات المدير بنجاح' : 'تم إضافة المدير بنجاح',
+        type: 'success'
       });
       setIsModalOpen(false);
-      setFormData({ name: '', email: '', role: '', phone: '', type: 'admin', contract_type: 'contract', salary: '', piece_name: '', piece_price: '', password: '' });
       setEditingMember(null);
+      await fetchData();
     } catch (error) {
       console.error('Error saving member:', error);
       setToast({ message: 'حدث خطأ أثناء حفظ البيانات', type: 'error' });
@@ -104,8 +146,10 @@ export default function Management() {
   const confirmDelete = async () => {
     if (deleteId) {
       try {
-        await Promise.resolve([]);
+        const res = await fetch(`/api/team/${deleteId}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('Failed to delete');
         setToast({ message: 'تم حذف المدير بنجاح', type: 'success' });
+        await fetchData();
       } catch (error) {
         console.error('Error deleting member:', error);
         setToast({ message: 'حدث خطأ أثناء حذف العضو', type: 'error' });
@@ -115,15 +159,58 @@ export default function Management() {
     }
   };
 
+  const openEvalModal = (member: any) => {
+    setEvalTarget(member);
+    setEvalForm({
+      month: new Date().toISOString().slice(0, 7),
+      attendance_score: 5,
+      deadline_score: 5,
+      policy_score: 5,
+      teamwork_score: 5,
+      development_score: 5,
+      property_score: 5,
+      notes: ''
+    });
+    setEvalModalOpen(true);
+  };
+
+  const handleEvalSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!evalTarget) return;
+    try {
+      const res = await fetch('/api/evaluations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employee_id: evalTarget.id,
+          evaluator_id: userId,
+          ...evalForm
+        })
+      });
+      if (!res.ok) throw new Error('Failed to save evaluation');
+      setToast({ message: 'تم حفظ التقييم بنجاح', type: 'success' });
+      setEvalModalOpen(false);
+      setEvalTarget(null);
+      await fetchData();
+    } catch (error) {
+      console.error('Error saving evaluation:', error);
+      setToast({ message: 'حدث خطأ أثناء حفظ التقييم', type: 'error' });
+    }
+  };
+
+  const getAvgRating = (stat: any) => {
+    return stat.avg_rating ? Number(stat.avg_rating).toFixed(1) : '-';
+  };
+
   if (isLoading && !isRefreshing) return <LoadingSpinner />;
 
   return (
     <div className="space-y-6">
       {toast && (
-        <Toast 
-          message={toast.message} 
-          type={toast.type} 
-          onClose={() => setToast(null)} 
+        <Toast
+          message={toast.message}
+          type={toast.type}
+          onClose={() => setToast(null)}
         />
       )}
       <div className="flex justify-between items-center">
@@ -132,7 +219,7 @@ export default function Management() {
           الإدارة والمسؤولين
         </h2>
         <div className="flex gap-2">
-          <button 
+          <button
             onClick={handleRefresh}
             disabled={isRefreshing}
             className="p-2 text-gray-500 hover:text-indigo-600 hover:bg-gray-100 rounded-lg transition-all disabled:opacity-50"
@@ -140,71 +227,217 @@ export default function Management() {
           >
             <RefreshCw className={cn("w-5 h-5", isRefreshing && "animate-spin")} />
           </button>
-          <button 
-            onClick={() => handleOpenModal()}
-            className="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 transition-colors shadow-sm"
-          >
-            <Plus className="w-4 h-4" />
-            إضافة مدير
-          </button>
+          {activeTab === 'admins' && (
+            <button
+              onClick={() => handleOpenModal()}
+              className="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 transition-colors shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              إضافة مدير
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="space-y-8">
-        {/* Contract Admins Section */}
-        <div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {team.map((member: any) => (
-              <div key={member.id} className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex items-center gap-4 relative overflow-hidden group hover:border-purple-200 transition-colors">
-                <Avatar 
-                  icon={member.avatar_icon} 
-                  color={member.avatar} 
-                  size="lg"
-                />
-                <div className="flex-1">
-                  <h3 className="font-bold text-gray-900 flex items-center gap-2">
-                    {member.name}
-                    <span className="px-2 py-0.5 text-[10px] rounded-full bg-purple-100 text-purple-700">
-                      مدير
-                    </span>
-                  </h3>
-                  <p className="text-sm text-gray-500">{member.role}</p>
-                  <p className="text-xs text-gray-400 mt-1">{member.phone}</p>
-                  {member.salary && (
-                    <p className="text-xs font-semibold text-green-600 mt-1">
-                      الراتب: {member.salary} شيكل
-                    </p>
-                  )}
-                </div>
-                
-                <div className="flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <button 
-                    onClick={() => handleOpenModal(member)}
-                    className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-md transition-colors"
-                    title="تعديل"
-                  >
-                    <Edit2 className="w-4 h-4" />
-                  </button>
-                  <button 
-                    onClick={() => handleDelete(member.id)}
-                    className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
-                    title="حذف"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+      <div className="flex gap-2 border-b border-gray-200 pb-2">
+        <button
+          onClick={() => setActiveTab('admins')}
+          className={cn(
+            "px-4 py-2 rounded-t-lg text-sm font-medium transition-colors",
+            activeTab === 'admins' ? 'bg-purple-100 text-purple-700 border-b-2 border-purple-600' : 'text-gray-500 hover:text-gray-700'
+          )}
+        >
+          <ShieldCheck className="w-4 h-4 inline ml-1" />
+          المديرين
+        </button>
+        <button
+          onClick={() => setActiveTab('stats')}
+          className={cn(
+            "px-4 py-2 rounded-t-lg text-sm font-medium transition-colors",
+            activeTab === 'stats' ? 'bg-purple-100 text-purple-700 border-b-2 border-purple-600' : 'text-gray-500 hover:text-gray-700'
+          )}
+        >
+          <BarChart2 className="w-4 h-4 inline ml-1" />
+          إحصائيات الفريق
+        </button>
+        <button
+          onClick={() => setActiveTab('evaluations')}
+          className={cn(
+            "px-4 py-2 rounded-t-lg text-sm font-medium transition-colors",
+            activeTab === 'evaluations' ? 'bg-purple-100 text-purple-700 border-b-2 border-purple-600' : 'text-gray-500 hover:text-gray-700'
+          )}
+        >
+          <ClipboardCheck className="w-4 h-4 inline ml-1" />
+          التقييمات
+        </button>
+      </div>
+
+      {activeTab === 'admins' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {team.map((member: any) => (
+            <div key={member.id} className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex items-center gap-4 relative overflow-hidden group hover:border-purple-200 transition-colors">
+              <Avatar
+                icon={member.avatar_icon}
+                color={member.avatar}
+                size="lg"
+              />
+              <div className="flex-1">
+                <h3 className="font-bold text-gray-900 flex items-center gap-2">
+                  {member.name}
+                  <span className="px-2 py-0.5 text-[10px] rounded-full bg-purple-100 text-purple-700">
+                    مدير
+                  </span>
+                </h3>
+                <p className="text-sm text-gray-500">{member.role}</p>
+                <p className="text-xs text-gray-400 mt-1">{member.phone}</p>
+                {member.salary && (
+                  <p className="text-xs font-semibold text-green-600 mt-1">
+                    الراتب: {member.salary} شيكل
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                <button
+                  onClick={() => openEvalModal(member)}
+                  className="p-1.5 text-gray-400 hover:text-yellow-600 hover:bg-yellow-50 rounded-md transition-colors"
+                  title="تقييم"
+                >
+                  <Star className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => handleOpenModal(member)}
+                  className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-md transition-colors"
+                  title="تعديل"
+                >
+                  <Edit2 className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => handleDelete(member.id)}
+                  className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                  title="حذف"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          ))}
+          {team.length === 0 && (
+            <div className="col-span-full p-8 text-center bg-gray-50 rounded-xl border border-dashed border-gray-200">
+              <p className="text-gray-500 text-sm">لا يوجد مديرين حالياً</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'stats' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {teamStats.map((stat: any) => (
+            <div key={stat.id} className="bg-white p-5 rounded-xl border border-gray-200 shadow-sm hover:border-purple-200 transition-colors">
+              <div className="flex items-center gap-3 mb-3">
+                <Avatar icon={stat.avatar_icon} color={stat.avatar} size="md" />
+                <div>
+                  <h3 className="font-bold text-gray-900">{stat.name}</h3>
+                  <p className="text-xs text-gray-500">{stat.role} · {stat.type === 'admin' ? 'مدير' : stat.type === 'member' ? 'عضو' : stat.type}</p>
                 </div>
               </div>
-            ))}
-            {team.length === 0 && (
-              <div className="col-span-full p-8 text-center bg-gray-50 rounded-xl border border-dashed border-gray-200">
-                <p className="text-gray-500 text-sm">لا يوجد مديرين حالياً</p>
+              <div className="grid grid-cols-3 gap-3 text-center">
+                <div className="bg-blue-50 rounded-lg p-2">
+                  <p className="text-lg font-bold text-blue-700">{stat.total_tasks || 0}</p>
+                  <p className="text-[10px] text-blue-600">المهام</p>
+                </div>
+                <div className="bg-green-50 rounded-lg p-2">
+                  <p className="text-lg font-bold text-green-700">{stat.completed_tasks || 0}</p>
+                  <p className="text-[10px] text-green-600">مكتملة</p>
+                </div>
+                <div className="bg-yellow-50 rounded-lg p-2">
+                  <p className="text-lg font-bold text-yellow-700">{getAvgRating(stat)}</p>
+                  <p className="text-[10px] text-yellow-600">التقييم</p>
+                </div>
               </div>
-            )}
+              <div className="mt-2 text-center">
+                <p className="text-xs text-gray-400">المشاريع: {stat.projects_count || 0}</p>
+              </div>
+            </div>
+          ))}
+          {teamStats.length === 0 && (
+            <div className="col-span-full p-8 text-center bg-gray-50 rounded-xl border border-dashed border-gray-200">
+              <p className="text-gray-500 text-sm">لا توجد إحصائيات</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'evaluations' && (
+        <div className="space-y-4">
+          <div className="flex justify-end">
+            <button
+              onClick={() => {
+                if (team.length > 0) openEvalModal(team[0]);
+              }}
+              className="flex items-center gap-2 bg-yellow-500 text-white px-4 py-2 rounded-lg hover:bg-yellow-600 transition-colors shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              تقييم جديد
+            </button>
+          </div>
+          <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+            <table className="w-full text-sm">
+              <thead className="bg-gray-50 border-b border-gray-200">
+                <tr>
+                  <th className="text-right px-4 py-3 font-medium text-gray-700">الموظف</th>
+                  <th className="text-right px-4 py-3 font-medium text-gray-700">الشهر</th>
+                  <th className="text-center px-4 py-3 font-medium text-gray-700">الحضور</th>
+                  <th className="text-center px-4 py-3 font-medium text-gray-700">المواعيد</th>
+                  <th className="text-center px-4 py-3 font-medium text-gray-700">السياسات</th>
+                  <th className="text-center px-4 py-3 font-medium text-gray-700">العمل الجماعي</th>
+                  <th className="text-center px-4 py-3 font-medium text-gray-700">التطوير</th>
+                  <th className="text-center px-4 py-3 font-medium text-gray-700">الممتلكات</th>
+                  <th className="text-center px-4 py-3 font-medium text-gray-700">المعدل</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {evaluations.map((ev: any, i: number) => {
+                  const avg = (
+                    (ev.attendance_score + ev.deadline_score + ev.policy_score +
+                      ev.teamwork_score + ev.development_score + ev.property_score) / 6
+                  ).toFixed(1);
+                  return (
+                    <tr key={ev.id || i} className="hover:bg-gray-50">
+                      <td className="px-4 py-3 font-medium">{ev.employee_name}</td>
+                      <td className="px-4 py-3 text-gray-500">{ev.month}</td>
+                      <td className="px-4 py-3 text-center">{ev.attendance_score}</td>
+                      <td className="px-4 py-3 text-center">{ev.deadline_score}</td>
+                      <td className="px-4 py-3 text-center">{ev.policy_score}</td>
+                      <td className="px-4 py-3 text-center">{ev.teamwork_score}</td>
+                      <td className="px-4 py-3 text-center">{ev.development_score}</td>
+                      <td className="px-4 py-3 text-center">{ev.property_score}</td>
+                      <td className="px-4 py-3 text-center">
+                        <span className={cn(
+                          "px-2 py-0.5 rounded-full text-xs font-bold",
+                          Number(avg) >= 7 ? 'bg-green-100 text-green-700' :
+                          Number(avg) >= 4 ? 'bg-yellow-100 text-yellow-700' :
+                          'bg-red-100 text-red-700'
+                        )}>
+                          {avg}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+                {evaluations.length === 0 && (
+                  <tr>
+                    <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
+                      لا توجد تقييمات بعد
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Add/Edit Admin Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl">
@@ -212,8 +445,8 @@ export default function Management() {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">الاسم</label>
-                <input 
-                  type="text" 
+                <input
+                  type="text"
                   required
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-purple-500"
                   value={formData.name}
@@ -221,9 +454,9 @@ export default function Management() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">البريد الإلكتروني (لتسجيل الدخول)</label>
-                <input 
-                  type="email" 
+                <label className="block text-sm font-medium text-gray-700 mb-1">البريد الإلكتروني</label>
+                <input
+                  type="email"
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-purple-500"
                   value={formData.email}
                   onChange={e => setFormData({...formData, email: e.target.value})}
@@ -232,8 +465,8 @@ export default function Management() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">المسمى الوظيفي</label>
-                <input 
-                  type="text" 
+                <input
+                  type="text"
                   required
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-purple-500"
                   value={formData.role}
@@ -242,8 +475,8 @@ export default function Management() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">رقم الهاتف</label>
-                <input 
-                  type="text" 
+                <input
+                  type="text"
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-purple-500"
                   value={formData.phone}
                   onChange={e => setFormData({...formData, phone: e.target.value})}
@@ -251,35 +484,33 @@ export default function Management() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">الراتب الشهري</label>
-                <input 
-                  type="number" 
+                <input
+                  type="number"
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-purple-500"
                   value={formData.salary}
                   onChange={e => setFormData({...formData, salary: e.target.value})}
                 />
               </div>
-
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">كلمة المرور</label>
-                <input 
-                  type="password" 
-                  required
+                <label className="block text-sm font-medium text-gray-700 mb-1">كلمة المرور {editingMember && '(اتركها فارغة للإبقاء على الحالية)'}</label>
+                <input
+                  type="password"
+                  required={!editingMember}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-purple-500"
                   value={formData.password}
                   onChange={e => setFormData({...formData, password: e.target.value})}
                   placeholder="كلمة مرور الدخول"
                 />
               </div>
-
               <div className="flex justify-end gap-3 mt-6">
-                <button 
+                <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
                   className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg"
                 >
                   إلغاء
                 </button>
-                <button 
+                <button
                   type="submit"
                   className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 font-bold"
                 >
@@ -291,7 +522,89 @@ export default function Management() {
         </div>
       )}
 
-      <ConfirmationModal 
+      {evalModalOpen && evalTarget && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <h3 className="text-lg font-bold mb-4">تقييم: {evalTarget.name}</h3>
+            <form onSubmit={handleEvalSubmit} className="space-y-4">
+              {activeTab === 'evaluations' && team.length > 0 && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">الموظف</label>
+                  <select
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-yellow-500"
+                    value={evalTarget.id}
+                    onChange={e => {
+                      const selected = team.find((m: any) => m.id === e.target.value);
+                      if (selected) setEvalTarget(selected);
+                    }}
+                  >
+                    {team.map((m: any) => (
+                      <option key={m.id} value={m.id}>{m.name}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">الشهر</label>
+                <input
+                  type="month"
+                  required
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-yellow-500"
+                  value={evalForm.month}
+                  onChange={e => setEvalForm({...evalForm, month: e.target.value})}
+                />
+              </div>
+              {[
+                { key: 'attendance_score', label: 'الحضور والانضباط' },
+                { key: 'deadline_score', label: 'الالتزام بالمواعيد' },
+                { key: 'policy_score', label: 'الالتزام بالسياسات' },
+                { key: 'teamwork_score', label: 'العمل الجماعي' },
+                { key: 'development_score', label: 'التطوير الذاتي' },
+                { key: 'property_score', label: 'المحافظة على الممتلكات' }
+              ].map(({ key, label }) => (
+                <div key={key}>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    {label}: <span className="text-purple-600 font-bold">{(evalForm as any)[key]}/10</span>
+                  </label>
+                  <input
+                    type="range"
+                    min="0"
+                    max="10"
+                    className="w-full accent-purple-600"
+                    value={(evalForm as any)[key]}
+                    onChange={e => setEvalForm({...evalForm, [key]: Number(e.target.value)})}
+                  />
+                </div>
+              ))}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">ملاحظات</label>
+                <textarea
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-yellow-500 h-20"
+                  value={evalForm.notes}
+                  onChange={e => setEvalForm({...evalForm, notes: e.target.value})}
+                />
+              </div>
+              <div className="flex justify-end gap-3 mt-6">
+                <button
+                  type="button"
+                  onClick={() => setEvalModalOpen(false)}
+                  className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg"
+                >
+                  إلغاء
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 bg-yellow-500 text-white rounded-lg hover:bg-yellow-600 font-bold"
+                >
+                  حفظ التقييم
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <ConfirmationModal
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
         onConfirm={confirmDelete}

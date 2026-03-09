@@ -1,332 +1,184 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Trash2, TrendingDown, TrendingUp, UserCheck, Edit, RefreshCw } from 'lucide-react';
+import { DollarSign, TrendingDown, TrendingUp, Wallet, RefreshCw } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import ConfirmationModal from '@/components/ConfirmationModal';
 import LoadingSpinner from '@/components/LoadingSpinner';
+import Toast from '@/components/Toast';
 
 export default function Finance() {
   const { user } = useAuth();
-  const [expenses, setExpenses] = useState<any[]>([]);
-  const [projects, setProjects] = useState<any[]>([]);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [editId, setEditId] = useState<string | null>(null);
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [newExpense, setNewExpense] = useState({
-    title: '',
-    amount: '',
-    category: 'equipment',
-    date: '',
-    project_id: ''
-  });
-
+  const [currentMonth, setCurrentMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [stats, setStats] = useState<{ revenue: number; expenses: number; profit: number } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSalariesModalOpen, setIsSalariesModalOpen] = useState(false);
   const [salaryMonth, setSalaryMonth] = useState(new Date().toISOString().slice(0, 7));
   const [isRecordingSalaries, setIsRecordingSalaries] = useState(false);
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+
+  const fetchStats = async (month: string) => {
+    setIsLoading(true);
+    try {
+      const res = await fetch(`/api/stats/${month}`);
+      if (!res.ok) throw new Error('Failed to fetch stats');
+      const data = await res.json();
+      setStats(data);
+    } catch (error) {
+      console.error('Error fetching stats:', error);
+      setToast({ message: 'حدث خطأ في تحميل البيانات المالية', type: 'error' });
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const unsubscribeExpenses = () => {};
-  /* Disabled: setExpenses(data);
-      setIsLoading(false);
-    });
-
-    const unsubscribeProjects = (() => (() => {})) => {
-      setProjects(data);
-    });
-
-    return () => {
-      unsubscribeExpenses();
-      unsubscribeProjects(); */
-  }, []);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    try {
-      const data = {
-        ...newExpense,
-        amount: parseFloat(newExpense.amount),
-        created_by: user
-      };
-
-      if (editId) {
-        await Promise.resolve([]);
-      } else {
-        await Promise.resolve([]);
-      }
-
-      setIsModalOpen(false);
-      setNewExpense({ title: '', amount: '', category: 'equipment', date: '', project_id: '' });
-      setEditId(null);
-    } catch (error) {
-      console.error('Error saving expense:', error);
-    }
-  };
-
-  const handleEdit = (expense: any) => {
-    setNewExpense({
-      title: expense.title,
-      amount: expense.amount.toString(),
-      category: expense.category,
-      date: expense.date,
-      project_id: expense.project_id || ''
-    });
-    setEditId(expense.id);
-    setIsModalOpen(true);
-  };
-
-  const handleDelete = (id: string) => {
-    setDeleteId(id);
-    setIsDeleteModalOpen(true);
-  };
-
-  const confirmDelete = async () => {
-    if (deleteId) {
-      try {
-        await Promise.resolve([]);
-      } catch (error) {
-        console.error('Error deleting expense:', error);
-      } finally {
-        setDeleteId(null);
-      }
-    }
-  };
+    fetchStats(currentMonth);
+  }, [currentMonth]);
 
   const handleRecordSalaries = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsRecordingSalaries(true);
     try {
-      // Fetch team members
-      const team = await Promise.resolve([]);
-      
-      let total = 0;
-      let count = 0;
-
-      for (const member of team as any[]) {
-        let salary = 0;
-        if (member.contract_type === 'contract') {
-          salary = Number(member.salary || 0);
-        } else if (member.contract_type === 'piecework') {
-          // For piecework, we'd need to fetch completed tasks for this month
-          // This is a bit more complex, let's just use a placeholder or skip for now
-          // Or we can fetch tasks
-          const tasks = await Promise.resolve([]);
-          const memberTasks = tasks.filter((t: any) => 
-            t.status === 'done' && 
-            t.due_date && t.due_date.startsWith(salaryMonth) &&
-            t.participating_trainees && t.participating_trainees.includes(member.name)
-          );
-          
-          salary = memberTasks.reduce((acc: number, t: any) => {
-            // Calculate share
-            const traineesCount = JSON.parse(t.participating_trainees || '[]').length || 1;
-            const itemPrice = Number(t.project_item_price || 0);
-            const piecesCount = Number(t.pieces_count || 1);
-            return acc + (itemPrice * piecesCount / traineesCount);
-          }, 0);
-        }
-
-        if (salary > 0) {
-          await Promise.resolve(""); /* created_by: user */
-          total += salary;
-          count++;
-        }
-      }
-
-      alert(`تم صرف الرواتب بنجاح. إجمالي الرواتب: ${total} شيكل لـ ${count} موظف.`);
+      const res = await fetch('/api/expenses/record-salaries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ month: salaryMonth, created_by: user })
+      });
+      if (!res.ok) throw new Error('Failed to record salaries');
+      const data = await res.json();
+      setToast({ message: `تم صرف الرواتب بنجاح. إجمالي: ${data.totalSalaries?.toLocaleString() || 0} ₪ لـ ${data.recordedCount || 0} موظف`, type: 'success' });
       setIsSalariesModalOpen(false);
+      fetchStats(currentMonth);
     } catch (error) {
       console.error('Error recording salaries:', error);
-      alert('حدث خطأ أثناء صرف الرواتب');
+      setToast({ message: 'حدث خطأ أثناء صرف الرواتب', type: 'error' });
     } finally {
       setIsRecordingSalaries(false);
     }
   };
 
-  const totalExpenses = expenses.reduce((acc, curr: any) => acc + (curr.amount || 0), 0);
+  const getMonthName = (month: string) => {
+    const date = new Date(month + '-01');
+    return date.toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' });
+  };
 
-  if (isLoading) return <div className="p-8 text-center">جاري التحميل...</div>;
+  if (isLoading && !stats) return <LoadingSpinner />;
 
   return (
     <div className="space-y-6">
+      {toast && (
+        <Toast
+          message={toast.message}
+          type={toast.type}
+          onClose={() => setToast(null)}
+        />
+      )}
+
       <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold text-gray-900">المالية والمصاريف</h2>
-        <div className="flex gap-2">
-          <button 
+        <h2 className="text-2xl font-bold text-gray-900">المالية</h2>
+        <div className="flex items-center gap-3">
+          <input
+            type="month"
+            value={currentMonth}
+            onChange={e => setCurrentMonth(e.target.value)}
+            className="border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+          <button
+            onClick={() => fetchStats(currentMonth)}
+            className="p-2 text-gray-500 hover:text-indigo-600 hover:bg-gray-100 rounded-lg transition-colors"
+          >
+            <RefreshCw className="w-5 h-5" />
+          </button>
+          <button
             onClick={() => setIsSalariesModalOpen(true)}
             className="flex items-center gap-2 bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 transition-colors"
           >
-            <Plus className="w-4 h-4" />
+            <Wallet className="w-4 h-4" />
             صرف الرواتب
-          </button>
-          <button 
-            onClick={() => setIsModalOpen(true)}
-            className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors"
-          >
-            <Plus className="w-4 h-4" />
-            تسجيل مصروف
           </button>
         </div>
       </div>
 
+      <div className="text-center text-lg font-medium text-gray-600">
+        {getMonthName(currentMonth)}
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+          <div className="flex items-center gap-4">
+            <div className="p-3 bg-green-100 text-green-600 rounded-lg">
+              <TrendingUp className="w-6 h-6" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">الإيرادات</p>
+              <p className="text-2xl font-bold text-gray-900">{(stats?.revenue || 0).toLocaleString()} ₪</p>
+            </div>
+          </div>
+        </div>
+
         <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
           <div className="flex items-center gap-4">
             <div className="p-3 bg-red-100 text-red-600 rounded-lg">
               <TrendingDown className="w-6 h-6" />
             </div>
             <div>
-              <p className="text-sm text-gray-500">إجمالي المصروفات</p>
-              <p className="text-2xl font-bold text-gray-900">{totalExpenses.toLocaleString()} ₪</p>
+              <p className="text-sm text-gray-500">المصروفات</p>
+              <p className="text-2xl font-bold text-gray-900">{(stats?.expenses || 0).toLocaleString()} ₪</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+          <div className="flex items-center gap-4">
+            <div className={`p-3 rounded-lg ${(stats?.profit || 0) >= 0 ? 'bg-blue-100 text-blue-600' : 'bg-orange-100 text-orange-600'}`}>
+              <DollarSign className="w-6 h-6" />
+            </div>
+            <div>
+              <p className="text-sm text-gray-500">صافي الربح</p>
+              <p className={`text-2xl font-bold ${(stats?.profit || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                {(stats?.profit || 0).toLocaleString()} ₪
+              </p>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
-        <table className="w-full text-right">
-          <thead className="bg-gray-50 text-gray-500 text-sm">
-            <tr>
-              <th className="px-6 py-3 font-medium">البند</th>
-              <th className="px-6 py-3 font-medium">التصنيف</th>
-              <th className="px-6 py-3 font-medium">التاريخ</th>
-              <th className="px-6 py-3 font-medium">بواسطة</th>
-              <th className="px-6 py-3 font-medium">المبلغ</th>
-              <th className="px-6 py-3 font-medium"></th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {expenses.map((expense: any) => (
-              <tr key={expense.id} className="hover:bg-gray-50">
-                <td className="px-6 py-4 text-gray-900 font-medium">{expense.title}</td>
-                <td className="px-6 py-4 text-gray-500 text-sm">
-                  {expense.category === 'equipment' ? 'معدات' :
-                   expense.category === 'salaries' ? 'رواتب' :
-                   expense.category === 'marketing' ? 'تسويق' : 'أخرى'}
-                </td>
-                <td className="px-6 py-4 text-gray-500 text-sm">{expense.date}</td>
-                <td className="px-6 py-4 text-sm text-gray-500">
-                  {expense.created_by && (
-                    <div className="flex items-center gap-1">
-                      <UserCheck className="w-3 h-3" />
-                      {expense.created_by}
-                    </div>
-                  )}
-                </td>
-                <td className="px-6 py-4 text-red-600 font-medium">-{expense.amount} ₪</td>
-                <td className="px-6 py-4 flex items-center gap-2">
-                  <button 
-                    onClick={() => handleEdit(expense)}
-                    className="text-gray-400 hover:text-indigo-500"
-                  >
-                    <Edit className="w-4 h-4" />
-                  </button>
-                  <button 
-                    onClick={() => handleDelete(expense.id)}
-                    className="text-gray-400 hover:text-red-500"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Add/Edit Expense Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6">
-            <h3 className="text-lg font-bold mb-4">{editId ? 'تعديل المصروف' : 'تسجيل مصروف جديد'}</h3>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">البند</label>
-                <input 
-                  type="text" 
-                  required
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none"
-                  value={newExpense.title}
-                  onChange={e => setNewExpense({...newExpense, title: e.target.value})}
-                />
-              </div>
-              
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">المبلغ</label>
-                  <input 
-                    type="number" 
-                    required
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none"
-                    value={newExpense.amount}
-                    onChange={e => setNewExpense({...newExpense, amount: e.target.value})}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">التصنيف</label>
-                  <select 
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none"
-                    value={newExpense.category}
-                    onChange={e => setNewExpense({...newExpense, category: e.target.value})}
-                  >
-                    <option value="equipment">معدات</option>
-                    <option value="salaries">رواتب</option>
-                    <option value="marketing">تسويق</option>
-                    <option value="other">أخرى</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">التاريخ</label>
-                <input 
-                  type="date" 
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none"
-                  value={newExpense.date}
-                  onChange={e => setNewExpense({...newExpense, date: e.target.value})}
-                />
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">المشروع (اختياري)</label>
-                <select 
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none"
-                  value={newExpense.project_id}
-                  onChange={e => setNewExpense({...newExpense, project_id: e.target.value})}
-                >
-                  <option value="">بدون مشروع</option>
-                  {projects.map((p: any) => (
-                    <option key={p.id} value={p.id}>{p.title}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex justify-end gap-3 mt-6">
-                <button 
-                  type="button"
-                  onClick={() => {
-                    setIsModalOpen(false);
-                    setNewExpense({ title: '', amount: '', category: 'equipment', date: '', project_id: '' });
-                    setEditId(null);
-                  }}
-                  className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg"
-                >
-                  إلغاء
-                </button>
-                <button 
-                  type="submit"
-                  className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
-                >
-                  حفظ
-                </button>
-              </div>
-            </form>
+      <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+        <h3 className="text-lg font-bold text-gray-900 mb-4">ملخص الشهر</h3>
+        <div className="space-y-4">
+          <div className="flex justify-between items-center py-3 border-b border-gray-100">
+            <span className="text-gray-600">الإيرادات</span>
+            <span className="font-bold text-green-600">+{(stats?.revenue || 0).toLocaleString()} ₪</span>
+          </div>
+          <div className="flex justify-between items-center py-3 border-b border-gray-100">
+            <span className="text-gray-600">المصروفات</span>
+            <span className="font-bold text-red-600">-{(stats?.expenses || 0).toLocaleString()} ₪</span>
+          </div>
+          <div className="flex justify-between items-center py-3">
+            <span className="text-gray-900 font-bold">صافي الربح</span>
+            <span className={`text-xl font-bold ${(stats?.profit || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+              {(stats?.profit || 0).toLocaleString()} ₪
+            </span>
           </div>
         </div>
-      )}
 
-      {/* Record Salaries Modal */}
+        {stats && stats.revenue > 0 && (
+          <div className="mt-6">
+            <div className="flex justify-between text-sm text-gray-500 mb-2">
+              <span>نسبة المصروفات من الإيرادات</span>
+              <span>{Math.round((stats.expenses / stats.revenue) * 100)}%</span>
+            </div>
+            <div className="w-full bg-gray-200 rounded-full h-3">
+              <div
+                className={`h-3 rounded-full transition-all ${
+                  (stats.expenses / stats.revenue) > 0.8 ? 'bg-red-500' :
+                  (stats.expenses / stats.revenue) > 0.5 ? 'bg-yellow-500' : 'bg-green-500'
+                }`}
+                style={{ width: `${Math.min(100, Math.round((stats.expenses / stats.revenue) * 100))}%` }}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+
       {isSalariesModalOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl max-w-md w-full p-6">
@@ -334,10 +186,10 @@ export default function Finance() {
             <form onSubmit={handleRecordSalaries} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">الشهر</label>
-                <input 
-                  type="month" 
+                <input
+                  type="month"
                   required
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none"
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-emerald-500"
                   value={salaryMonth}
                   onChange={e => setSalaryMonth(e.target.value)}
                 />
@@ -347,7 +199,7 @@ export default function Finance() {
               </div>
 
               <div className="flex justify-end gap-3 mt-6">
-                <button 
+                <button
                   type="button"
                   onClick={() => setIsSalariesModalOpen(false)}
                   className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg"
@@ -355,7 +207,7 @@ export default function Finance() {
                 >
                   إلغاء
                 </button>
-                <button 
+                <button
                   type="submit"
                   disabled={isRecordingSalaries}
                   className="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50 flex items-center gap-2"
@@ -367,14 +219,6 @@ export default function Finance() {
           </div>
         </div>
       )}
-
-      <ConfirmationModal 
-        isOpen={isDeleteModalOpen}
-        onClose={() => setIsDeleteModalOpen(false)}
-        onConfirm={confirmDelete}
-        title="حذف المصروف"
-        message="هل أنت متأكد من حذف هذا المصروف؟ لا يمكن التراجع عن هذا الإجراء."
-      />
     </div>
   );
 }

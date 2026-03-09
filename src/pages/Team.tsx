@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Trash2, User, Edit2, BarChart2, List, ClipboardCheck, Star, RefreshCw } from 'lucide-react';
+import { Plus, Trash2, Edit2, BarChart2, List, ClipboardCheck, Star } from 'lucide-react';
 import ConfirmationModal from '@/components/ConfirmationModal';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
@@ -49,72 +49,37 @@ export default function Team() {
     description: ''
   });
 
-  useEffect(() => {
-    let teamData: any[] = [];
-    let tasksData: any[] = [];
-    let projectsData: any[] = [];
+  const fetchData = async () => {
+    try {
+      const [teamRes, statsRes, evalsRes] = await Promise.all([
+        fetch('/api/team'),
+        fetch('/api/team-stats'),
+        fetch('/api/evaluations')
+      ]);
+      const teamData = await teamRes.json();
+      const statsData = await statsRes.json();
+      const evalsData = await evalsRes.json();
 
-    const updateStats = () => {
       const members = teamData.filter((m: any) => m.type === 'member');
       setTeam(members);
-      
-      const calculatedStats = members.map((m: any) => {
-        const memberTasks = tasksData.filter((t: any) => t.assigned_to?.toString() === m.id.toString());
-        const memberProjects = projectsData.filter((p: any) => 
-          memberTasks.some((t: any) => t.project_id?.toString() === p.id.toString())
-        );
-        
-        return {
-          ...m,
-          total_tasks: memberTasks.length,
-          completed_tasks: memberTasks.filter((t: any) => t.status === 'done').length,
-          projects_count: memberProjects.length
-        };
-      });
-      setStats(calculatedStats);
-      setIsLoading(false);
-    };
-
-    const unsubscribeTeam = () => {};
-  /* Disabled: teamData = data;
-      updateStats();
-    });
-
-    const unsubscribeTasks = (() => (() => {})) => {
-      tasksData = data;
-      updateStats();
-    });
-
-    const unsubscribeProjects = (() => (() => {})) => {
-      projectsData = data;
-      updateStats();
-    });
-
-    fetchEvaluations();
-
-    return () => {
-      unsubscribeTeam();
-      unsubscribeTasks();
-      unsubscribeProjects(); */
-  }, []);
-
-  const fetchStats = async () => {
-    // Handled by subscribe
-  };
-
-  const fetchEvaluations = async () => {
-    try {
-      const data = await Promise.resolve([]);
-      setEvaluations(data);
+      setStats(statsData.filter((m: any) => m.type === 'member'));
+      setEvaluations(evalsData);
     } catch (error) {
-      console.error('Error fetching evaluations:', error);
+      console.error('Error fetching data:', error);
+      setToast({ message: 'حدث خطأ أثناء تحميل البيانات', type: 'error' });
+    } finally {
+      setIsLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetchData();
+  }, []);
 
   const handleOpenModal = (member?: any) => {
     if (member) {
       setEditingMember(member);
-      let parsedServices = [];
+      let parsedServices: { name: string; price: string }[] = [];
       try {
         if (member.services) {
           parsedServices = JSON.parse(member.services);
@@ -134,11 +99,12 @@ export default function Team() {
         piece_price: member.piece_price || '',
         services: parsedServices,
         password: member.password || '',
-        reward: member.reward || ''
+        reward: member.reward || '',
+        description: member.description || ''
       });
     } else {
       setEditingMember(null);
-      setFormData({ name: '', email: '', role: '', phone: '', type: 'member', contract_type: 'piecework', salary: '', piece_name: '', piece_price: '', services: [], password: '', reward: '' });
+      setFormData({ name: '', email: '', role: '', phone: '', type: 'member', contract_type: 'piecework', salary: '', piece_name: '', piece_price: '', services: [], password: '', reward: '', description: '' });
     }
     setIsModalOpen(true);
   };
@@ -149,13 +115,21 @@ export default function Team() {
     try {
       const data = {
         ...formData,
-        services: JSON.stringify(formData.services)
+        services: formData.services
       };
 
       if (editingMember) {
-        await Promise.resolve([]);
+        await fetch(`/api/team/${editingMember.id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
       } else {
-        await Promise.resolve([]);
+        await fetch('/api/team', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
       }
 
       setToast({ 
@@ -165,6 +139,7 @@ export default function Team() {
       setIsModalOpen(false);
       setFormData({ name: '', email: '', role: '', phone: '', type: 'member', contract_type: 'piecework', salary: '', piece_name: '', piece_price: '', services: [], password: '', reward: '', description: '' });
       setEditingMember(null);
+      fetchData();
     } catch (error) {
       console.error('Error saving member:', error);
       setToast({ message: 'حدث خطأ أثناء حفظ البيانات', type: 'error' });
@@ -191,11 +166,19 @@ export default function Team() {
     if (!evaluatingMember) return;
 
     try {
-      await Promise.resolve([]);
+      await fetch('/api/evaluations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employee_id: evaluatingMember.id,
+          evaluator_id: userId,
+          ...evaluationData
+        })
+      });
 
       setToast({ message: 'تم حفظ التقييم بنجاح', type: 'success' });
       setIsEvaluationModalOpen(false);
-      fetchEvaluations();
+      fetchData();
     } catch (error) {
       console.error('Error saving evaluation:', error);
       setToast({ message: 'حدث خطأ أثناء حفظ التقييم', type: 'error' });
@@ -210,8 +193,9 @@ export default function Team() {
   const confirmDelete = async () => {
     if (deleteId) {
       try {
-        await Promise.resolve([]);
+        await fetch(`/api/team/${deleteId}`, { method: 'DELETE' });
         setToast({ message: 'تم حذف العضو بنجاح', type: 'success' });
+        fetchData();
       } catch (error) {
         console.error('Error deleting member:', error);
         setToast({ message: 'حدث خطأ أثناء حذف العضو', type: 'error' });
@@ -270,7 +254,6 @@ export default function Team() {
 
       {viewMode === 'list' ? (
         <div className="space-y-8">
-          {/* Contract Employees Section */}
           <div>
             <h2 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
               <span className="w-2 h-6 bg-indigo-500 rounded-full"></span>
@@ -282,7 +265,7 @@ export default function Team() {
                   {member.avg_rating > 0 && (
                     <div className="absolute top-0 left-0 bg-yellow-400 text-white px-2 py-0.5 rounded-br-lg flex items-center gap-1 shadow-sm">
                       <Star className="w-3 h-3 fill-current" />
-                      <span className="text-[10px] font-bold">{member.avg_rating.toFixed(1)}</span>
+                      <span className="text-[10px] font-bold">{Number(member.avg_rating).toFixed(1)}</span>
                     </div>
                   )}
                   <Avatar 
@@ -341,7 +324,6 @@ export default function Team() {
             </div>
           </div>
 
-          {/* Piecework Employees Section */}
           <div>
             <h2 className="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2">
               <span className="w-2 h-6 bg-emerald-500 rounded-full"></span>
@@ -353,7 +335,7 @@ export default function Team() {
                   {member.avg_rating > 0 && (
                     <div className="absolute top-0 left-0 bg-yellow-400 text-white px-2 py-0.5 rounded-br-lg flex items-center gap-1 shadow-sm">
                       <Star className="w-3 h-3 fill-current" />
-                      <span className="text-[10px] font-bold">{member.avg_rating.toFixed(1)}</span>
+                      <span className="text-[10px] font-bold">{Number(member.avg_rating).toFixed(1)}</span>
                     </div>
                   )}
                   <Avatar 
@@ -376,7 +358,7 @@ export default function Team() {
                     </div>
                     
                     {(() => {
-                      let parsedServices = [];
+                      let parsedServices: any[] = [];
                       try {
                         if (member.services) {
                           parsedServices = JSON.parse(member.services);
@@ -467,7 +449,7 @@ export default function Team() {
                 {member.avg_rating > 0 && (
                   <div className="absolute top-0 left-0 bg-yellow-400 text-white px-3 py-1 rounded-br-lg flex items-center gap-1 shadow-sm">
                     <Star className="w-3 h-3 fill-current" />
-                    <span className="text-xs font-bold">{member.avg_rating.toFixed(1)}</span>
+                    <span className="text-xs font-bold">{Number(member.avg_rating).toFixed(1)}</span>
                   </div>
                 )}
                 <div className="flex items-center gap-4 mb-6">
@@ -586,10 +568,9 @@ export default function Team() {
         </div>
       )}
 
-      {/* Add/Edit Member Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-xl max-w-md w-full p-6">
+          <div className="bg-white rounded-xl max-w-md w-full p-6 max-h-[90vh] overflow-y-auto">
             <h3 className="text-lg font-bold mb-4">
               {editingMember ? 'تعديل بيانات العضو' : 'إضافة عضو جديد'}
             </h3>
@@ -602,16 +583,6 @@ export default function Team() {
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none"
                   value={formData.name}
                   onChange={e => setFormData({...formData, name: e.target.value})}
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">البريد الإلكتروني (لتسجيل الدخول)</label>
-                <input 
-                  type="email" 
-                  className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none"
-                  value={formData.email}
-                  onChange={e => setFormData({...formData, email: e.target.value})}
-                  placeholder="example@studio.com"
                 />
               </div>
               <div>
@@ -716,18 +687,16 @@ export default function Team() {
                 </div>
               )}
 
-              {formData.contract_type !== 'piecework' && (
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">كلمة المرور</label>
-                  <input 
-                    type="text" 
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none"
-                    value={formData.password}
-                    onChange={e => setFormData({...formData, password: e.target.value})}
-                    placeholder="اتركها فارغة لتعيين الافتراضي (123456)"
-                  />
-                </div>
-              )}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">كلمة المرور</label>
+                <input 
+                  type="text" 
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none"
+                  value={formData.password}
+                  onChange={e => setFormData({...formData, password: e.target.value})}
+                  placeholder="اتركها فارغة لتعيين الافتراضي (123456)"
+                />
+              </div>
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">المكافأة (شيكل)</label>
@@ -749,8 +718,6 @@ export default function Team() {
                   onChange={e => setFormData({...formData, description: e.target.value})}
                 />
               </div>
-
-              {/* Account Type selection removed as per request to separate Management from Team */}
 
               <div className="flex justify-end gap-3 mt-6">
                 <button 
@@ -780,7 +747,6 @@ export default function Team() {
         message="هل أنت متأكد من حذف هذا العضو؟ لا يمكن التراجع عن هذا الإجراء."
       />
 
-      {/* Evaluation Modal */}
       {isEvaluationModalOpen && evaluatingMember && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
@@ -792,7 +758,7 @@ export default function Team() {
                 onClick={() => setIsEvaluationModalOpen(false)}
                 className="text-gray-400 hover:text-gray-600"
               >
-                <Trash2 className="w-5 h-5 rotate-45" />
+                ✕
               </button>
             </div>
             

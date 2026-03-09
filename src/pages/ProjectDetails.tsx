@@ -4,6 +4,7 @@ import { ArrowRight, Save, Trash2, Calendar, DollarSign, User, FileText, Message
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
 import ConfirmationModal from '@/components/ConfirmationModal';
+import LoadingSpinner from '@/components/LoadingSpinner';
 import { format } from 'date-fns';
 
 export default function ProjectDetails() {
@@ -13,6 +14,7 @@ export default function ProjectDetails() {
   const [project, setProject] = useState<any>(null);
   const [updates, setUpdates] = useState<any[]>([]);
   const [items, setItems] = useState<any[]>([]);
+  const [tasks, setTasks] = useState<any[]>([]);
   const [newUpdate, setNewUpdate] = useState('');
   const [newItem, setNewItem] = useState({ name: '', price: '' });
   const [loading, setLoading] = useState(true);
@@ -35,6 +37,7 @@ export default function ProjectDetails() {
   });
   const [partners, setPartners] = useState<any[]>([]);
   const [team, setTeam] = useState<any[]>([]);
+  const [showSaveToast, setShowSaveToast] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -43,12 +46,14 @@ export default function ProjectDetails() {
       fetchItems();
       fetchPartners();
       fetchTeam();
+      fetchTasks();
     }
   }, [id]);
 
   const fetchPartners = async () => {
     try {
-      const data = await Promise.resolve([]);
+      const res = await fetch('/api/team');
+      const data = await res.json();
       setPartners(data.filter((m: any) => m.type === 'partner'));
     } catch (error) {
       console.error('Error fetching partners:', error);
@@ -57,7 +62,8 @@ export default function ProjectDetails() {
 
   const fetchTeam = async () => {
     try {
-      const data = await Promise.resolve([]);
+      const res = await fetch('/api/team');
+      const data = await res.json();
       setTeam(data);
     } catch (error) {
       console.error('Error fetching team:', error);
@@ -67,10 +73,29 @@ export default function ProjectDetails() {
   const fetchProject = async () => {
     if (!id) return;
     try {
-      const data = await Promise.resolve([]);
+      const res = await fetch(`/api/projects/${id}`);
+      if (!res.ok) {
+        navigate('/projects');
+        return;
+      }
+      const data = await res.json();
       if (data) {
         setProject(data);
-        setFormData(data as any);
+        setFormData({
+          title: data.title || '',
+          type: data.type || '',
+          client: data.client || '',
+          status: data.status || '',
+          date: data.date || '',
+          budget: data.budget || '',
+          description: data.description || '',
+          category: data.category || 'piecework',
+          payment_status: data.payment_status || 'unpaid',
+          partner_id: data.partner_id || '',
+          account_manager_id: data.account_manager_id || '',
+          partner_policy: data.partner_policy || '',
+          partner_package: data.partner_package || ''
+        });
       } else {
         navigate('/projects');
       }
@@ -84,7 +109,8 @@ export default function ProjectDetails() {
   const fetchItems = async () => {
     if (!id) return;
     try {
-      const data = await Promise.resolve([]);
+      const res = await fetch(`/api/projects/${id}/items`);
+      const data = await res.json();
       setItems(data);
     } catch (error) {
       console.error('Failed to fetch items');
@@ -94,10 +120,22 @@ export default function ProjectDetails() {
   const fetchUpdates = async () => {
     if (!id) return;
     try {
-      const data = await Promise.resolve([]);
+      const res = await fetch(`/api/projects/${id}/updates`);
+      const data = await res.json();
       setUpdates(data);
     } catch (error) {
       console.error('Failed to fetch updates');
+    }
+  };
+
+  const fetchTasks = async () => {
+    if (!id) return;
+    try {
+      const res = await fetch('/api/tasks');
+      const data = await res.json();
+      setTasks(data.filter((t: any) => String(t.project_id) === String(id)));
+    } catch (error) {
+      console.error('Failed to fetch tasks');
     }
   };
 
@@ -106,7 +144,11 @@ export default function ProjectDetails() {
     if (!newUpdate.trim() || !id) return;
 
     try {
-      await Promise.resolve([]);
+      await fetch(`/api/projects/${id}/updates`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: newUpdate, created_by: user })
+      });
       setNewUpdate('');
       fetchUpdates();
     } catch (error) {
@@ -117,16 +159,29 @@ export default function ProjectDetails() {
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!id) return;
-    await Promise.resolve([]);
-    setIsEditing(false);
-    fetchProject();
+    try {
+      await fetch(`/api/projects/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData)
+      });
+      setIsEditing(false);
+      fetchProject();
+    } catch (error) {
+      console.error('Failed to update project');
+    }
   };
 
   const handleAddItem = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newItem.name.trim() || !id) return;
 
-    try { await Promise.resolve(0); } catch(e) {}
+    try {
+      await fetch(`/api/projects/${id}/items`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: newItem.name, price: Number(newItem.price) || 0 })
+      });
       setNewItem({ name: '', price: '' });
       fetchItems();
     } catch (error) {
@@ -136,14 +191,16 @@ export default function ProjectDetails() {
 
   const toggleItemPaid = async (item: any) => {
     if (!id) return;
-    // Optimistic update
     setItems(items.map((i: any) => i.id === item.id ? { ...i, is_paid: !i.is_paid } : i));
 
     try {
-      await Promise.resolve([]);
+      await fetch(`/api/project-items/${item.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: item.name, price: item.price, is_paid: !item.is_paid })
+      });
     } catch (error) {
       console.error('Failed to toggle item payment');
-      // Revert on failure
       setItems(items.map((i: any) => i.id === item.id ? { ...i, is_paid: item.is_paid } : i));
     }
   };
@@ -151,7 +208,7 @@ export default function ProjectDetails() {
   const deleteItem = async (itemId: string) => {
     if (!id) return;
     try {
-      await Promise.resolve([]);
+      await fetch(`/api/project-items/${itemId}`, { method: 'DELETE' });
       fetchItems();
     } catch (error) {
       console.error('Failed to delete item');
@@ -164,26 +221,30 @@ export default function ProjectDetails() {
 
   const confirmDelete = async () => {
     if (!id) return;
-    await Promise.resolve([]);
-    navigate('/projects');
+    try {
+      await fetch(`/api/projects/${id}`, { method: 'DELETE' });
+      navigate('/projects');
+    } catch (error) {
+      console.error('Failed to delete project');
+    }
   };
-
-  const [showSaveToast, setShowSaveToast] = useState(false);
 
   const handleGlobalSave = async () => {
     if (!id) return;
     try {
-      // 1. Calculate totals from items
       const totalBudget = items.reduce((sum, item) => sum + (Number(item.price) || 0), 0);
       const allPaid = items.length > 0 && items.every(i => i.is_paid);
       const somePaid = items.some(i => i.is_paid);
-      
+
       let paymentStatus = 'unpaid';
       if (allPaid) paymentStatus = 'paid';
       else if (somePaid) paymentStatus = 'partially_paid';
 
-      // 2. Update project with new budget and payment status
-      await Promise.resolve([]);
+      await fetch(`/api/projects/${id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...formData, budget: totalBudget, payment_status: paymentStatus })
+      });
 
       setShowSaveToast(true);
       setTimeout(() => setShowSaveToast(false), 3000);
@@ -193,7 +254,7 @@ export default function ProjectDetails() {
     }
   };
 
-  if (loading) return <div className="p-8 text-center">جاري التحميل...</div>;
+  if (loading) return <LoadingSpinner />;
   if (!project) return null;
 
   const getTypeLabel = (type: string) => {
@@ -206,6 +267,20 @@ export default function ProjectDetails() {
     return map[type] || type;
   };
 
+  const getStatusLabel = (status: string) => {
+    const map: Record<string, string> = {
+      'completed': 'مكتمل',
+      'in_progress': 'جاري العمل',
+      'pending': 'قيد الانتظار',
+      'not_started': 'لم يبدأ',
+      'todo': 'قيد الانتظار',
+      'done': 'مكتمل',
+      'failed': 'فشل',
+      'deferred': 'مؤجل'
+    };
+    return map[status] || status;
+  };
+
   return (
     <div className="space-y-6 max-w-4xl mx-auto relative">
       {showSaveToast && (
@@ -215,7 +290,7 @@ export default function ProjectDetails() {
         </div>
       )}
       <div className="flex items-center gap-4">
-        <button 
+        <button
           onClick={() => navigate('/projects')}
           className="p-2 hover:bg-gray-100 rounded-full transition-colors"
         >
@@ -242,17 +317,17 @@ export default function ProjectDetails() {
               </span>
             )}
           </div>
-          
+
           <div className="flex gap-2">
             {!isEditing ? (
               <>
-                <button 
+                <button
                   onClick={() => setIsEditing(true)}
                   className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-sm font-medium"
                 >
                   تعديل
                 </button>
-                <button 
+                <button
                   onClick={handleDelete}
                   className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
                 >
@@ -260,7 +335,7 @@ export default function ProjectDetails() {
                 </button>
               </>
             ) : (
-              <button 
+              <button
                 onClick={() => setIsEditing(false)}
                 className="px-4 py-2 text-gray-600 hover:bg-gray-200 rounded-lg text-sm font-medium"
               >
@@ -276,8 +351,8 @@ export default function ProjectDetails() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">اسم المشروع</label>
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     required
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500"
                     value={formData.title}
@@ -286,8 +361,8 @@ export default function ProjectDetails() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">العميل</label>
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500"
                     value={formData.client}
                     onChange={e => setFormData({...formData, client: e.target.value})}
@@ -295,7 +370,7 @@ export default function ProjectDetails() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">تصنيف المشروع</label>
-                  <select 
+                  <select
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500"
                     value={formData.category}
                     onChange={e => setFormData({...formData, category: e.target.value})}
@@ -306,7 +381,7 @@ export default function ProjectDetails() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">النوع</label>
-                  <select 
+                  <select
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500"
                     value={formData.type}
                     onChange={e => setFormData({...formData, type: e.target.value})}
@@ -319,7 +394,7 @@ export default function ProjectDetails() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">الحالة</label>
-                  <select 
+                  <select
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500"
                     value={formData.status}
                     onChange={e => setFormData({...formData, status: e.target.value})}
@@ -332,7 +407,7 @@ export default function ProjectDetails() {
                 {formData.category === 'piecework' && (
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">حالة الدفع</label>
-                    <select 
+                    <select
                       className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500"
                       value={formData.payment_status}
                       onChange={e => setFormData({...formData, payment_status: e.target.value})}
@@ -345,8 +420,8 @@ export default function ProjectDetails() {
                 )}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">التاريخ</label>
-                  <input 
-                    type="date" 
+                  <input
+                    type="date"
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500"
                     value={formData.date}
                     onChange={e => setFormData({...formData, date: e.target.value})}
@@ -354,8 +429,8 @@ export default function ProjectDetails() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">الميزانية</label>
-                  <input 
-                    type="number" 
+                  <input
+                    type="number"
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500"
                     value={formData.budget}
                     onChange={e => setFormData({...formData, budget: e.target.value})}
@@ -392,8 +467,8 @@ export default function ProjectDetails() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">الباقة المختارة</label>
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500"
                     value={formData.partner_package || ''}
                     onChange={e => setFormData({...formData, partner_package: e.target.value})}
@@ -401,18 +476,18 @@ export default function ProjectDetails() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">سياسة الشريك</label>
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500"
                     value={formData.partner_policy || ''}
                     onChange={e => setFormData({...formData, partner_policy: e.target.value})}
                   />
                 </div>
               </div>
-              
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">ملاحظات</label>
-                <textarea 
+                <textarea
                   rows={4}
                   className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500"
                   value={formData.description}
@@ -421,7 +496,7 @@ export default function ProjectDetails() {
               </div>
 
               <div className="flex justify-end">
-                <button 
+                <button
                   type="submit"
                   className="flex items-center gap-2 px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 font-medium"
                 >
@@ -483,7 +558,6 @@ export default function ProjectDetails() {
                 </p>
               </div>
 
-              {/* Piecework Items Section */}
               {project.category === 'piecework' && (
                 <div className="space-y-4 pt-6 border-t border-gray-100">
                   <div className="flex justify-between items-center">
@@ -503,21 +577,21 @@ export default function ProjectDetails() {
                   </div>
 
                   <form onSubmit={handleAddItem} className="grid grid-cols-1 sm:grid-cols-3 gap-2 bg-gray-50 p-4 rounded-lg border border-gray-100">
-                    <input 
-                      type="text" 
+                    <input
+                      type="text"
                       placeholder="اسم القطعة (مثلاً: فيديو 1)"
                       className="sm:col-span-1 border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
                       value={newItem.name}
                       onChange={e => setNewItem({...newItem, name: e.target.value})}
                     />
-                    <input 
-                      type="number" 
+                    <input
+                      type="number"
                       placeholder="السعر (₪)"
                       className="sm:col-span-1 border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
                       value={newItem.price}
                       onChange={e => setNewItem({...newItem, price: e.target.value})}
                     />
-                    <button 
+                    <button
                       type="submit"
                       className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors text-sm font-bold flex items-center justify-center gap-2"
                     >
@@ -531,7 +605,7 @@ export default function ProjectDetails() {
                       items.map((item: any) => (
                         <div key={item.id} className="flex items-center justify-between p-3 bg-white border border-gray-100 rounded-lg shadow-sm">
                           <div className="flex items-center gap-3">
-                            <button 
+                            <button
                               onClick={() => toggleItemPaid(item)}
                               className={cn(
                                 "transition-colors",
@@ -552,7 +626,7 @@ export default function ProjectDetails() {
                             )}>
                               {item.is_paid ? 'مدفوع' : 'غير مدفوع'}
                             </span>
-                            <button 
+                            <button
                               onClick={() => deleteItem(item.id)}
                               className="text-gray-400 hover:text-red-500 transition-colors"
                             >
@@ -587,7 +661,33 @@ export default function ProjectDetails() {
                 </div>
               )}
 
-              {/* Updates Section */}
+              {tasks.length > 0 && (
+                <div className="space-y-4 pt-6 border-t border-gray-100">
+                  <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                    <CheckCircle2 className="w-5 h-5 text-indigo-600" />
+                    مهام المشروع
+                  </h3>
+                  <div className="space-y-2">
+                    {tasks.map((task: any) => (
+                      <div key={task.id} className="flex items-center justify-between p-3 bg-white border border-gray-100 rounded-lg shadow-sm">
+                        <div>
+                          <p className="font-medium text-sm">{task.title}</p>
+                          <p className="text-xs text-gray-500">{task.assignee_name || 'غير مسند'}</p>
+                        </div>
+                        <span className={cn(
+                          "px-2 py-1 rounded-full text-xs font-medium",
+                          task.status === 'done' ? "bg-green-100 text-green-700" :
+                          task.status === 'in_progress' ? "bg-blue-100 text-blue-700" :
+                          "bg-yellow-100 text-yellow-700"
+                        )}>
+                          {getStatusLabel(task.status)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div className="space-y-4 pt-6 border-t border-gray-100">
                 <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                   <MessageSquare className="w-5 h-5 text-indigo-600" />
@@ -595,14 +695,14 @@ export default function ProjectDetails() {
                 </h3>
 
                 <form onSubmit={handleAddUpdate} className="flex gap-2">
-                  <input 
-                    type="text" 
+                  <input
+                    type="text"
                     placeholder="أضف تحديثاً جديداً..."
                     className="flex-1 border border-gray-300 rounded-lg px-4 py-2 outline-none focus:ring-2 focus:ring-indigo-500"
                     value={newUpdate}
                     onChange={e => setNewUpdate(e.target.value)}
                   />
-                  <button 
+                  <button
                     type="submit"
                     className="bg-indigo-600 text-white p-2 rounded-lg hover:bg-indigo-700 transition-colors"
                   >
@@ -617,7 +717,7 @@ export default function ProjectDetails() {
                         <div className="flex justify-between items-start mb-2">
                           <span className="text-sm font-bold text-gray-900">{update.created_by}</span>
                           <span className="text-xs text-gray-400">
-                            {format(new Date(update.created_at), 'yyyy-MM-dd HH:mm')}
+                            {update.created_at ? format(new Date(update.created_at), 'yyyy-MM-dd HH:mm') : ''}
                           </span>
                         </div>
                         <p className="text-sm text-gray-600 leading-relaxed">
@@ -632,7 +732,7 @@ export default function ProjectDetails() {
               </div>
 
               <div className="flex justify-center pt-6 border-t border-gray-100">
-                <button 
+                <button
                   onClick={handleGlobalSave}
                   className="flex items-center gap-2 px-8 py-3 bg-green-600 text-white rounded-xl hover:bg-green-700 font-bold shadow-lg transition-all hover:scale-105 active:scale-95"
                 >
@@ -645,7 +745,7 @@ export default function ProjectDetails() {
         </div>
       </div>
 
-      <ConfirmationModal 
+      <ConfirmationModal
         isOpen={isDeleteModalOpen}
         onClose={() => setIsDeleteModalOpen(false)}
         onConfirm={confirmDelete}

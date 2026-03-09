@@ -79,9 +79,18 @@ async function startServer() {
   });
 
   app.put('/api/projects/:id', (req, res) => {
-    const { title, type, client, status, date, budget, description, category, partner_id, account_manager_id, partner_policy, partner_package } = req.body;
-    const stmt = db.prepare('UPDATE projects SET title = ?, type = ?, client = ?, status = ?, date = ?, budget = ?, description = ?, category = ?, partner_id = ?, account_manager_id = ?, partner_policy = ?, partner_package = ? WHERE id = ?');
-    stmt.run(title, type, client, status, date, budget, description, category || 'piecework', partner_id || null, account_manager_id || null, partner_policy || null, partner_package || null, req.params.id);
+    const current = db.prepare('SELECT * FROM projects WHERE id = ?').get(req.params.id) as any;
+    if (!current) return res.status(404).json({ error: 'Project not found' });
+    const b = req.body;
+    const stmt = db.prepare('UPDATE projects SET title = ?, type = ?, client = ?, status = ?, date = ?, budget = ?, description = ?, category = ?, partner_id = ?, account_manager_id = ?, partner_policy = ?, partner_package = ?, payment_status = ? WHERE id = ?');
+    stmt.run(
+      b.title ?? current.title, b.type ?? current.type, b.client ?? current.client, b.status ?? current.status,
+      b.date ?? current.date, b.budget ?? current.budget, b.description ?? current.description,
+      b.category ?? current.category ?? 'piecework', b.partner_id ?? current.partner_id ?? null,
+      b.account_manager_id ?? current.account_manager_id ?? null, b.partner_policy ?? current.partner_policy ?? null,
+      b.partner_package ?? current.partner_package ?? null, b.payment_status ?? current.payment_status ?? 'unpaid',
+      req.params.id
+    );
     res.json({ success: true });
   });
 
@@ -179,15 +188,31 @@ async function startServer() {
   });
 
   app.put('/api/tasks/:id', (req, res) => {
-    const { title, project_id, assigned_to, priority, status, due_date, description, service_name, service_price, content_text, caption, hashtags, publish_accounts, supervisor_id, client_approval, content_type, pieces_count, project_item_id, participating_trainees } = req.body;
+    const currentTask = db.prepare('SELECT * FROM tasks WHERE id = ?').get(req.params.id) as any;
+    if (!currentTask) return res.status(404).json({ error: 'Task not found' });
+    const b = req.body;
     
-    const currentTask = db.prepare('SELECT * FROM tasks WHERE id = ?').get(req.params.id);
+    let ptVal = currentTask.participating_trainees;
+    if (b.participating_trainees !== undefined) {
+      ptVal = Array.isArray(b.participating_trainees) ? JSON.stringify(b.participating_trainees) : b.participating_trainees;
+    }
     
     const stmt = db.prepare('UPDATE tasks SET title = ?, project_id = ?, assigned_to = ?, priority = ?, status = ?, due_date = ?, description = ?, service_name = ?, service_price = ?, content_text = ?, caption = ?, hashtags = ?, publish_accounts = ?, supervisor_id = ?, client_approval = ?, content_type = ?, pieces_count = ?, project_item_id = ?, participating_trainees = ? WHERE id = ?');
-    stmt.run(title, project_id || null, assigned_to || null, priority, status, due_date, description, service_name || null, service_price || null, content_text || null, caption || null, hashtags || null, publish_accounts || null, supervisor_id || null, client_approval || 'pending', content_type || null, pieces_count || 1, project_item_id || null, participating_trainees ? JSON.stringify(participating_trainees) : null, req.params.id);
+    stmt.run(
+      b.title ?? currentTask.title, b.project_id ?? currentTask.project_id, b.assigned_to ?? currentTask.assigned_to,
+      b.priority ?? currentTask.priority, b.status ?? currentTask.status, b.due_date ?? currentTask.due_date,
+      b.description ?? currentTask.description, b.service_name ?? currentTask.service_name,
+      b.service_price ?? currentTask.service_price, b.content_text ?? currentTask.content_text,
+      b.caption ?? currentTask.caption, b.hashtags ?? currentTask.hashtags,
+      b.publish_accounts ?? currentTask.publish_accounts, b.supervisor_id ?? currentTask.supervisor_id,
+      b.client_approval ?? currentTask.client_approval ?? 'pending', b.content_type ?? currentTask.content_type,
+      b.pieces_count ?? currentTask.pieces_count ?? 1, b.project_item_id ?? currentTask.project_item_id,
+      ptVal, req.params.id
+    );
     
-    if (currentTask && currentTask.status !== 'done' && status === 'done') {
-      sendWhatsAppNotification(`تم إنجاز المهمة: ${title}`);
+    const newStatus = b.status ?? currentTask.status;
+    if (currentTask.status !== 'done' && newStatus === 'done') {
+      sendWhatsAppNotification(`تم إنجاز المهمة: ${b.title ?? currentTask.title}`);
     }
     
     res.json({ success: true });
@@ -360,52 +385,55 @@ async function startServer() {
   });
 
   app.put('/api/team/:id', (req, res) => {
-    const { name, role, phone, type, password, description, avatar, avatar_icon, contract_type, salary, piece_name, piece_price, services, reward } = req.body;
+    const currentMember = db.prepare('SELECT * FROM team WHERE id = ?').get(req.params.id) as any;
+    if (!currentMember) return res.status(404).json({ error: 'Member not found' });
+    const b = req.body;
     
-    // Check for reward increase or promotion to create notification
     try {
-      const currentMember = db.prepare('SELECT * FROM team WHERE id = ?').get(req.params.id);
-      
-      if (currentMember) {
-        const newReward = parseFloat(reward);
-        const oldReward = currentMember.reward || 0;
+      const newReward = b.reward !== undefined ? parseFloat(b.reward) : currentMember.reward || 0;
+      const oldReward = currentMember.reward || 0;
 
-        // Reward Notification - Only if reward is explicitly provided and different
-        if (reward !== undefined && !isNaN(newReward) && newReward !== oldReward) {
-          if (newReward > oldReward) {
-            const targetGroup = (currentMember.type && currentMember.type.startsWith('trainee')) ? 'trainees' : 'team';
-            const message = `حصل زميلكم ${currentMember.name} على مكافأة!`;
-            db.prepare('INSERT INTO notifications (type, message, target_group, source_id) VALUES (?, ?, ?, ?)').run('reward', message, targetGroup, req.params.id);
-          }
-        }
+      if (b.reward !== undefined && !isNaN(newReward) && newReward !== oldReward && newReward > oldReward) {
+        const targetGroup = (currentMember.type && currentMember.type.startsWith('trainee')) ? 'trainees' : 'team';
+        const message = `حصل زميلكم ${currentMember.name} على مكافأة!`;
+        db.prepare('INSERT INTO notifications (type, message, target_group, source_id) VALUES (?, ?, ?, ?)').run('reward', message, targetGroup, req.params.id);
+      }
 
-        // Promotion Notification
-        if (type && type !== currentMember.type) {
-          // Check if it is a promotion (only for trainees or trainee becoming member)
-          const isTraineePromotion = 
-            (currentMember.type === 'trainee_3' && type === 'trainee_2') ||
-            (currentMember.type === 'trainee_2' && type === 'trainee_1') ||
-            (currentMember.type === 'trainee_1' && type === 'member');
+      const newType = b.type ?? currentMember.type;
+      if (b.type && b.type !== currentMember.type) {
+        const isTraineePromotion = 
+          (currentMember.type === 'trainee_3' && newType === 'trainee_2') ||
+          (currentMember.type === 'trainee_2' && newType === 'trainee_1') ||
+          (currentMember.type === 'trainee_1' && newType === 'member');
 
-          if (isTraineePromotion) {
-            let newLevelName = '';
-            if (type === 'trainee_2') newLevelName = 'المستوى الثاني';
-            if (type === 'trainee_1') newLevelName = 'المستوى الأول';
-            if (type === 'member') newLevelName = 'فريق العمل';
-
-            const message = `تم ترقية زميلكم ${currentMember.name} إلى ${newLevelName}!`;
-            // Target group is trainees to motivate them. If promoted to member, maybe still notify trainees? Yes, "to motivate them"
-            const targetGroup = 'trainees'; 
-            db.prepare('INSERT INTO notifications (type, message, target_group, source_id) VALUES (?, ?, ?, ?)').run('promotion', message, targetGroup, req.params.id);
-          }
+        if (isTraineePromotion) {
+          let newLevelName = '';
+          if (newType === 'trainee_2') newLevelName = 'المستوى الثاني';
+          if (newType === 'trainee_1') newLevelName = 'المستوى الأول';
+          if (newType === 'member') newLevelName = 'فريق العمل';
+          const message = `تم ترقية زميلكم ${currentMember.name} إلى ${newLevelName}!`;
+          db.prepare('INSERT INTO notifications (type, message, target_group, source_id) VALUES (?, ?, ?, ?)').run('promotion', message, 'trainees', req.params.id);
         }
       }
     } catch (e) {
       console.error('Error creating notification:', e);
     }
 
+    let servicesVal = currentMember.services;
+    if (b.services !== undefined) {
+      servicesVal = Array.isArray(b.services) ? JSON.stringify(b.services) : b.services;
+    }
+
     const stmt = db.prepare('UPDATE team SET name = ?, role = ?, phone = ?, type = ?, password = ?, description = ?, avatar = ?, avatar_icon = ?, contract_type = ?, salary = ?, piece_name = ?, piece_price = ?, services = ?, reward = ? WHERE id = ?');
-    stmt.run(name, role, phone, type || 'member', password, description, avatar, avatar_icon, contract_type || 'piecework', salary || null, piece_name || null, piece_price || null, services ? JSON.stringify(services) : null, reward || 0, req.params.id);
+    stmt.run(
+      b.name ?? currentMember.name, b.role ?? currentMember.role, b.phone ?? currentMember.phone,
+      b.type ?? currentMember.type, b.password ?? currentMember.password,
+      b.description ?? currentMember.description, b.avatar ?? currentMember.avatar,
+      b.avatar_icon ?? currentMember.avatar_icon, b.contract_type ?? currentMember.contract_type ?? 'piecework',
+      b.salary ?? currentMember.salary, b.piece_name ?? currentMember.piece_name,
+      b.piece_price ?? currentMember.piece_price, servicesVal,
+      b.reward ?? currentMember.reward ?? 0, req.params.id
+    );
     res.json({ success: true });
   });
 
