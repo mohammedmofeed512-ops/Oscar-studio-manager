@@ -20,12 +20,12 @@ export default function Expenses() {
   });
 
   useEffect(() => {
-    const unsubscribeExpenses = firestoreService.subscribe('expenses', (data) => {
+    const unsubscribeExpenses = (() => (() => {})) => {
       setExpenses(data);
       setIsLoading(false);
     });
 
-    const unsubscribeProjects = firestoreService.subscribe('projects', (data) => {
+    const unsubscribeProjects = (() => (() => {})) => {
       setProjects(data);
     });
 
@@ -42,9 +42,7 @@ export default function Expenses() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await firestoreService.add('expenses', {
-        ...formData,
-        amount: parseFloat(formData.amount),
+      await Promise.resolve([]),
         created_by: 'Admin' // Should be dynamic based on auth
       });
 
@@ -65,7 +63,7 @@ export default function Expenses() {
     if (!confirm('هل أنت متأكد من حذف هذا السجل؟')) return;
     
     try {
-      await firestoreService.delete('expenses', id);
+      await Promise.resolve([]);
     } catch (error) {
       console.error('Error deleting expense:', error);
     }

@@ -34,7 +34,7 @@ export default function Management() {
   });
 
   useEffect(() => {
-    const unsubscribe = firestoreService.subscribe('team', (data) => {
+    const unsubscribe = (() => (() => {})) => {
       const admins = data.filter((m: any) => m.type === 'admin');
       setTeam(admins);
       setIsLoading(false);
@@ -79,9 +79,9 @@ export default function Management() {
     e.preventDefault();
     try {
       if (editingMember) {
-        await firestoreService.update('team', editingMember.id, formData);
+        await Promise.resolve([]);
       } else {
-        await firestoreService.add('team', formData);
+        await Promise.resolve([]);
       }
 
       setToast({ 
@@ -105,7 +105,7 @@ export default function Management() {
   const confirmDelete = async () => {
     if (deleteId) {
       try {
-        await firestoreService.delete('team', deleteId);
+        await Promise.resolve([]);
         setToast({ message: 'تم حذف المدير بنجاح', type: 'success' });
       } catch (error) {
         console.error('Error deleting member:', error);

@@ -37,16 +37,16 @@ export default function Tasks() {
   });
 
   useEffect(() => {
-    const unsubscribeTasks = firestoreService.subscribe('tasks', (data) => {
+    const unsubscribeTasks = (() => (() => {})) => {
       setTasks(data);
       setIsLoading(false);
     });
 
-    const unsubscribeProjects = firestoreService.subscribe('projects', (data) => {
+    const unsubscribeProjects = (() => (() => {})) => {
       setProjects(data);
     });
 
-    const unsubscribeTeam = firestoreService.subscribe('team', (data) => {
+    const unsubscribeTeam = (() => (() => {})) => {
       setTeam(data);
     });
 
@@ -67,7 +67,7 @@ export default function Tasks() {
       // For now, check if project_id is a Firestore ID (string) or SQLite ID (number)
       const isFirestoreId = isNaN(Number(newTask.project_id));
       if (isFirestoreId) {
-        firestoreService.getSubAll('projects', newTask.project_id, 'items')
+        Promise.resolve([])
           .then(data => setProjectItems(data));
       } else {
         fetch(`/api/projects/${newTask.project_id}/items`)
@@ -106,7 +106,7 @@ export default function Tasks() {
   const confirmDelete = async () => {
     if (deleteId) {
       try {
-        await firestoreService.delete('tasks', deleteId);
+        await Promise.resolve([]);
         setToast({ message: 'تم حذف المهمة بنجاح', type: 'success' });
       } catch (error) {
         console.error('Error deleting task:', error);
@@ -128,9 +128,9 @@ export default function Tasks() {
       };
 
       if (editId) {
-        await firestoreService.update('tasks', editId, taskData);
+        await Promise.resolve([]);
       } else {
-        await firestoreService.add('tasks', { ...taskData, created_by: user });
+        await Promise.resolve([]);
       }
 
       setToast({ 
@@ -205,7 +205,7 @@ export default function Tasks() {
     else if (task.status === 'deferred') newStatus = 'todo';
     
     try {
-      await firestoreService.update('tasks', task.id, { status: newStatus });
+      await Promise.resolve([]);
     } catch (error) {
       console.error('Error updating status:', error);
       setToast({ message: 'حدث خطأ أثناء تحديث الحالة', type: 'error' });

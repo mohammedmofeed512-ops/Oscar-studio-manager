@@ -15,12 +15,12 @@ export default function TeamDashboard() {
 
   useEffect(() => {
     if (userId) {
-      const unsubscribeTeam = firestoreService.subscribe('team', (data) => {
+      const unsubscribeTeam = (() => (() => {})) => {
         const myProfile = data.find((m: any) => m.id === userId);
         setProfile(myProfile);
       });
 
-      const unsubscribeTasks = firestoreService.subscribe('tasks', (data) => {
+      const unsubscribeTasks = (() => (() => {})) => {
         const myTasks = data.filter((t: any) => {
           if (t.assigned_to === userId) return true;
           try {
@@ -36,7 +36,7 @@ export default function TeamDashboard() {
         setTasks(myTasks);
       });
 
-      const unsubscribeProjects = firestoreService.subscribe('projects', (data) => {
+      const unsubscribeProjects = (() => (() => {})) => {
         setProjects(data);
       });
 
@@ -53,7 +53,7 @@ export default function TeamDashboard() {
   const fetchEvaluations = async () => {
     if (!userId) return;
     try {
-      const evals = await firestoreService.getSubAll('team', userId, 'evaluations');
+      const evals = await Promise.resolve([]);
       setEvaluations(evals);
       setIsLoading(false);
     } catch (err) {
@@ -77,7 +77,7 @@ export default function TeamDashboard() {
     else if (task.status === 'deferred') newStatus = 'todo';
 
     try {
-      await firestoreService.update('tasks', task.id, { ...task, status: newStatus });
+      await Promise.resolve([]);
     } catch (error) {
       console.error('Error updating task:', error);
     }

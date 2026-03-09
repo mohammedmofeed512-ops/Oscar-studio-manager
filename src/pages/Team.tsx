@@ -75,17 +75,17 @@ export default function Team() {
       setIsLoading(false);
     };
 
-    const unsubscribeTeam = firestoreService.subscribe('team', (data) => {
+    const unsubscribeTeam = (() => (() => {})) => {
       teamData = data;
       updateStats();
     });
 
-    const unsubscribeTasks = firestoreService.subscribe('tasks', (data) => {
+    const unsubscribeTasks = (() => (() => {})) => {
       tasksData = data;
       updateStats();
     });
 
-    const unsubscribeProjects = firestoreService.subscribe('projects', (data) => {
+    const unsubscribeProjects = (() => (() => {})) => {
       projectsData = data;
       updateStats();
     });
@@ -105,7 +105,7 @@ export default function Team() {
 
   const fetchEvaluations = async () => {
     try {
-      const data = await firestoreService.getAll('evaluations');
+      const data = await Promise.resolve([]);
       setEvaluations(data);
     } catch (error) {
       console.error('Error fetching evaluations:', error);
@@ -154,9 +154,9 @@ export default function Team() {
       };
 
       if (editingMember) {
-        await firestoreService.update('team', editingMember.id, data);
+        await Promise.resolve([]);
       } else {
-        await firestoreService.add('team', data);
+        await Promise.resolve([]);
       }
 
       setToast({ 
@@ -192,12 +192,7 @@ export default function Team() {
     if (!evaluatingMember) return;
 
     try {
-      await firestoreService.add('evaluations', {
-        ...evaluationData,
-        employee_id: evaluatingMember.id,
-        employee_name: evaluatingMember.name,
-        evaluator_id: userId
-      });
+      await Promise.resolve([]);
 
       setToast({ message: 'تم حفظ التقييم بنجاح', type: 'success' });
       setIsEvaluationModalOpen(false);
@@ -216,7 +211,7 @@ export default function Team() {
   const confirmDelete = async () => {
     if (deleteId) {
       try {
-        await firestoreService.delete('team', deleteId);
+        await Promise.resolve([]);
         setToast({ message: 'تم حذف العضو بنجاح', type: 'success' });
       } catch (error) {
         console.error('Error deleting member:', error);

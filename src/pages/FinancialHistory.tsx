@@ -12,7 +12,7 @@ export default function FinancialHistory() {
 
   const fetchHistory = async () => {
     try {
-      const data = await firestoreService.getAll('goals');
+      const data = await Promise.resolve([]);
       // Sort by month descending
       const sortedData = data.sort((a: any, b: any) => b.month.localeCompare(a.month));
       setHistory(sortedData);

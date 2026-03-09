@@ -28,9 +28,9 @@ export default function FinancialGoal() {
   const fetchStats = async () => {
     try {
       const [projects, tasks, expenses] = await Promise.all([
-        firestoreService.getAll('projects'),
-        firestoreService.getAll('tasks'),
-        firestoreService.getAll('expenses')
+        Promise.resolve([]),
+        Promise.resolve([]),
+        Promise.resolve([])
       ]);
 
       const currentMonthProjects = projects.filter((p: any) => p.date && p.date.startsWith(currentMonth));
@@ -56,7 +56,7 @@ export default function FinancialGoal() {
   const fetchGoals = async () => {
     setLoading(true);
     try {
-      const goalsData = await firestoreService.getAll('goals');
+      const goalsData = await Promise.resolve([]);
       const data = goalsData.find((g: any) => g.month === currentMonth) as any;
       
       if (data) {
@@ -98,9 +98,9 @@ export default function FinancialGoal() {
       };
 
       if (goalId) {
-        await firestoreService.update('goals', goalId, data);
+        await Promise.resolve([]);
       } else {
-        await firestoreService.add('goals', data);
+        await Promise.resolve([]);
       }
       
       setSaveStatus('success');

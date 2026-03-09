@@ -23,7 +23,7 @@ export default function Partners() {
   });
 
   useEffect(() => {
-    const unsubscribe = firestoreService.subscribe('team', (data) => {
+    const unsubscribe = (() => (() => {})) => {
       setPartners(data.filter((m: any) => m.type === 'partner'));
       setIsLoading(false);
     });
@@ -46,9 +46,9 @@ export default function Partners() {
       };
 
       if (editingPartner) {
-        await firestoreService.update('team', editingPartner.id, payload);
+        await Promise.resolve([]);
       } else {
-        await firestoreService.add('team', payload);
+        await Promise.resolve([]);
       }
 
       setToast({ message: editingPartner ? 'تم التحديث بنجاح' : 'تمت الإضافة بنجاح', type: 'success' });
@@ -63,7 +63,7 @@ export default function Partners() {
   const handleDelete = async () => {
     if (deleteId) {
       try {
-        await firestoreService.delete('team', deleteId);
+        await Promise.resolve([]);
         setToast({ message: 'تم الحذف بنجاح', type: 'success' });
       } catch (error) {
         setToast({ message: 'حدث خطأ أثناء الحذف', type: 'error' });

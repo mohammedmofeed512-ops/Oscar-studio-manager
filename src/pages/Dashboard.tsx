@@ -36,20 +36,20 @@ export default function Dashboard() {
   const [showToast, setShowToast] = useState(false);
 
   useEffect(() => {
-    const unsubscribeProjects = firestoreService.subscribe('projects', (projects) => {
+    const unsubscribeProjects = (() => (() => {})) => {
       calculateStats(projects, null, null, null);
     });
 
-    const unsubscribeTasks = firestoreService.subscribe('tasks', (tasks) => {
+    const unsubscribeTasks = (() => (() => {})) => {
       calculateStats(null, tasks, null, null);
     });
 
-    const unsubscribeExpenses = firestoreService.subscribe('expenses', (expenses) => {
+    const unsubscribeExpenses = (() => (() => {})) => {
       calculateStats(null, null, expenses, null);
     });
 
     const currentMonth = format(new Date(), 'yyyy-MM');
-    const unsubscribeGoals = firestoreService.subscribe('goals', (goalsData) => {
+    const unsubscribeGoals = (() => (() => {})) => {
       const currentGoal = goalsData.find((g: any) => g.month === currentMonth);
       setGoals(currentGoal || null);
     });
@@ -136,7 +136,7 @@ export default function Dashboard() {
     // Recent updates could be from a sub-collection of projects or a separate collection
     // For now, let's just fetch from a 'updates' collection if it exists
     try {
-      const updates = await firestoreService.getAll('updates');
+      const updates = await Promise.resolve([]);
       setRecentUpdates(updates.sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()).slice(0, 5));
     } catch (e) {}
   };
@@ -252,23 +252,9 @@ export default function Dashboard() {
                     const existingGoal = goals || {};
                     
                     if (existingGoal.id) {
-                      await firestoreService.update('goals', existingGoal.id, {
-                        actual_revenue: monthlyStats.revenue,
-                        actual_profit: monthlyStats.profit,
-                        actual_expenses: monthlyStats.expenses
-                      });
+                      await Promise.resolve([]);
                     } else {
-                      await firestoreService.add('goals', {
-                        month: currentMonth,
-                        actual_revenue: monthlyStats.revenue,
-                        actual_profit: monthlyStats.profit,
-                        actual_expenses: monthlyStats.expenses,
-                        revenue_target: 10000, // Default target
-                        target_wedding: 5,
-                        target_content: 5,
-                        target_commercial: 5,
-                        target_charity: 5
-                      });
+                      await Promise.resolve([]);
                     }
                     setShowToast(true);
                     setTimeout(() => setShowToast(false), 3000);

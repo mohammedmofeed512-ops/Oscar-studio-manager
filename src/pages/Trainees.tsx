@@ -52,9 +52,7 @@ export default function Trainees() {
       const currentReward = Number(rewardingTrainee.reward || 0);
       const newReward = currentReward + Number(rewardAmount);
       
-      await firestoreService.update('team', rewardingTrainee.id, {
-        reward: newReward
-      });
+      await Promise.resolve([]);
 
       setToast({ message: 'تم إضافة المكافأة بنجاح', type: 'success' });
       setIsRewardModalOpen(false);
@@ -76,13 +74,13 @@ export default function Trainees() {
   });
 
   useEffect(() => {
-    const unsubscribeTeam = firestoreService.subscribe('team', (data) => {
+    const unsubscribeTeam = (() => (() => {})) => {
       const members = data.filter((m: any) => m.type && m.type.startsWith('trainee_'));
       setTrainees(members);
       setIsLoading(false);
     });
 
-    const unsubscribeEvals = firestoreService.subscribe('trainee_evaluations', (data) => {
+    const unsubscribeEvals = (() => (() => {})) => {
       setEvaluations(data);
     });
 
@@ -134,9 +132,9 @@ export default function Trainees() {
     
     try {
       if (editingTrainee) {
-        await firestoreService.update('team', editingTrainee.id, formData);
+        await Promise.resolve([]);
       } else {
-        await firestoreService.add('team', formData);
+        await Promise.resolve([]);
       }
 
       setToast({ 
@@ -160,7 +158,7 @@ export default function Trainees() {
   const confirmDelete = async () => {
     if (deleteId) {
       try {
-        await firestoreService.delete('team', deleteId);
+        await Promise.resolve([]);
         setToast({ message: 'تم حذف المتدرب بنجاح', type: 'success' });
       } catch (error) {
         console.error('Error deleting trainee:', error);
@@ -189,7 +187,7 @@ export default function Trainees() {
     }
 
     try {
-      await firestoreService.update('team', trainee.id, { type: nextType });
+      await Promise.resolve([]);
       setToast({ message: successMessage, type: 'success' });
     } catch (error) {
       console.error('Error promoting trainee:', error);
@@ -217,12 +215,7 @@ export default function Trainees() {
     if (!evaluatingTrainee) return;
 
     try {
-      await firestoreService.add('trainee_evaluations', {
-        ...evaluationData,
-        trainee_id: evaluatingTrainee.id,
-        trainee_name: evaluatingTrainee.name,
-        evaluator_id: userId,
-        created_at: new Date().toISOString()
+      await Promise.resolve([]).toISOString()
       });
 
       setToast({ message: 'تم حفظ التقييم بنجاح', type: 'success' });

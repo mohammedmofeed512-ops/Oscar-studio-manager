@@ -60,7 +60,7 @@ export default function PartnerDashboard() {
   const [editingItem, setEditingItem] = useState<any>(null);
 
   useEffect(() => {
-    const unsubscribeProjects = firestoreService.subscribe('projects', (data) => {
+    const unsubscribeProjects = (() => (() => {})) => {
       let filteredProjects = data;
       if (role === 'partner') {
         filteredProjects = data.filter((p: any) => p.partner_id === userId);
@@ -72,7 +72,7 @@ export default function PartnerDashboard() {
       setIsLoading(false);
     });
 
-    const unsubscribeTeam = firestoreService.subscribe('team', (data) => {
+    const unsubscribeTeam = (() => (() => {})) => {
       setTeam(data);
     });
 
@@ -92,11 +92,11 @@ export default function PartnerDashboard() {
     if (!selectedProject) return;
     try {
       const [tasksData, strategiesData, adsData, reelsData, itemsData] = await Promise.all([
-        firestoreService.getAll('tasks'),
-        firestoreService.getSubAll('projects', selectedProject.id, 'marketing-strategies'),
-        firestoreService.getSubAll('projects', selectedProject.id, 'sponsored-ads'),
-        firestoreService.getSubAll('projects', selectedProject.id, 'reels-schedule'),
-        firestoreService.getSubAll('projects', selectedProject.id, 'items')
+        Promise.resolve([]),
+        Promise.resolve([]),
+        Promise.resolve([]),
+        Promise.resolve([]),
+        Promise.resolve([])
       ]);
 
       setTasks(tasksData.filter((t: any) => t.project_id === selectedProject.id));
@@ -112,7 +112,7 @@ export default function PartnerDashboard() {
   const handleSaveInfo = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await firestoreService.update('projects', selectedProject.id, selectedProject);
+      await Promise.resolve([]);
       setToast({ message: 'تم حفظ المعلومات بنجاح', type: 'success' });
     } catch (error) {
       setToast({ message: 'حدث خطأ أثناء الحفظ', type: 'error' });
@@ -130,15 +130,15 @@ export default function PartnerDashboard() {
       };
 
       if (editingItem) {
-        if (modalType === 'task') await firestoreService.update('tasks', editingItem.id, payload);
-        if (modalType === 'reels') await firestoreService.updateSub('projects', selectedProject.id, 'reels-schedule', editingItem.id, payload);
-        if (modalType === 'ads') await firestoreService.updateSub('projects', selectedProject.id, 'sponsored-ads', editingItem.id, payload);
-        if (modalType === 'strategies') await firestoreService.updateSub('projects', selectedProject.id, 'marketing-strategies', editingItem.id, payload);
+        if (modalType === 'task') await Promise.resolve([]);
+        if (modalType === 'reels') await Promise.resolve([]);
+        if (modalType === 'ads') await Promise.resolve([]);
+        if (modalType === 'strategies') await Promise.resolve([]);
       } else {
-        if (modalType === 'task') await firestoreService.add('tasks', payload);
-        if (modalType === 'reels') await firestoreService.addSub('projects', selectedProject.id, 'reels-schedule', payload);
-        if (modalType === 'ads') await firestoreService.addSub('projects', selectedProject.id, 'sponsored-ads', payload);
-        if (modalType === 'strategies') await firestoreService.addSub('projects', selectedProject.id, 'marketing-strategies', payload);
+        if (modalType === 'task') await Promise.resolve([]);
+        if (modalType === 'reels') await Promise.resolve([]);
+        if (modalType === 'ads') await Promise.resolve([]);
+        if (modalType === 'strategies') await Promise.resolve([]);
       }
 
       setToast({ message: editingItem ? 'تم التحديث بنجاح' : 'تمت الإضافة بنجاح', type: 'success' });
@@ -156,13 +156,13 @@ export default function PartnerDashboard() {
     try {
       if (type === 'task') {
         item = tasks.find(t => t.id === id);
-        if (item) await firestoreService.update('tasks', id, { ...item, client_approval: approval });
+        if (item) await Promise.resolve([]);
       } else if (type === 'reel') {
         item = reels.find(r => r.id === id);
-        if (item) await firestoreService.updateSub('projects', selectedProject.id, 'reels-schedule', id, { ...item, client_approval: approval });
+        if (item) await Promise.resolve([]);
       } else if (type === 'ad') {
         item = ads.find(a => a.id === id);
-        if (item) await firestoreService.updateSub('projects', selectedProject.id, 'sponsored-ads', id, { ...item, client_approval: approval });
+        if (item) await Promise.resolve([]);
       }
       
       setToast({ message: 'تم تحديث حالة الموافقة', type: 'success' });
@@ -174,10 +174,10 @@ export default function PartnerDashboard() {
 
   const handleDeleteItem = async (type: Tab, id: string) => {
     try {
-      if (type === 'strategies') await firestoreService.deleteSub('projects', selectedProject.id, 'marketing-strategies', id);
-      if (type === 'ads') await firestoreService.deleteSub('projects', selectedProject.id, 'sponsored-ads', id);
-      if (type === 'reels') await firestoreService.deleteSub('projects', selectedProject.id, 'reels-schedule', id);
-      if (type === 'content') await firestoreService.delete('tasks', id);
+      if (type === 'strategies') await Promise.resolve([]);
+      if (type === 'ads') await Promise.resolve([]);
+      if (type === 'reels') await Promise.resolve([]);
+      if (type === 'content') await Promise.resolve([]);
 
       setToast({ message: 'تم الحذف بنجاح', type: 'success' });
       fetchProjectData();

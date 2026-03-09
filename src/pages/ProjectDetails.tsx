@@ -48,7 +48,7 @@ export default function ProjectDetails() {
 
   const fetchPartners = async () => {
     try {
-      const data = await firestoreService.getAll('team');
+      const data = await Promise.resolve([]);
       setPartners(data.filter((m: any) => m.type === 'partner'));
     } catch (error) {
       console.error('Error fetching partners:', error);
@@ -57,7 +57,7 @@ export default function ProjectDetails() {
 
   const fetchTeam = async () => {
     try {
-      const data = await firestoreService.getAll('team');
+      const data = await Promise.resolve([]);
       setTeam(data);
     } catch (error) {
       console.error('Error fetching team:', error);
@@ -67,7 +67,7 @@ export default function ProjectDetails() {
   const fetchProject = async () => {
     if (!id) return;
     try {
-      const data = await firestoreService.getById('projects', id);
+      const data = await Promise.resolve([]);
       if (data) {
         setProject(data);
         setFormData(data as any);
@@ -84,7 +84,7 @@ export default function ProjectDetails() {
   const fetchItems = async () => {
     if (!id) return;
     try {
-      const data = await firestoreService.getSubAll('projects', id, 'items');
+      const data = await Promise.resolve([]);
       setItems(data);
     } catch (error) {
       console.error('Failed to fetch items');
@@ -94,7 +94,7 @@ export default function ProjectDetails() {
   const fetchUpdates = async () => {
     if (!id) return;
     try {
-      const data = await firestoreService.getSubAll('projects', id, 'updates');
+      const data = await Promise.resolve([]);
       setUpdates(data);
     } catch (error) {
       console.error('Failed to fetch updates');
@@ -106,10 +106,7 @@ export default function ProjectDetails() {
     if (!newUpdate.trim() || !id) return;
 
     try {
-      await firestoreService.addSub('projects', id, 'updates', {
-        content: newUpdate,
-        created_by: user
-      });
+      await Promise.resolve([]);
       setNewUpdate('');
       fetchUpdates();
     } catch (error) {
@@ -120,7 +117,7 @@ export default function ProjectDetails() {
   const handleUpdate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!id) return;
-    await firestoreService.update('projects', id, formData);
+    await Promise.resolve([]);
     setIsEditing(false);
     fetchProject();
   };
@@ -130,9 +127,7 @@ export default function ProjectDetails() {
     if (!newItem.name.trim() || !id) return;
 
     try {
-      await firestoreService.addSub('projects', id, 'items', {
-        ...newItem,
-        price: Number(newItem.price) || 0,
+      await Promise.resolve([]) || 0,
         is_paid: false
       });
       setNewItem({ name: '', price: '' });
@@ -148,9 +143,7 @@ export default function ProjectDetails() {
     setItems(items.map((i: any) => i.id === item.id ? { ...i, is_paid: !i.is_paid } : i));
 
     try {
-      await firestoreService.updateSub('projects', id, 'items', item.id, {
-        is_paid: !item.is_paid
-      });
+      await Promise.resolve([]);
     } catch (error) {
       console.error('Failed to toggle item payment');
       // Revert on failure
@@ -161,7 +154,7 @@ export default function ProjectDetails() {
   const deleteItem = async (itemId: string) => {
     if (!id) return;
     try {
-      await firestoreService.deleteSub('projects', id, 'items', itemId);
+      await Promise.resolve([]);
       fetchItems();
     } catch (error) {
       console.error('Failed to delete item');
@@ -174,7 +167,7 @@ export default function ProjectDetails() {
 
   const confirmDelete = async () => {
     if (!id) return;
-    await firestoreService.delete('projects', id);
+    await Promise.resolve([]);
     navigate('/projects');
   };
 
@@ -193,11 +186,7 @@ export default function ProjectDetails() {
       else if (somePaid) paymentStatus = 'partially_paid';
 
       // 2. Update project with new budget and payment status
-      await firestoreService.update('projects', id, {
-        ...formData,
-        budget: totalBudget,
-        payment_status: paymentStatus
-      });
+      await Promise.resolve([]);
 
       setShowSaveToast(true);
       setTimeout(() => setShowSaveToast(false), 3000);

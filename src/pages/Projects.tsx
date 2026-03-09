@@ -35,12 +35,12 @@ export default function Projects() {
   });
 
   useEffect(() => {
-    const unsubscribeProjects = firestoreService.subscribe('projects', (data) => {
+    const unsubscribeProjects = (() => (() => {})) => {
       setProjects(data);
       setIsLoading(false);
     });
     
-    const unsubscribeTeam = firestoreService.subscribe('team', (data) => {
+    const unsubscribeTeam = (() => (() => {})) => {
       setTeam(data);
       setPartners(data.filter((m: any) => m.type === 'partner'));
     });
@@ -80,7 +80,7 @@ export default function Projects() {
   const confirmDelete = async () => {
     if (deleteId) {
       try {
-        await firestoreService.delete('projects', deleteId);
+        await Promise.resolve([]);
         setToast({ message: 'تم حذف المشروع بنجاح', type: 'success' });
       } catch (error) {
         console.error('Error deleting project:', error);
@@ -94,7 +94,7 @@ export default function Projects() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await firestoreService.add('projects', { ...newProject, created_by: user, status: 'pending' });
+      await Promise.resolve([]);
       setToast({ message: 'تم إضافة المشروع بنجاح', type: 'success' });
       setIsModalOpen(false);
       setNewProject({

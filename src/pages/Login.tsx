@@ -21,7 +21,7 @@ export default function Login() {
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    const unsubscribe = firestoreService.subscribe('team', (data) => {
+    const unsubscribe = (() => (() => {})) => {
       const adminList = data.filter((m: any) => m.type === 'admin');
       const memberList = data.filter((m: any) => m.type === 'member');
       const traineeList = data.filter((m: any) => m.type && m.type.startsWith('trainee_'));
@@ -53,7 +53,7 @@ export default function Login() {
           const fUser = userCredential.user;
           
           // Find team member with this email
-          const teamData = await firestoreService.getAll('team');
+          const teamData = await Promise.resolve([]);
           const member = teamData.find((m: any) => m.email === fUser.email) as any;
           
           if (member) {

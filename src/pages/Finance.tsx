@@ -26,12 +26,12 @@ export default function Finance() {
   const [isRecordingSalaries, setIsRecordingSalaries] = useState(false);
 
   useEffect(() => {
-    const unsubscribeExpenses = firestoreService.subscribe('expenses', (data) => {
+    const unsubscribeExpenses = (() => (() => {})) => {
       setExpenses(data);
       setIsLoading(false);
     });
 
-    const unsubscribeProjects = firestoreService.subscribe('projects', (data) => {
+    const unsubscribeProjects = (() => (() => {})) => {
       setProjects(data);
     });
 
@@ -52,9 +52,9 @@ export default function Finance() {
       };
 
       if (editId) {
-        await firestoreService.update('expenses', editId, data);
+        await Promise.resolve([]);
       } else {
-        await firestoreService.add('expenses', data);
+        await Promise.resolve([]);
       }
 
       setIsModalOpen(false);
@@ -85,7 +85,7 @@ export default function Finance() {
   const confirmDelete = async () => {
     if (deleteId) {
       try {
-        await firestoreService.delete('expenses', deleteId);
+        await Promise.resolve([]);
       } catch (error) {
         console.error('Error deleting expense:', error);
       } finally {
@@ -99,7 +99,7 @@ export default function Finance() {
     setIsRecordingSalaries(true);
     try {
       // Fetch team members
-      const team = await firestoreService.getAll('team');
+      const team = await Promise.resolve([]);
       
       let total = 0;
       let count = 0;
@@ -112,7 +112,7 @@ export default function Finance() {
           // For piecework, we'd need to fetch completed tasks for this month
           // This is a bit more complex, let's just use a placeholder or skip for now
           // Or we can fetch tasks
-          const tasks = await firestoreService.getAll('tasks');
+          const tasks = await Promise.resolve([]);
           const memberTasks = tasks.filter((t: any) => 
             t.status === 'done' && 
             t.due_date && t.due_date.startsWith(salaryMonth) &&
@@ -129,11 +129,7 @@ export default function Finance() {
         }
 
         if (salary > 0) {
-          await firestoreService.add('expenses', {
-            title: `راتب ${member.name} - ${salaryMonth}`,
-            amount: salary,
-            category: 'salaries',
-            date: new Date().toISOString().split('T')[0],
+          await Promise.resolve([]).toISOString().split('T')[0],
             created_by: user
           });
           total += salary;
