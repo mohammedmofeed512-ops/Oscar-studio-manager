@@ -242,4 +242,10 @@ try { db.exec("ALTER TABLE tasks ADD COLUMN project_item_id INTEGER"); } catch (
 try { db.exec("ALTER TABLE tasks ADD COLUMN participating_trainees TEXT"); } catch (e) {}
 try { db.exec("ALTER TABLE notifications ADD COLUMN source_id INTEGER"); } catch (e) {}
 
+try { db.exec("ALTER TABLE sponsored_ads ADD COLUMN assigned_to INTEGER"); } catch (e) {}
+try { db.exec("ALTER TABLE sponsored_ads ADD COLUMN supervisor_id INTEGER"); } catch (e) {}
+try { db.exec("ALTER TABLE sponsored_ads ADD COLUMN participating_trainees TEXT"); } catch (e) {}
+try { db.exec("ALTER TABLE reels_schedule ADD COLUMN supervisor_id INTEGER"); } catch (e) {}
+try { db.exec("ALTER TABLE reels_schedule ADD COLUMN participating_trainees TEXT"); } catch (e) {}
+
 export default db;

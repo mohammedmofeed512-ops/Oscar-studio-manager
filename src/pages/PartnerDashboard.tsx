@@ -56,12 +56,12 @@ export default function PartnerDashboard() {
   const [editType, setEditType] = useState<'task' | 'ad' | 'reel'>('task');
 
   const [taskForm, setTaskForm] = useState({ title: '', project_id: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '', participating_trainees: [] as number[] });
-  const [adForm, setAdForm] = useState({ project_id: '', platform: '', budget: '', start_date: '', end_date: '', notes: '' });
-  const [reelForm, setReelForm] = useState({ project_id: '', title: '', shoot_date: '', publish_date: '', notes: '' });
+  const [adForm, setAdForm] = useState({ project_id: '', platform: '', budget: '', start_date: '', end_date: '', notes: '', assigned_to: '', supervisor_id: '', participating_trainees: [] as number[] });
+  const [reelForm, setReelForm] = useState({ project_id: '', title: '', shoot_date: '', publish_date: '', notes: '', assigned_to: '', supervisor_id: '', participating_trainees: [] as number[] });
 
   const [editTaskForm, setEditTaskForm] = useState({ title: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '', participating_trainees: [] as number[] });
-  const [editAdForm, setEditAdForm] = useState({ platform: '', budget: '', start_date: '', end_date: '', notes: '' });
-  const [editReelForm, setEditReelForm] = useState({ title: '', shoot_date: '', publish_date: '', notes: '' });
+  const [editAdForm, setEditAdForm] = useState({ platform: '', budget: '', start_date: '', end_date: '', notes: '', assigned_to: '', supervisor_id: '', participating_trainees: [] as number[] });
+  const [editReelForm, setEditReelForm] = useState({ title: '', shoot_date: '', publish_date: '', notes: '', assigned_to: '', supervisor_id: '', participating_trainees: [] as number[] });
 
   const fetchData = async () => {
     try {
@@ -208,12 +208,12 @@ export default function PartnerDashboard() {
       const res = await fetch(`/api/projects/${adForm.project_id}/sponsored-ads`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ platform: adForm.platform, budget: parseFloat(adForm.budget), start_date: adForm.start_date, end_date: adForm.end_date, notes: adForm.notes })
+        body: JSON.stringify({ platform: adForm.platform, budget: parseFloat(adForm.budget), start_date: adForm.start_date, end_date: adForm.end_date, notes: adForm.notes, assigned_to: adForm.assigned_to ? parseInt(adForm.assigned_to) : null, supervisor_id: adForm.supervisor_id ? parseInt(adForm.supervisor_id) : null, participating_trainees: adForm.participating_trainees })
       });
       if (!res.ok) throw new Error('Failed');
       setToast({ message: 'تمت إضافة الإعلان بنجاح', type: 'success' });
       setShowAddAd(false);
-      setAdForm({ project_id: '', platform: '', budget: '', start_date: '', end_date: '', notes: '' });
+      setAdForm({ project_id: '', platform: '', budget: '', start_date: '', end_date: '', notes: '', assigned_to: '', supervisor_id: '', participating_trainees: [] });
       await fetchData();
     } catch {
       setToast({ message: 'حدث خطأ أثناء إضافة الإعلان', type: 'error' });
@@ -226,12 +226,12 @@ export default function PartnerDashboard() {
       const res = await fetch(`/api/projects/${reelForm.project_id}/reels-schedule`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: reelForm.title, shoot_date: reelForm.shoot_date, publish_date: reelForm.publish_date, notes: reelForm.notes })
+        body: JSON.stringify({ title: reelForm.title, shoot_date: reelForm.shoot_date, publish_date: reelForm.publish_date, notes: reelForm.notes, assigned_to: reelForm.assigned_to ? parseInt(reelForm.assigned_to) : null, supervisor_id: reelForm.supervisor_id ? parseInt(reelForm.supervisor_id) : null, participating_trainees: reelForm.participating_trainees })
       });
       if (!res.ok) throw new Error('Failed');
       setToast({ message: 'تمت إضافة الريلز بنجاح', type: 'success' });
       setShowAddReel(false);
-      setReelForm({ project_id: '', title: '', shoot_date: '', publish_date: '', notes: '' });
+      setReelForm({ project_id: '', title: '', shoot_date: '', publish_date: '', notes: '', assigned_to: '', supervisor_id: '', participating_trainees: [] });
       await fetchData();
     } catch {
       setToast({ message: 'حدث خطأ أثناء إضافة الريلز', type: 'error' });
@@ -249,13 +249,17 @@ export default function PartnerDashboard() {
   const openEditAd = (ad: any) => {
     setEditType('ad');
     setEditingItem(ad);
-    setEditAdForm({ platform: ad.platform || '', budget: String(ad.budget ?? ''), start_date: ad.start_date || '', end_date: ad.end_date || '', notes: ad.notes || '' });
+    let adPt: number[] = [];
+    try { if (ad.participating_trainees) adPt = JSON.parse(ad.participating_trainees); } catch {}
+    setEditAdForm({ platform: ad.platform || '', budget: String(ad.budget ?? ''), start_date: ad.start_date || '', end_date: ad.end_date || '', notes: ad.notes || '', assigned_to: String(ad.assigned_to ?? ''), supervisor_id: String(ad.supervisor_id ?? ''), participating_trainees: adPt });
   };
 
   const openEditReel = (reel: any) => {
     setEditType('reel');
     setEditingItem(reel);
-    setEditReelForm({ title: reel.title || '', shoot_date: reel.shoot_date || '', publish_date: reel.publish_date || '', notes: reel.notes || '' });
+    let reelPt: number[] = [];
+    try { if (reel.participating_trainees) reelPt = JSON.parse(reel.participating_trainees); } catch {}
+    setEditReelForm({ title: reel.title || '', shoot_date: reel.shoot_date || '', publish_date: reel.publish_date || '', notes: reel.notes || '', assigned_to: String(reel.assigned_to ?? ''), supervisor_id: String(reel.supervisor_id ?? ''), participating_trainees: reelPt });
   };
 
   const handleEditTask = async (e: React.FormEvent) => {
@@ -286,7 +290,7 @@ export default function PartnerDashboard() {
       const res = await fetch(`/api/sponsored-ads/${editingItem.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...editAdForm, budget: parseFloat(editAdForm.budget) })
+        body: JSON.stringify({ ...editAdForm, budget: parseFloat(editAdForm.budget), assigned_to: editAdForm.assigned_to ? parseInt(editAdForm.assigned_to) : null, supervisor_id: editAdForm.supervisor_id ? parseInt(editAdForm.supervisor_id) : null })
       });
       if (!res.ok) throw new Error('Failed');
       setToast({ message: 'تم تعديل الإعلان بنجاح', type: 'success' });
@@ -303,7 +307,7 @@ export default function PartnerDashboard() {
       const res = await fetch(`/api/reels-schedule/${editingItem.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editReelForm)
+        body: JSON.stringify({ ...editReelForm, assigned_to: editReelForm.assigned_to ? parseInt(editReelForm.assigned_to) : null, supervisor_id: editReelForm.supervisor_id ? parseInt(editReelForm.supervisor_id) : null })
       });
       if (!res.ok) throw new Error('Failed');
       setToast({ message: 'تم تعديل الريلز بنجاح', type: 'success' });
@@ -662,6 +666,19 @@ export default function PartnerDashboard() {
                 <input type="date" required className="form-input" value={adForm.end_date} onChange={e => setAdForm({...adForm, end_date: e.target.value})} />
               </FormField>
             </div>
+            <FormField label="الموظف المنفذ">
+              <select className="form-input" value={adForm.assigned_to} onChange={e => setAdForm({...adForm, assigned_to: e.target.value})}>
+                <option value="">اختر الموظف</option>
+                {teamMembers.filter(m => m.type === 'member').map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </FormField>
+            <FormField label="المدير المشرف">
+              <select className="form-input" value={adForm.supervisor_id} onChange={e => setAdForm({...adForm, supervisor_id: e.target.value})}>
+                <option value="">اختر المدير</option>
+                {teamMembers.filter(m => m.type === 'admin').map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </FormField>
+            <TraineeCheckboxList trainees={teamMembers.filter(m => m.type?.startsWith('trainee'))} selected={adForm.participating_trainees} onChange={ids => setAdForm({...adForm, participating_trainees: ids})} />
             <FormField label="ملاحظات">
               <textarea className="form-input" rows={3} value={adForm.notes} onChange={e => setAdForm({...adForm, notes: e.target.value})} />
             </FormField>
@@ -690,6 +707,19 @@ export default function PartnerDashboard() {
                 <input type="date" required className="form-input" value={reelForm.publish_date} onChange={e => setReelForm({...reelForm, publish_date: e.target.value})} />
               </FormField>
             </div>
+            <FormField label="الموظف المنفذ">
+              <select className="form-input" value={reelForm.assigned_to} onChange={e => setReelForm({...reelForm, assigned_to: e.target.value})}>
+                <option value="">اختر الموظف</option>
+                {teamMembers.filter(m => m.type === 'member').map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </FormField>
+            <FormField label="المدير المشرف">
+              <select className="form-input" value={reelForm.supervisor_id} onChange={e => setReelForm({...reelForm, supervisor_id: e.target.value})}>
+                <option value="">اختر المدير</option>
+                {teamMembers.filter(m => m.type === 'admin').map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </FormField>
+            <TraineeCheckboxList trainees={teamMembers.filter(m => m.type?.startsWith('trainee'))} selected={reelForm.participating_trainees} onChange={ids => setReelForm({...reelForm, participating_trainees: ids})} />
             <FormField label="ملاحظات وتفاصيل التنفيذ">
               <textarea className="form-input" rows={4} value={reelForm.notes} onChange={e => setReelForm({...reelForm, notes: e.target.value})} placeholder="مثل: الموقع، الفكرة، المدة المطلوبة..." />
             </FormField>
@@ -777,6 +807,19 @@ export default function PartnerDashboard() {
                 <input type="date" required className="form-input" value={editAdForm.end_date} onChange={e => setEditAdForm({...editAdForm, end_date: e.target.value})} />
               </FormField>
             </div>
+            <FormField label="الموظف المنفذ">
+              <select className="form-input" value={editAdForm.assigned_to} onChange={e => setEditAdForm({...editAdForm, assigned_to: e.target.value})}>
+                <option value="">اختر الموظف</option>
+                {teamMembers.filter(m => m.type === 'member').map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </FormField>
+            <FormField label="المدير المشرف">
+              <select className="form-input" value={editAdForm.supervisor_id} onChange={e => setEditAdForm({...editAdForm, supervisor_id: e.target.value})}>
+                <option value="">اختر المدير</option>
+                {teamMembers.filter(m => m.type === 'admin').map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </FormField>
+            <TraineeCheckboxList trainees={teamMembers.filter(m => m.type?.startsWith('trainee'))} selected={editAdForm.participating_trainees} onChange={ids => setEditAdForm({...editAdForm, participating_trainees: ids})} />
             <FormField label="ملاحظات">
               <textarea className="form-input" rows={3} value={editAdForm.notes} onChange={e => setEditAdForm({...editAdForm, notes: e.target.value})} />
             </FormField>
@@ -799,6 +842,19 @@ export default function PartnerDashboard() {
                 <input type="date" required className="form-input" value={editReelForm.publish_date} onChange={e => setEditReelForm({...editReelForm, publish_date: e.target.value})} />
               </FormField>
             </div>
+            <FormField label="الموظف المنفذ">
+              <select className="form-input" value={editReelForm.assigned_to} onChange={e => setEditReelForm({...editReelForm, assigned_to: e.target.value})}>
+                <option value="">اختر الموظف</option>
+                {teamMembers.filter(m => m.type === 'member').map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </FormField>
+            <FormField label="المدير المشرف">
+              <select className="form-input" value={editReelForm.supervisor_id} onChange={e => setEditReelForm({...editReelForm, supervisor_id: e.target.value})}>
+                <option value="">اختر المدير</option>
+                {teamMembers.filter(m => m.type === 'admin').map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+              </select>
+            </FormField>
+            <TraineeCheckboxList trainees={teamMembers.filter(m => m.type?.startsWith('trainee'))} selected={editReelForm.participating_trainees} onChange={ids => setEditReelForm({...editReelForm, participating_trainees: ids})} />
             <FormField label="ملاحظات وتفاصيل التنفيذ">
               <textarea className="form-input" rows={4} value={editReelForm.notes} onChange={e => setEditReelForm({...editReelForm, notes: e.target.value})} />
             </FormField>
@@ -837,6 +893,14 @@ export default function PartnerDashboard() {
                 <DetailRow label="الميزانية" value={`${selectedDetailItem.budget || 0} ₪`} />
                 <DetailRow label="تاريخ البدء" value={selectedDetailItem.start_date} />
                 <DetailRow label="تاريخ الانتهاء" value={selectedDetailItem.end_date} />
+                <DetailRow label="الموظف المنفذ" value={teamMembers.find(m => m.id === selectedDetailItem.assigned_to)?.name} />
+                <DetailRow label="المدير المشرف" value={teamMembers.find(m => m.id === selectedDetailItem.supervisor_id)?.name} />
+                {(() => {
+                  let pt: number[] = [];
+                  try { if (selectedDetailItem.participating_trainees) pt = JSON.parse(selectedDetailItem.participating_trainees); } catch {}
+                  const names = pt.map((id: number) => teamMembers.find(m => m.id === id)?.name).filter(Boolean).join('، ');
+                  return names ? <DetailRow label="المتدربين المشاركين" value={names} /> : null;
+                })()}
                 <DetailRow label="ملاحظات" value={selectedDetailItem.notes} />
               </>
             )}
@@ -846,6 +910,14 @@ export default function PartnerDashboard() {
                 <DetailRow label="المشروع" value={selectedDetailItem._projectTitle} />
                 <DetailRow label="تاريخ التصوير" value={selectedDetailItem.shoot_date} />
                 <DetailRow label="تاريخ النشر" value={selectedDetailItem.publish_date} />
+                <DetailRow label="الموظف المنفذ" value={teamMembers.find(m => m.id === selectedDetailItem.assigned_to)?.name} />
+                <DetailRow label="المدير المشرف" value={teamMembers.find(m => m.id === selectedDetailItem.supervisor_id)?.name} />
+                {(() => {
+                  let pt: number[] = [];
+                  try { if (selectedDetailItem.participating_trainees) pt = JSON.parse(selectedDetailItem.participating_trainees); } catch {}
+                  const names = pt.map((id: number) => teamMembers.find(m => m.id === id)?.name).filter(Boolean).join('، ');
+                  return names ? <DetailRow label="المتدربين المشاركين" value={names} /> : null;
+                })()}
                 <DetailRow label="ملاحظات" value={selectedDetailItem.notes} />
               </>
             )}

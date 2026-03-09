@@ -251,9 +251,9 @@ async function startServer() {
   });
 
   app.post('/api/projects/:id/sponsored-ads', (req, res) => {
-    const { platform, budget, start_date, end_date, notes, client_approval } = req.body;
-    const stmt = db.prepare('INSERT INTO sponsored_ads (project_id, platform, budget, start_date, end_date, notes, client_approval) VALUES (?, ?, ?, ?, ?, ?, ?)');
-    const info = stmt.run(req.params.id, platform, budget, start_date, end_date, notes, client_approval || 'pending');
+    const { platform, budget, start_date, end_date, notes, client_approval, assigned_to, supervisor_id, participating_trainees } = req.body;
+    const stmt = db.prepare('INSERT INTO sponsored_ads (project_id, platform, budget, start_date, end_date, notes, client_approval, assigned_to, supervisor_id, participating_trainees) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    const info = stmt.run(req.params.id, platform, budget, start_date, end_date, notes, client_approval || 'pending', assigned_to || null, supervisor_id || null, participating_trainees ? JSON.stringify(participating_trainees) : null);
     res.json({ id: info.lastInsertRowid });
   });
 
@@ -261,7 +261,11 @@ async function startServer() {
     const current = db.prepare('SELECT * FROM sponsored_ads WHERE id = ?').get(req.params.id) as any;
     if (!current) return res.status(404).json({ error: 'Ad not found' });
     const b = req.body;
-    const stmt = db.prepare('UPDATE sponsored_ads SET platform = ?, budget = ?, start_date = ?, end_date = ?, notes = ?, client_approval = ? WHERE id = ?');
+    let ptVal = current.participating_trainees;
+    if (b.participating_trainees !== undefined) {
+      ptVal = Array.isArray(b.participating_trainees) ? JSON.stringify(b.participating_trainees) : b.participating_trainees;
+    }
+    const stmt = db.prepare('UPDATE sponsored_ads SET platform = ?, budget = ?, start_date = ?, end_date = ?, notes = ?, client_approval = ?, assigned_to = ?, supervisor_id = ?, participating_trainees = ? WHERE id = ?');
     stmt.run(
       b.platform ?? current.platform,
       b.budget ?? current.budget,
@@ -269,6 +273,9 @@ async function startServer() {
       b.end_date ?? current.end_date,
       b.notes ?? current.notes,
       b.client_approval ?? current.client_approval ?? 'pending',
+      b.assigned_to !== undefined ? b.assigned_to : current.assigned_to,
+      b.supervisor_id !== undefined ? b.supervisor_id : current.supervisor_id,
+      ptVal,
       req.params.id
     );
     res.json({ success: true });
@@ -293,9 +300,9 @@ async function startServer() {
   });
 
   app.post('/api/projects/:id/reels-schedule', (req, res) => {
-    const { title, shoot_date, publish_date, assigned_to, notes, client_approval } = req.body;
-    const stmt = db.prepare('INSERT INTO reels_schedule (project_id, title, shoot_date, publish_date, assigned_to, notes, client_approval) VALUES (?, ?, ?, ?, ?, ?, ?)');
-    const info = stmt.run(req.params.id, title, shoot_date, publish_date, assigned_to, notes, client_approval || 'pending');
+    const { title, shoot_date, publish_date, assigned_to, notes, client_approval, supervisor_id, participating_trainees } = req.body;
+    const stmt = db.prepare('INSERT INTO reels_schedule (project_id, title, shoot_date, publish_date, assigned_to, notes, client_approval, supervisor_id, participating_trainees) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    const info = stmt.run(req.params.id, title, shoot_date, publish_date, assigned_to || null, notes, client_approval || 'pending', supervisor_id || null, participating_trainees ? JSON.stringify(participating_trainees) : null);
     res.json({ id: info.lastInsertRowid });
   });
 
@@ -303,15 +310,21 @@ async function startServer() {
     const current = db.prepare('SELECT * FROM reels_schedule WHERE id = ?').get(req.params.id) as any;
     if (!current) return res.status(404).json({ error: 'Reel not found' });
     const b = req.body;
-    const stmt = db.prepare('UPDATE reels_schedule SET title = ?, shoot_date = ?, publish_date = ?, assigned_to = ?, notes = ?, status = ?, client_approval = ? WHERE id = ?');
+    let ptValR = current.participating_trainees;
+    if (b.participating_trainees !== undefined) {
+      ptValR = Array.isArray(b.participating_trainees) ? JSON.stringify(b.participating_trainees) : b.participating_trainees;
+    }
+    const stmt = db.prepare('UPDATE reels_schedule SET title = ?, shoot_date = ?, publish_date = ?, assigned_to = ?, notes = ?, status = ?, client_approval = ?, supervisor_id = ?, participating_trainees = ? WHERE id = ?');
     stmt.run(
       b.title ?? current.title,
       b.shoot_date ?? current.shoot_date,
       b.publish_date ?? current.publish_date,
-      b.assigned_to ?? current.assigned_to,
+      b.assigned_to !== undefined ? b.assigned_to : current.assigned_to,
       b.notes ?? current.notes,
       b.status ?? current.status,
       b.client_approval ?? current.client_approval ?? 'pending',
+      b.supervisor_id !== undefined ? b.supervisor_id : current.supervisor_id,
+      ptValR,
       req.params.id
     );
     res.json({ success: true });
