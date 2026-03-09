@@ -4,6 +4,8 @@ import { cn } from '@/lib/utils';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import { useAuth } from '@/context/AuthContext';
 
+const INCOME_CATEGORIES = ['إيرادات_مشروع', 'إيرادات_مهمة'];
+
 const CATEGORY_LABELS: Record<string, string> = {
   general: 'نثريات عامة',
   equipment: 'معدات',
@@ -12,6 +14,8 @@ const CATEGORY_LABELS: Record<string, string> = {
   marketing: 'تسويق',
   maintenance: 'صيانة',
   hospitality: 'ضيافة',
+  'مكافآت': 'مكافآت',
+  'تكلفة_مهمة': 'تكلفة تنفيذ مهمة',
 };
 
 const initialForm = {
@@ -124,7 +128,9 @@ export default function Expenses() {
     }
   };
 
-  const filteredExpenses = expenses.filter(expense => {
+  const actualExpenses = expenses.filter(e => !INCOME_CATEGORIES.includes(e.category));
+
+  const filteredExpenses = actualExpenses.filter(expense => {
     const matchesSearch = (expense.title || '').toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCategory = filterCategory === 'all' || expense.category === filterCategory;
     return matchesSearch && matchesCategory;
@@ -231,13 +237,15 @@ export default function Expenses() {
             {filteredExpenses.length > 0 ? (
               filteredExpenses.map((expense) => (
                 <tr key={expense.id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 text-sm font-medium text-gray-900">{expense.title}</td>
+                  <td className="px-6 py-4 text-sm font-medium text-gray-900">{expense.title?.replace(/\s*\[.*?\]\s*$/, '')}</td>
                   <td className="px-6 py-4 text-sm text-gray-500">
                     <span className={cn(
                       "px-2 py-1 rounded-full text-xs font-medium",
                       expense.category === 'salaries' ? "bg-green-100 text-green-800" :
                       expense.category === 'equipment' ? "bg-blue-100 text-blue-800" :
                       expense.category === 'marketing' ? "bg-purple-100 text-purple-800" :
+                      expense.category === 'مكافآت' ? "bg-yellow-100 text-yellow-800" :
+                      expense.category === 'تكلفة_مهمة' ? "bg-orange-100 text-orange-800" :
                       "bg-gray-100 text-gray-800"
                     )}>
                       {CATEGORY_LABELS[expense.category] || expense.category}

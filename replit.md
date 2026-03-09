@@ -25,6 +25,28 @@ A full-stack studio/photography business management application with Arabic RTL 
 
 projects, tasks, team, expenses, goals, evaluations, trainee_evaluations, notifications, project_updates, project_items, marketing_strategies, sponsored_ads, reels_schedule
 
+## Financial System
+
+### Income (إيرادات) — auto-recorded in expenses table
+- **إيرادات_مشروع**: Project budgets (non-piecework) — auto-created on project create/update
+- **إيرادات_مهمة**: Task completion income — auto-created when task status → done (uses service_price or project_item price × pieces_count)
+
+### Expenses (مصروفات)
+- **salaries**: Payroll — recorded via "صرف الرواتب" (record-salaries endpoint)
+- **مكافآت**: Bonuses — auto-recorded when reward granted via POST /team/:id/reward or PUT /team/:id (reward increase)
+- **تكلفة_مهمة**: Piecework task costs — auto-recorded when piecework employee's task → done
+- **general, equipment, rent, marketing, maintenance, hospitality**: Manual expenses via Expenses page
+
+### Stats Calculation (/api/stats/:month)
+- Revenue = MAX(income records sum, dynamic calculation from project budgets + piecework tasks)
+- Expenses = all expense records EXCEPT إيرادات_مشروع and إيرادات_مهمة
+- Profit = Revenue - Expenses
+
+### Pages showing financial data
+- **Dashboard**: Monthly summary (revenue/expenses/profit) + goal progress
+- **Finance**: Detailed monthly view with income records list, expense records list, ratios
+- **Expenses**: Manual expense management (filters out income categories from display)
+
 ## API Routes
 
 All routes prefixed with `/api/`:

@@ -541,6 +541,11 @@ async function startServer() {
       const oldReward = currentMember.reward || 0;
 
       if (b.reward !== undefined && !isNaN(newReward) && newReward !== oldReward && newReward > oldReward) {
+        const rewardDiff = newReward - oldReward;
+        const rewardDate = new Date().toISOString().split('T')[0];
+        db.prepare('INSERT INTO expenses (title, amount, category, date, created_by) VALUES (?, ?, ?, ?, ?)').run(
+          `مكافأة: ${b.name ?? currentMember.name}`, rewardDiff, 'مكافآت', rewardDate, 'نظام تلقائي'
+        );
         const targetGroup = (currentMember.type && currentMember.type.startsWith('trainee')) ? 'trainees' : 'team';
         const message = `حصل زميلك ${currentMember.name} على مكافأة كن انت التالي`;
         db.prepare('INSERT INTO notifications (type, message, target_group, source_id) VALUES (?, ?, ?, ?)').run('reward', message, targetGroup, req.params.id);
@@ -598,6 +603,11 @@ async function startServer() {
       const newReward = (member.reward || 0) + rewardAmount;
       
       db.prepare('UPDATE team SET reward = ? WHERE id = ?').run(newReward, req.params.id);
+
+      const rewardDate = new Date().toISOString().split('T')[0];
+      db.prepare('INSERT INTO expenses (title, amount, category, date, created_by) VALUES (?, ?, ?, ?, ?)').run(
+        `مكافأة: ${member.name}`, rewardAmount, 'مكافآت', rewardDate, 'نظام تلقائي'
+      );
 
       const targetGroup = (member.type && member.type.startsWith('trainee')) ? 'trainees' : 'team';
       const message = `حصل زميلك ${member.name} على مكافأة كن انت التالي`;

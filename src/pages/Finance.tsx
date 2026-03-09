@@ -4,6 +4,20 @@ import { useAuth } from '@/context/AuthContext';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
 
+const CATEGORY_LABELS: Record<string, string> = {
+  general: 'نثريات عامة',
+  equipment: 'معدات',
+  rent: 'إيجار',
+  salaries: 'رواتب',
+  marketing: 'تسويق',
+  maintenance: 'صيانة',
+  hospitality: 'ضيافة',
+  'مكافآت': 'مكافآت',
+  'تكلفة_مهمة': 'تكلفة تنفيذ مهمة',
+  'إيرادات_مشروع': 'ميزانية مشروع',
+  'إيرادات_مهمة': 'إيرادات مهمة منجزة',
+};
+
 export default function Finance() {
   const { user } = useAuth();
   const [currentMonth, setCurrentMonth] = useState(new Date().toISOString().slice(0, 7));
@@ -200,7 +214,7 @@ export default function Finance() {
               <div key={r.id} className="flex justify-between items-center py-2.5 px-3 bg-green-50 rounded-lg border border-green-100">
                 <div>
                   <p className="text-sm font-medium text-gray-800">{r.title?.replace(/\s*\[.*?\]\s*$/, '')}</p>
-                  <p className="text-[11px] text-gray-500">{r.date} • {r.created_by}</p>
+                  <p className="text-[11px] text-gray-500">{r.date} • {CATEGORY_LABELS[r.category] || r.category || 'عام'} • {r.created_by}</p>
                 </div>
                 <span className="text-sm font-bold text-green-600">+{Number(r.amount).toLocaleString()} ₪</span>
               </div>
@@ -220,7 +234,7 @@ export default function Finance() {
               <div key={r.id} className="flex justify-between items-center py-2.5 px-3 bg-red-50 rounded-lg border border-red-100">
                 <div>
                   <p className="text-sm font-medium text-gray-800">{r.title?.replace(/\s*\[.*?\]\s*$/, '')}</p>
-                  <p className="text-[11px] text-gray-500">{r.date} • {r.category === 'salaries' ? 'رواتب' : r.category === 'تكلفة_مهمة' ? 'تكلفة تنفيذ مهمة' : r.category || 'عام'} • {r.created_by}</p>
+                  <p className="text-[11px] text-gray-500">{r.date} • {CATEGORY_LABELS[r.category] || r.category || 'عام'} • {r.created_by}</p>
                 </div>
                 <span className="text-sm font-bold text-red-600">-{Number(r.amount).toLocaleString()} ₪</span>
               </div>

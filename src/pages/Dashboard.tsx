@@ -16,6 +16,8 @@ export default function Dashboard() {
   const [goals, setGoals] = useState<any>(null);
   const [projectsByCategory, setProjectsByCategory] = useState({ wedding: 0, content: 0, commercial: 0, charity: 0 });
   const [monthlyRevenue, setMonthlyRevenue] = useState(0);
+  const [monthlyExpenses, setMonthlyExpenses] = useState(0);
+  const [monthlyProfit, setMonthlyProfit] = useState(0);
 
   useEffect(() => {
     fetchData();
@@ -25,21 +27,21 @@ export default function Dashboard() {
     try {
       const now = new Date();
       const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-      const [projectsRes, tasksRes, expensesRes, teamRes, updatesRes, goalsRes] = await Promise.all([
+      const [projectsRes, tasksRes, teamRes, updatesRes, goalsRes, monthStatsRes] = await Promise.all([
         fetch('/api/projects'),
         fetch('/api/tasks'),
-        fetch('/api/expenses'),
         fetch('/api/team'),
         fetch('/api/updates/recent'),
         fetch(`/api/goals/${currentMonth}`),
+        fetch(`/api/stats/${currentMonth}`),
       ]);
 
       const projects = await projectsRes.json();
       const tasks = await tasksRes.json();
-      const expenses = await expensesRes.json();
       const team = await teamRes.json();
       const updates = await updatesRes.json();
       const goalsData = await goalsRes.json();
+      const monthStats = await monthStatsRes.json();
 
       const totalRevenue = projects.reduce((sum: number, p: any) => sum + Number(p.budget || 0), 0);
       const completedTasks = tasks.filter((t: any) => t.status === 'done').length;
@@ -53,7 +55,9 @@ export default function Dashboard() {
         else if (p.category === 'charity') catCounts.charity++;
       });
       setProjectsByCategory(catCounts);
-      setMonthlyRevenue(monthlyProjects.reduce((sum: number, p: any) => sum + Number(p.budget || 0), 0));
+      setMonthlyRevenue(monthStats.revenue || 0);
+      setMonthlyExpenses(monthStats.expenses || 0);
+      setMonthlyProfit(monthStats.profit || 0);
 
       setStats({
         totalProjects: projects.length,
@@ -105,6 +109,27 @@ export default function Dashboard() {
           icon={Users}
           color="yellow"
         />
+      </div>
+
+      <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+        <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+          <DollarSign className="w-5 h-5 text-emerald-600" />
+          الملخص المالي — {new Date().toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' })}
+        </h3>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="bg-green-50 rounded-lg p-4 border border-green-100">
+            <p className="text-sm text-green-700 mb-1">الإيرادات</p>
+            <p className="text-xl font-bold text-green-700">{monthlyRevenue.toLocaleString()} ₪</p>
+          </div>
+          <div className="bg-red-50 rounded-lg p-4 border border-red-100">
+            <p className="text-sm text-red-700 mb-1">المصروفات</p>
+            <p className="text-xl font-bold text-red-700">{monthlyExpenses.toLocaleString()} ₪</p>
+          </div>
+          <div className={`rounded-lg p-4 border ${monthlyProfit >= 0 ? 'bg-blue-50 border-blue-100' : 'bg-orange-50 border-orange-100'}`}>
+            <p className={`text-sm mb-1 ${monthlyProfit >= 0 ? 'text-blue-700' : 'text-orange-700'}`}>صافي الربح</p>
+            <p className={`text-xl font-bold ${monthlyProfit >= 0 ? 'text-blue-700' : 'text-orange-700'}`}>{monthlyProfit.toLocaleString()} ₪</p>
+          </div>
+        </div>
       </div>
 
       {goals && (
