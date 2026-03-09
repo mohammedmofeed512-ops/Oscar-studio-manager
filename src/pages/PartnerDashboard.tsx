@@ -38,6 +38,7 @@ export default function PartnerDashboard() {
   const [tasks, setTasks] = useState<any[]>([]);
   const [ads, setAds] = useState<any[]>([]);
   const [reels, setReels] = useState<any[]>([]);
+  const [teamMembers, setTeamMembers] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [activeTab, setActiveTab] = useState<'calendar' | 'content' | 'ads' | 'reels'>('calendar');
@@ -54,18 +55,23 @@ export default function PartnerDashboard() {
   const [editingItem, setEditingItem] = useState<any>(null);
   const [editType, setEditType] = useState<'task' | 'ad' | 'reel'>('task');
 
-  const [taskForm, setTaskForm] = useState({ title: '', project_id: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '' });
+  const [taskForm, setTaskForm] = useState({ title: '', project_id: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '' });
   const [adForm, setAdForm] = useState({ project_id: '', platform: '', budget: '', start_date: '', end_date: '', notes: '' });
   const [reelForm, setReelForm] = useState({ project_id: '', title: '', shoot_date: '', publish_date: '', notes: '' });
 
-  const [editTaskForm, setEditTaskForm] = useState({ title: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '' });
+  const [editTaskForm, setEditTaskForm] = useState({ title: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '' });
   const [editAdForm, setEditAdForm] = useState({ platform: '', budget: '', start_date: '', end_date: '', notes: '' });
   const [editReelForm, setEditReelForm] = useState({ title: '', shoot_date: '', publish_date: '', notes: '' });
 
   const fetchData = async () => {
     try {
-      const projRes = await fetch('/api/projects');
+      const [projRes, teamRes] = await Promise.all([
+        fetch('/api/projects'),
+        fetch('/api/team'),
+      ]);
       const allProjects = await projRes.json();
+      const allTeam = await teamRes.json();
+      setTeamMembers(allTeam.filter((m: any) => m.type !== 'partner'));
       const myProjects = allProjects.filter((p: any) => p.partner_id == userId);
       setProjects(myProjects);
 
@@ -177,12 +183,18 @@ export default function PartnerDashboard() {
       const res = await fetch('/api/tasks', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...taskForm, project_id: parseInt(taskForm.project_id), created_by: `partner_${userId}` })
+        body: JSON.stringify({
+          ...taskForm,
+          project_id: parseInt(taskForm.project_id),
+          assigned_to: taskForm.assigned_to ? parseInt(taskForm.assigned_to) : undefined,
+          supervisor_id: taskForm.supervisor_id ? parseInt(taskForm.supervisor_id) : undefined,
+          created_by: `partner_${userId}`
+        })
       });
       if (!res.ok) throw new Error('Failed');
       setToast({ message: 'تمت إضافة المهمة بنجاح', type: 'success' });
       setShowAddTask(false);
-      setTaskForm({ title: '', project_id: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '' });
+      setTaskForm({ title: '', project_id: '', due_date: '', description: '', content_type: '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '' });
       await fetchData();
     } catch {
       setToast({ message: 'حدث خطأ أثناء إضافة المهمة', type: 'error' });
@@ -228,7 +240,7 @@ export default function PartnerDashboard() {
   const openEditTask = (task: any) => {
     setEditType('task');
     setEditingItem(task);
-    setEditTaskForm({ title: task.title || '', due_date: task.due_date || '', description: task.description || '', content_type: task.content_type || '', caption: task.caption || '', hashtags: task.hashtags || '' });
+    setEditTaskForm({ title: task.title || '', due_date: task.due_date || '', description: task.description || '', content_type: task.content_type || '', caption: task.caption || '', hashtags: task.hashtags || '', assigned_to: String(task.assigned_to ?? ''), supervisor_id: String(task.supervisor_id ?? '') });
   };
 
   const openEditAd = (ad: any) => {
@@ -249,7 +261,11 @@ export default function PartnerDashboard() {
       const res = await fetch(`/api/tasks/${editingItem.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(editTaskForm)
+        body: JSON.stringify({
+          ...editTaskForm,
+          assigned_to: editTaskForm.assigned_to ? parseInt(editTaskForm.assigned_to) : undefined,
+          supervisor_id: editTaskForm.supervisor_id ? parseInt(editTaskForm.supervisor_id) : undefined,
+        })
       });
       if (!res.ok) throw new Error('Failed');
       setToast({ message: 'تم تعديل المهمة بنجاح', type: 'success' });
@@ -417,7 +433,7 @@ export default function PartnerDashboard() {
                   </h4>
                   <button
                     onClick={() => {
-                      setTaskForm({ ...taskForm, project_id: '', due_date: selectedDate || '', caption: '', hashtags: '' });
+                      setTaskForm({ ...taskForm, project_id: '', due_date: selectedDate || '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '' });
                       setShowAddTask(true);
                     }}
                     className="w-full flex items-center justify-center gap-2 bg-indigo-50 text-indigo-600 border border-dashed border-indigo-300 rounded-lg py-2 text-sm font-medium hover:bg-indigo-100 transition-colors mb-2"
@@ -574,6 +590,20 @@ export default function PartnerDashboard() {
                 <option value="design">تصميم</option>
               </select>
             </FormField>
+            <div className="grid grid-cols-2 gap-4">
+              <FormField label="الموظف المنفذ">
+                <select className="form-input" value={taskForm.assigned_to} onChange={e => setTaskForm({...taskForm, assigned_to: e.target.value})}>
+                  <option value="">اختر الموظف</option>
+                  {teamMembers.filter(m => m.type === 'member' || m.type?.startsWith('trainee')).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </select>
+              </FormField>
+              <FormField label="المدير المسؤول">
+                <select className="form-input" value={taskForm.supervisor_id} onChange={e => setTaskForm({...taskForm, supervisor_id: e.target.value})}>
+                  <option value="">اختر المدير</option>
+                  {teamMembers.filter(m => m.type === 'admin').map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </select>
+              </FormField>
+            </div>
             <FormField label="تاريخ التسليم">
               <input type="date" className="form-input" value={taskForm.due_date} onChange={e => setTaskForm({...taskForm, due_date: e.target.value})} />
             </FormField>
@@ -676,6 +706,20 @@ export default function PartnerDashboard() {
                 <option value="design">تصميم</option>
               </select>
             </FormField>
+            <div className="grid grid-cols-2 gap-4">
+              <FormField label="الموظف المنفذ">
+                <select className="form-input" value={editTaskForm.assigned_to} onChange={e => setEditTaskForm({...editTaskForm, assigned_to: e.target.value})}>
+                  <option value="">اختر الموظف</option>
+                  {teamMembers.filter(m => m.type === 'member' || m.type?.startsWith('trainee')).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </select>
+              </FormField>
+              <FormField label="المدير المسؤول">
+                <select className="form-input" value={editTaskForm.supervisor_id} onChange={e => setEditTaskForm({...editTaskForm, supervisor_id: e.target.value})}>
+                  <option value="">اختر المدير</option>
+                  {teamMembers.filter(m => m.type === 'admin').map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
+                </select>
+              </FormField>
+            </div>
             <FormField label="تاريخ التسليم">
               <input type="date" className="form-input" value={editTaskForm.due_date} onChange={e => setEditTaskForm({...editTaskForm, due_date: e.target.value})} />
             </FormField>
@@ -760,6 +804,8 @@ export default function PartnerDashboard() {
                 <DetailRow label="تاريخ التسليم" value={selectedDetailItem.due_date} />
                 <DetailRow label="الحالة" value={selectedDetailItem.status === 'done' ? 'مكتمل' : selectedDetailItem.status === 'in_progress' ? 'جاري' : 'قيد الانتظار'} />
                 <DetailRow label="نوع المحتوى" value={selectedDetailItem.content_type} />
+                <DetailRow label="الموظف المنفذ" value={teamMembers.find(m => m.id === selectedDetailItem.assigned_to)?.name} />
+                <DetailRow label="المدير المسؤول" value={teamMembers.find(m => m.id === selectedDetailItem.supervisor_id)?.name} />
                 <DetailRow label="الكابشن" value={selectedDetailItem.caption} />
                 <DetailRow label="الهاشتاقات" value={selectedDetailItem.hashtags} />
               </>
