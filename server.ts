@@ -841,9 +841,23 @@ async function startServer() {
       const id = req.params.id;
       db.prepare('DELETE FROM evaluations WHERE employee_id = ?').run(id);
       db.prepare('DELETE FROM trainee_evaluations WHERE trainee_id = ?').run(id);
+      db.prepare('DELETE FROM login_streaks WHERE user_id = ?').run(id);
+      db.prepare('DELETE FROM tasbeeh_records WHERE user_id = ?').run(id);
+      db.prepare('DELETE FROM user_badges WHERE user_id = ?').run(id);
+      db.prepare('DELETE FROM user_selected_badges WHERE user_id = ?').run(id);
       db.prepare('UPDATE tasks SET assigned_to = NULL WHERE assigned_to = ?').run(id);
-      const stmt = db.prepare('DELETE FROM team WHERE id = ?');
-      stmt.run(id);
+      db.prepare('UPDATE tasks SET supervisor_id = NULL WHERE supervisor_id = ?').run(id);
+      db.prepare('UPDATE projects SET partner_id = NULL WHERE partner_id = ?').run(id);
+      db.prepare('UPDATE projects SET account_manager_id = NULL WHERE account_manager_id = ?').run(id);
+      db.prepare('UPDATE reels_schedule SET assigned_to = NULL WHERE assigned_to = ?').run(id);
+      db.prepare('UPDATE reels_schedule SET supervisor_id = NULL WHERE supervisor_id = ?').run(id);
+      db.prepare('UPDATE sponsored_ads SET assigned_to = NULL WHERE assigned_to = ?').run(id);
+      db.prepare('UPDATE sponsored_ads SET supervisor_id = NULL WHERE supervisor_id = ?').run(id);
+      db.prepare('DELETE FROM notifications WHERE source_id = ?').run(id);
+      const result = db.prepare('DELETE FROM team WHERE id = ?').run(id);
+      if (result.changes === 0) {
+        return res.status(404).json({ error: 'العضو غير موجود' });
+      }
       res.json({ success: true });
     } catch (error) {
       console.error('Error deleting team member:', error);

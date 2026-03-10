@@ -140,13 +140,15 @@ export default function Trainees() {
   const confirmDelete = async () => {
     if (deleteId) {
       try {
-        await fetch(`/api/team/${deleteId}`, { method: 'DELETE' });
+        const res = await fetch(`/api/team/${deleteId}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('Delete failed');
         setToast({ message: 'تم حذف المتدرب بنجاح', type: 'success' });
         await fetchTrainees();
       } catch (error) {
         console.error('Error deleting trainee:', error);
         setToast({ message: 'حدث خطأ أثناء حذف المتدرب', type: 'error' });
       } finally {
+        setIsDeleteModalOpen(false);
         setDeleteId(null);
       }
     }

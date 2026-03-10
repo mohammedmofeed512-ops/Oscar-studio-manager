@@ -193,13 +193,15 @@ export default function Team() {
   const confirmDelete = async () => {
     if (deleteId) {
       try {
-        await fetch(`/api/team/${deleteId}`, { method: 'DELETE' });
+        const res = await fetch(`/api/team/${deleteId}`, { method: 'DELETE' });
+        if (!res.ok) throw new Error('Delete failed');
         setToast({ message: 'تم حذف العضو بنجاح', type: 'success' });
-        fetchData();
+        await fetchData();
       } catch (error) {
         console.error('Error deleting member:', error);
         setToast({ message: 'حدث خطأ أثناء حذف العضو', type: 'error' });
       } finally {
+        setIsDeleteModalOpen(false);
         setDeleteId(null);
       }
     }
