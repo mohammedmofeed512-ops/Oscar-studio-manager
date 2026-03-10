@@ -13,7 +13,7 @@ A full-stack studio/photography business management application with Arabic RTL 
 ## Project Structure
 
 - `server.ts` - Express server with all API routes + Vite middleware
-- `db.ts` - SQLite database setup and schema initialization (15 tables)
+- `db.ts` - SQLite database setup and schema initialization (17 tables)
 - `src/` - React frontend
   - `pages/` - 17 application pages (Login, Dashboard, Projects, ProjectDetails, Tasks, Team, Partners, Trainees, Management, Finance, Expenses, FinancialGoal, FinancialHistory, TeamDashboard, PartnerDashboard, Profile, Tasbeeh)
   - `components/` - Shared components (Layout, Avatar, Toast, ConfirmationModal, LoadingSpinner, Notifications)
@@ -23,7 +23,7 @@ A full-stack studio/photography business management application with Arabic RTL 
 
 ## Database Tables
 
-projects, tasks, team, expenses, goals, evaluations, trainee_evaluations, notifications, project_updates, project_items, marketing_strategies, sponsored_ads, reels_schedule, tasbeeh_records, login_streaks
+projects, tasks, team, expenses, goals, evaluations, trainee_evaluations, notifications, project_updates, project_items, marketing_strategies, sponsored_ads, reels_schedule, tasbeeh_records, login_streaks, user_badges, user_selected_badges
 
 ## Financial System
 

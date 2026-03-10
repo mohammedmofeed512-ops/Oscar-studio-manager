@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { CheckCircle, Clock, AlertCircle, Calendar, Briefcase, CheckSquare, Star, GraduationCap, Flame } from 'lucide-react';
+import { CheckCircle, Clock, AlertCircle, Calendar, Briefcase, CheckSquare, Star, GraduationCap, Flame, Crown, Trophy, ShieldCheck, Footprints, Zap, Target, Heart, Sparkles, Sun, Coins, Gem, Rocket } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
+import { getBadgeById } from '@/lib/badges';
 
 export default function TeamDashboard() {
   const { user, userId, role } = useAuth();
@@ -14,6 +15,7 @@ export default function TeamDashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [streakData, setStreakData] = useState<{ streak_count: number; history: any[] }>({ streak_count: 0, history: [] });
+  const [selectedBadges, setSelectedBadges] = useState<any[]>([]);
 
   useEffect(() => {
     if (userId) {
@@ -21,6 +23,10 @@ export default function TeamDashboard() {
       fetch(`/api/login-streak/${userId}`)
         .then(res => res.json())
         .then(data => setStreakData({ streak_count: data.streak || 0, history: data.history || [] }))
+        .catch(() => {});
+      fetch(`/api/badges/${userId}/selected`)
+        .then(res => res.json())
+        .then(data => setSelectedBadges(Array.isArray(data) ? data : []))
         .catch(() => {});
     }
   }, [userId, role]);
@@ -194,7 +200,10 @@ export default function TeamDashboard() {
       <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
         <div className="flex items-center justify-between mb-2">
           <h1 className="text-2xl font-bold text-gray-900">مرحباً، {user} 👋</h1>
-          <StreakWidget streakCount={streakData.streak_count} history={streakData.history} />
+          <div className="flex items-center gap-3">
+            <SelectedBadges badges={selectedBadges} />
+            <StreakWidget streakCount={streakData.streak_count} history={streakData.history} />
+          </div>
         </div>
         <p className="text-gray-500">إليك نظرة عامة على مهامك ومشاريعك الحالية</p>
 
@@ -438,6 +447,52 @@ function ScoreItem({ label, score }: { label: string; score: number }) {
           />
         ))}
       </div>
+    </div>
+  );
+}
+
+const ICON_MAP: Record<string, any> = {
+  Star, Crown, Trophy, ShieldCheck, Footprints, CheckCircle, Zap, Target, Flame, Heart, Sparkles, Sun, Coins, Gem, Rocket,
+};
+
+const COLOR_MAP: Record<string, string> = {
+  amber: 'bg-amber-100 text-amber-700 border-amber-200',
+  yellow: 'bg-yellow-100 text-yellow-700 border-yellow-200',
+  orange: 'bg-orange-100 text-orange-700 border-orange-200',
+  green: 'bg-green-100 text-green-700 border-green-200',
+  emerald: 'bg-emerald-100 text-emerald-700 border-emerald-200',
+  blue: 'bg-blue-100 text-blue-700 border-blue-200',
+  indigo: 'bg-indigo-100 text-indigo-700 border-indigo-200',
+  red: 'bg-red-100 text-red-700 border-red-200',
+  rose: 'bg-rose-100 text-rose-700 border-rose-200',
+  purple: 'bg-purple-100 text-purple-700 border-purple-200',
+  violet: 'bg-violet-100 text-violet-700 border-violet-200',
+  lime: 'bg-lime-100 text-lime-700 border-lime-200',
+  cyan: 'bg-cyan-100 text-cyan-700 border-cyan-200',
+  sky: 'bg-sky-100 text-sky-700 border-sky-200',
+};
+
+function SelectedBadges({ badges }: { badges: any[] }) {
+  if (!badges || badges.length === 0) return null;
+
+  return (
+    <div className="flex items-center gap-2">
+      {badges.map((b: any) => {
+        const def = getBadgeById(b.badge_id);
+        if (!def) return null;
+        const IconComp = ICON_MAP[def.icon];
+        const colorClass = COLOR_MAP[def.color] || COLOR_MAP.amber;
+        return (
+          <div
+            key={b.badge_id}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium ${colorClass}`}
+            title={def.description}
+          >
+            {IconComp && <IconComp className="w-3.5 h-3.5" />}
+            <span>{def.name}</span>
+          </div>
+        );
+      })}
     </div>
   );
 }

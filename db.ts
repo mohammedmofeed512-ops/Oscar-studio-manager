@@ -266,6 +266,22 @@ db.exec(`
     streak_count INTEGER DEFAULT 1,
     UNIQUE(user_id, login_date)
   );
+
+  CREATE TABLE IF NOT EXISTS user_badges (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    badge_id TEXT NOT NULL,
+    earned_at TEXT NOT NULL,
+    UNIQUE(user_id, badge_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS user_selected_badges (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    badge_id TEXT NOT NULL,
+    slot INTEGER NOT NULL,
+    UNIQUE(user_id, slot)
+  );
 `);
 
 export default db;

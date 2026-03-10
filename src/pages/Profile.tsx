@@ -1,10 +1,33 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { User, Lock, Save, FileText, Palette, Smile, X, Search } from 'lucide-react';
+import { User, Lock, Save, FileText, Palette, Smile, X, Search, Star, Crown, Trophy, ShieldCheck, CheckCircle, Zap, Target, Flame, Heart, Sparkles, Sun, Coins, Gem, Rocket, Footprints, Award as AwardIcon } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
 import { cn } from '@/lib/utils';
 import Avatar, { ICONS_MAP } from '@/components/Avatar';
+import { BADGE_DEFINITIONS, BADGE_CATEGORIES, TIER_LABELS, TIER_BORDER_COLORS, type BadgeDefinition } from '@/lib/badges';
+
+const BADGE_ICON_MAP: Record<string, any> = {
+  Star, Crown, Trophy, ShieldCheck, CheckCircle, Zap, Target, Flame,
+  Heart, Sparkles, Sun, Coins, Gem, Rocket, Footprints,
+};
+
+const BADGE_COLOR_MAP: Record<string, { bg: string; text: string; border: string }> = {
+  amber: { bg: 'bg-amber-100', text: 'text-amber-600', border: 'border-amber-300' },
+  yellow: { bg: 'bg-yellow-100', text: 'text-yellow-600', border: 'border-yellow-300' },
+  orange: { bg: 'bg-orange-100', text: 'text-orange-600', border: 'border-orange-300' },
+  green: { bg: 'bg-green-100', text: 'text-green-600', border: 'border-green-300' },
+  emerald: { bg: 'bg-emerald-100', text: 'text-emerald-600', border: 'border-emerald-300' },
+  blue: { bg: 'bg-blue-100', text: 'text-blue-600', border: 'border-blue-300' },
+  indigo: { bg: 'bg-indigo-100', text: 'text-indigo-600', border: 'border-indigo-300' },
+  red: { bg: 'bg-red-100', text: 'text-red-600', border: 'border-red-300' },
+  rose: { bg: 'bg-rose-100', text: 'text-rose-600', border: 'border-rose-300' },
+  purple: { bg: 'bg-purple-100', text: 'text-purple-600', border: 'border-purple-300' },
+  violet: { bg: 'bg-violet-100', text: 'text-violet-600', border: 'border-violet-300' },
+  lime: { bg: 'bg-lime-100', text: 'text-lime-600', border: 'border-lime-300' },
+  cyan: { bg: 'bg-cyan-100', text: 'text-cyan-600', border: 'border-cyan-300' },
+  sky: { bg: 'bg-sky-100', text: 'text-sky-600', border: 'border-sky-300' },
+};
 
 const AVATAR_COLORS = [
   'bg-indigo-100 text-indigo-600',
@@ -72,9 +95,16 @@ export default function Profile() {
     avatarIcon: ''
   });
 
+  const [earnedBadges, setEarnedBadges] = useState<any[]>([]);
+  const [selectedBadgeIds, setSelectedBadgeIds] = useState<string[]>([]);
+  const [savedSelectedBadgeIds, setSavedSelectedBadgeIds] = useState<string[]>([]);
+  const [badgesSaving, setBadgesSaving] = useState(false);
+
   useEffect(() => {
     if (userId) {
       fetchProfile();
+      fetchBadges();
+      fetchSelectedBadges();
     }
   }, [userId]);
 
@@ -97,6 +127,72 @@ export default function Profile() {
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const fetchBadges = async () => {
+    try {
+      const res = await fetch(`/api/badges/${userId}`);
+      if (res.ok) {
+        const data = await res.json();
+        setEarnedBadges(data);
+      }
+    } catch (error) {
+      console.error('Error fetching badges:', error);
+    }
+  };
+
+  const fetchSelectedBadges = async () => {
+    try {
+      const res = await fetch(`/api/badges/${userId}/selected`);
+      if (res.ok) {
+        const data = await res.json();
+        const ids = data.map((b: any) => b.badge_id);
+        setSelectedBadgeIds(ids);
+        setSavedSelectedBadgeIds(ids);
+      }
+    } catch (error) {
+      console.error('Error fetching selected badges:', error);
+    }
+  };
+
+  const toggleBadgeSelection = (badgeId: string) => {
+    const isEarned = earnedBadges.some((b: any) => b.badge_id === badgeId);
+    if (!isEarned) return;
+
+    setSelectedBadgeIds(prev => {
+      if (prev.includes(badgeId)) {
+        return prev.filter(id => id !== badgeId);
+      }
+      if (prev.length >= 3) {
+        return prev;
+      }
+      return [...prev, badgeId];
+    });
+  };
+
+  const saveSelectedBadges = async () => {
+    setBadgesSaving(true);
+    try {
+      const res = await fetch(`/api/badges/${userId}/selected`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ badges: selectedBadgeIds })
+      });
+      if (!res.ok) throw new Error('Failed to save selected badges');
+      setSavedSelectedBadgeIds([...selectedBadgeIds]);
+      setToast({ message: 'تم حفظ الشارات المختارة بنجاح', type: 'success' });
+    } catch (error) {
+      console.error('Error saving selected badges:', error);
+      setToast({ message: 'حدث خطأ أثناء حفظ الشارات', type: 'error' });
+    } finally {
+      setBadgesSaving(false);
+    }
+  };
+
+  const isBadgeEarned = (badgeId: string) => earnedBadges.some((b: any) => b.badge_id === badgeId);
+  const getEarnedDate = (badgeId: string) => {
+    const badge = earnedBadges.find((b: any) => b.badge_id === badgeId);
+    return badge?.earned_at ? new Date(badge.earned_at).toLocaleDateString('ar-EG') : null;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -273,6 +369,108 @@ export default function Profile() {
             </button>
           </div>
         </form>
+      </div>
+
+      <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+            <AwardIcon className="w-5 h-5 text-indigo-600" />
+            الأوسمة والشارات
+          </h2>
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-gray-500">
+              المختارة: {selectedBadgeIds.length}/3
+            </span>
+            {JSON.stringify(selectedBadgeIds) !== JSON.stringify(savedSelectedBadgeIds) && (
+              <button
+                onClick={saveSelectedBadges}
+                disabled={badgesSaving}
+                className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-1.5 rounded-lg hover:bg-indigo-700 transition-colors text-sm disabled:opacity-50"
+              >
+                <Save className="w-4 h-4" />
+                {badgesSaving ? 'جاري الحفظ...' : 'حفظ الاختيار'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        <p className="text-sm text-gray-500 mb-6">اضغط على أي شارة مكتسبة لاختيارها (حتى 3 شارات) لعرضها في لوحة التحكم</p>
+
+        {BADGE_CATEGORIES.map(category => {
+          const categoryBadges = BADGE_DEFINITIONS.filter(b => b.category === category);
+          return (
+            <div key={category} className="mb-6 last:mb-0">
+              <h3 className="text-sm font-semibold text-gray-700 mb-3 border-b border-gray-100 pb-2">{category}</h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                {categoryBadges.map(badge => {
+                  const earned = isBadgeEarned(badge.id);
+                  const earnedDate = getEarnedDate(badge.id);
+                  const selected = selectedBadgeIds.includes(badge.id);
+                  const colors = BADGE_COLOR_MAP[badge.color] || BADGE_COLOR_MAP.amber;
+                  const BadgeIcon = BADGE_ICON_MAP[badge.icon] || Star;
+
+                  return (
+                    <button
+                      key={badge.id}
+                      onClick={() => toggleBadgeSelection(badge.id)}
+                      disabled={!earned}
+                      className={cn(
+                        "relative p-3 rounded-xl border-2 text-center transition-all",
+                        earned
+                          ? cn(
+                              colors.bg,
+                              selected
+                                ? "border-indigo-500 ring-2 ring-indigo-200 scale-[1.02]"
+                                : cn(colors.border, "hover:scale-[1.02] hover:shadow-md")
+                            )
+                          : "bg-gray-50 border-gray-200 opacity-60 cursor-not-allowed"
+                      )}
+                    >
+                      {selected && (
+                        <div className="absolute -top-2 -right-2 w-5 h-5 bg-indigo-600 rounded-full flex items-center justify-center">
+                          <CheckCircle className="w-3.5 h-3.5 text-white" />
+                        </div>
+                      )}
+                      <div className={cn(
+                        "w-10 h-10 rounded-full flex items-center justify-center mx-auto mb-2",
+                        earned ? cn(colors.bg, colors.text) : "bg-gray-200 text-gray-400"
+                      )}>
+                        {earned ? (
+                          <BadgeIcon className="w-5 h-5" />
+                        ) : (
+                          <Lock className="w-4 h-4" />
+                        )}
+                      </div>
+                      <p className={cn(
+                        "text-xs font-bold mb-0.5",
+                        earned ? "text-gray-900" : "text-gray-400"
+                      )}>
+                        {badge.name}
+                      </p>
+                      <p className={cn(
+                        "text-[10px] leading-tight",
+                        earned ? "text-gray-600" : "text-gray-400"
+                      )}>
+                        {badge.description}
+                      </p>
+                      {earnedDate && (
+                        <p className="text-[10px] text-gray-400 mt-1">{earnedDate}</p>
+                      )}
+                      <span className={cn(
+                        "inline-block mt-1 text-[9px] px-1.5 py-0.5 rounded-full",
+                        earned
+                          ? cn(TIER_BORDER_COLORS[badge.tier], "border bg-white/50 text-gray-600")
+                          : "border border-gray-300 text-gray-400"
+                      )}>
+                        {TIER_LABELS[badge.tier]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
       </div>
 
       {isIconModalOpen && (

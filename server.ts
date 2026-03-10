@@ -1212,6 +1212,100 @@ async function startServer() {
     }
   });
 
+  // Badge definitions
+  const BADGE_RULES: Record<string, (stats: any) => boolean> = {
+    'streak_7': (s) => s.maxStreak >= 7,
+    'streak_15': (s) => s.maxStreak >= 15,
+    'streak_30': (s) => s.maxStreak >= 30,
+    'streak_60': (s) => s.maxStreak >= 60,
+    'first_task': (s) => s.completedTasks >= 1,
+    'tasks_10': (s) => s.completedTasks >= 10,
+    'tasks_30': (s) => s.completedTasks >= 30,
+    'tasks_50': (s) => s.completedTasks >= 50,
+    'tasks_100': (s) => s.completedTasks >= 100,
+    'tasbeeh_7': (s) => s.tasbeehCompletions >= 7,
+    'tasbeeh_30': (s) => s.tasbeehCompletions >= 30,
+    'tasbeeh_100': (s) => s.tasbeehCompletions >= 100,
+    'points_50': (s) => s.tasbeehPoints >= 50,
+    'points_200': (s) => s.tasbeehPoints >= 200,
+    'points_500': (s) => s.tasbeehPoints >= 500,
+    'projects_10': (s) => s.projectCount >= 10,
+  };
+
+  function checkAndAwardBadges(userId: number | string) {
+    const maxStreakRow = db.prepare('SELECT MAX(streak_count) as val FROM login_streaks WHERE user_id = ?').get(userId) as any;
+    const completedTasksRow = db.prepare("SELECT COUNT(*) as val FROM tasks WHERE assigned_to = ? AND status = 'done'").get(userId) as any;
+    const tasbeehCompletionsRow = db.prepare('SELECT COUNT(*) as val FROM tasbeeh_records WHERE user_id = ? AND completed = 1').get(userId) as any;
+    const tasbeehPointsRow = db.prepare('SELECT COALESCE(SUM(points_earned), 0) as val FROM tasbeeh_records WHERE user_id = ?').get(userId) as any;
+    const projectCountRow = db.prepare("SELECT COUNT(DISTINCT project_id) as val FROM tasks WHERE assigned_to = ? AND status = 'done'").get(userId) as any;
+
+    const stats = {
+      maxStreak: maxStreakRow?.val || 0,
+      completedTasks: completedTasksRow?.val || 0,
+      tasbeehCompletions: tasbeehCompletionsRow?.val || 0,
+      tasbeehPoints: tasbeehPointsRow?.val || 0,
+      projectCount: projectCountRow?.val || 0,
+    };
+
+    const today = new Date().toISOString().split('T')[0];
+    const earnedBadges = db.prepare('SELECT badge_id FROM user_badges WHERE user_id = ?').all(userId) as any[];
+    const earnedSet = new Set(earnedBadges.map((b: any) => b.badge_id));
+
+    for (const [badgeId, checkFn] of Object.entries(BADGE_RULES)) {
+      if (!earnedSet.has(badgeId) && checkFn(stats)) {
+        try {
+          db.prepare('INSERT INTO user_badges (user_id, badge_id, earned_at) VALUES (?, ?, ?)').run(userId, badgeId, today);
+        } catch (e) {}
+      }
+    }
+
+    return db.prepare('SELECT * FROM user_badges WHERE user_id = ? ORDER BY earned_at DESC').all(userId);
+  }
+
+  app.get('/api/badges/:userId', (req, res) => {
+    try {
+      const { userId } = req.params;
+      const earned = checkAndAwardBadges(userId);
+      res.json(earned);
+    } catch (err) {
+      res.status(500).json({ error: 'Server error' });
+    }
+  });
+
+  app.get('/api/badges/:userId/selected', (req, res) => {
+    try {
+      const { userId } = req.params;
+      const selected = db.prepare('SELECT badge_id, slot FROM user_selected_badges WHERE user_id = ? ORDER BY slot').all(userId);
+      res.json(selected);
+    } catch (err) {
+      res.status(500).json({ error: 'Server error' });
+    }
+  });
+
+  app.put('/api/badges/:userId/selected', (req, res) => {
+    try {
+      const { userId } = req.params;
+      const { badges } = req.body;
+      if (!Array.isArray(badges) || badges.length > 3) {
+        return res.status(400).json({ error: 'Maximum 3 badges allowed' });
+      }
+      const earned = db.prepare('SELECT badge_id FROM user_badges WHERE user_id = ?').all(userId) as any[];
+      const earnedSet = new Set(earned.map((b: any) => b.badge_id));
+      const validBadges = [...new Set(badges.filter((b: string) => earnedSet.has(b)))];
+
+      db.prepare('DELETE FROM user_selected_badges WHERE user_id = ?').run(userId);
+      const insert = db.prepare('INSERT INTO user_selected_badges (user_id, badge_id, slot) VALUES (?, ?, ?)');
+      validBadges.forEach((badgeId: string, i: number) => {
+        insert.run(userId, badgeId, i + 1);
+      });
+
+      const selected = db.prepare('SELECT badge_id, slot FROM user_selected_badges WHERE user_id = ? ORDER BY slot').all(userId);
+      res.json(selected);
+    } catch (err) {
+      res.status(500).json({ error: 'Server error' });
+    }
+  });
+
   // Vite middleware
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
