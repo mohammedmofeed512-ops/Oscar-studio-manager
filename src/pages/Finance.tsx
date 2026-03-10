@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { DollarSign, TrendingDown, TrendingUp, Wallet, RefreshCw } from 'lucide-react';
+import { DollarSign, TrendingDown, TrendingUp, Wallet, RefreshCw, Download } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
@@ -110,6 +110,18 @@ export default function Finance() {
             className="p-2 text-gray-500 hover:text-indigo-600 hover:bg-gray-100 rounded-lg transition-colors"
           >
             <RefreshCw className="w-5 h-5" />
+          </button>
+          <button
+            onClick={() => {
+              const link = document.createElement('a');
+              link.href = `/api/finance/export/${currentMonth}`;
+              link.download = `finance_report_${currentMonth}.csv`;
+              link.click();
+            }}
+            className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
+          >
+            <Download className="w-4 h-4" />
+            تصدير تقرير
           </button>
           <button
             onClick={() => setIsSalariesModalOpen(true)}

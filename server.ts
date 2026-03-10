@@ -569,15 +569,21 @@ async function startServer() {
       const newReward = b.reward !== undefined ? parseFloat(b.reward) : currentMember.reward || 0;
       const oldReward = currentMember.reward || 0;
 
-      if (b.reward !== undefined && !isNaN(newReward) && newReward !== oldReward && newReward > oldReward) {
+      if (b.reward !== undefined && !isNaN(newReward) && newReward !== oldReward) {
         const rewardDiff = newReward - oldReward;
         const rewardDate = new Date().toISOString().split('T')[0];
-        db.prepare('INSERT INTO expenses (title, amount, category, date, created_by) VALUES (?, ?, ?, ?, ?)').run(
-          `مكافأة: ${b.name ?? currentMember.name}`, rewardDiff, 'مكافآت', rewardDate, 'نظام تلقائي'
-        );
-        const targetGroup = (currentMember.type && currentMember.type.startsWith('trainee')) ? 'trainees' : 'team';
-        const message = `حصل زميلك ${currentMember.name} على مكافأة كن انت التالي`;
-        db.prepare('INSERT INTO notifications (type, message, target_group, source_id) VALUES (?, ?, ?, ?)').run('reward', message, targetGroup, req.params.id);
+        if (rewardDiff > 0) {
+          db.prepare('INSERT INTO expenses (title, amount, category, date, created_by) VALUES (?, ?, ?, ?, ?)').run(
+            `مكافأة: ${b.name ?? currentMember.name}`, rewardDiff, 'مكافآت', rewardDate, 'نظام تلقائي'
+          );
+          const targetGroup = (currentMember.type && currentMember.type.startsWith('trainee')) ? 'trainees' : 'team';
+          const message = `حصل زميلك ${currentMember.name} على مكافأة كن انت التالي`;
+          db.prepare('INSERT INTO notifications (type, message, target_group, source_id) VALUES (?, ?, ?, ?)').run('reward', message, targetGroup, req.params.id);
+        } else if (rewardDiff < 0) {
+          db.prepare('INSERT INTO expenses (title, amount, category, date, created_by) VALUES (?, ?, ?, ?, ?)').run(
+            `خصم مكافأة: ${b.name ?? currentMember.name}`, rewardDiff, 'مكافآت', rewardDate, 'نظام تلقائي'
+          );
+        }
       }
 
       const newType = b.type ?? currentMember.type;
@@ -967,6 +973,65 @@ async function startServer() {
     } catch (error) {
       console.error('Error fetching stats:', error);
       res.status(500).json({ error: 'Failed to fetch stats' });
+    }
+  });
+
+  app.get('/api/finance/export/:month', (req, res) => {
+    const month = req.params.month;
+    if (!/^\d{4}-\d{2}$/.test(month)) {
+      return res.status(400).json({ error: 'Invalid month format' });
+    }
+
+    const sanitizeCell = (val: string) => {
+      let s = (val || '').replace(/\s*\[.*?\]\s*$/g, '').replace(/,/g, '،');
+      if (/^[=+\-@]/.test(s)) s = "'" + s;
+      return s;
+    };
+
+    try {
+      const allExpenses = db.prepare('SELECT * FROM expenses WHERE date LIKE ? ORDER BY date ASC').all(`${month}%`) as any[];
+      const incomeRecords = allExpenses.filter((e: any) => e.category === 'إيرادات_مشروع' || e.category === 'إيرادات_مهمة');
+      const expenseRecords = allExpenses.filter((e: any) => e.category !== 'إيرادات_مشروع' && e.category !== 'إيرادات_مهمة');
+
+      const categoryLabels: Record<string, string> = {
+        general: 'نثريات عامة', equipment: 'معدات', rent: 'إيجار', salaries: 'رواتب',
+        marketing: 'تسويق', maintenance: 'صيانة', hospitality: 'ضيافة',
+        'مكافآت': 'مكافآت', 'تكلفة_مهمة': 'تكلفة تنفيذ مهمة',
+        'إيرادات_مشروع': 'ميزانية مشروع', 'إيرادات_مهمة': 'إيرادات قطعة / مهمة',
+      };
+
+      const totalIncome = incomeRecords.reduce((sum: number, r: any) => sum + Number(r.amount), 0);
+      const totalExpenses = expenseRecords.reduce((sum: number, r: any) => sum + Number(r.amount), 0);
+
+      const BOM = '\uFEFF';
+      let csv = BOM;
+      csv += 'النوع,الوصف,التصنيف,المبلغ,التاريخ,بواسطة\n';
+
+      for (const r of incomeRecords) {
+        const title = sanitizeCell(r.title);
+        const cat = categoryLabels[r.category] || r.category || 'عام';
+        const by = sanitizeCell(r.created_by);
+        csv += `إيراد,${title},${cat},${Number(r.amount)},${r.date},${by}\n`;
+      }
+
+      for (const r of expenseRecords) {
+        const title = sanitizeCell(r.title);
+        const cat = categoryLabels[r.category] || r.category || 'عام';
+        const by = sanitizeCell(r.created_by);
+        csv += `مصروف,${title},${cat},${Number(r.amount)},${r.date},${by}\n`;
+      }
+
+      csv += `\n`;
+      csv += `,,إجمالي الإيرادات,${totalIncome},,\n`;
+      csv += `,,إجمالي المصروفات,${totalExpenses},,\n`;
+      csv += `,,صافي الربح,${totalIncome - totalExpenses},,\n`;
+
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="finance_report_${month}.csv"`);
+      res.send(csv);
+    } catch (error) {
+      console.error('Error exporting finance:', error);
+      res.status(500).json({ error: 'Failed to export' });
     }
   });
 
