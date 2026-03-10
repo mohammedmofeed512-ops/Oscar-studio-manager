@@ -459,24 +459,24 @@ export default function Tasks() {
                 {task.priority === 'high' ? 'عالي' : task.priority === 'medium' ? 'متوسط' : 'منخفض'}
               </span>
 
-              <div className="flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+              <div className="flex items-center gap-1">
                 <button
                   onClick={() => handleCopy(task)}
-                  className="text-gray-400 hover:text-green-500"
+                  className="p-1 text-blue-500 hover:text-blue-700 hover:bg-blue-50 rounded transition-colors"
                   title="نسخ المهمة"
                 >
                   <Copy className="w-4 h-4" />
                 </button>
                 <button
                   onClick={() => handleEdit(task)}
-                  className="text-gray-400 hover:text-indigo-500"
+                  className="p-1 text-green-500 hover:text-green-700 hover:bg-green-50 rounded transition-colors"
                   title="تعديل المهمة"
                 >
                   <Edit className="w-4 h-4" />
                 </button>
                 <button
                   onClick={() => handleDelete(task.id)}
-                  className="text-gray-400 hover:text-red-500"
+                  className="p-1 text-red-500 hover:text-red-700 hover:bg-red-50 rounded transition-colors"
                   title="حذف المهمة"
                 >
                   <Trash2 className="w-4 h-4" />
