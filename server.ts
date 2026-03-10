@@ -836,6 +836,27 @@ async function startServer() {
     }
   });
 
+  app.get('/api/team/:id/dependencies', (req, res) => {
+    try {
+      const id = req.params.id;
+      const activeTasks = db.prepare("SELECT COUNT(*) as count FROM tasks WHERE assigned_to = ? AND status IN ('todo', 'in_progress')").get(id) as any;
+      const taskProjects = db.prepare("SELECT COUNT(DISTINCT p.id) as count FROM projects p INNER JOIN tasks t ON t.project_id = p.id WHERE t.assigned_to = ? AND p.status IN ('pending', 'in_progress')").get(id) as any;
+      const partnerProjects = db.prepare("SELECT COUNT(*) as count FROM projects WHERE partner_id = ? AND status IN ('pending', 'in_progress')").get(id) as any;
+      const managerProjects = db.prepare("SELECT COUNT(*) as count FROM projects WHERE account_manager_id = ? AND status IN ('pending', 'in_progress')").get(id) as any;
+      const supervisedTasks = db.prepare("SELECT COUNT(*) as count FROM tasks WHERE supervisor_id = ? AND status IN ('todo', 'in_progress')").get(id) as any;
+      const activeProjects = (taskProjects?.count || 0) + (partnerProjects?.count || 0) + (managerProjects?.count || 0);
+      res.json({
+        activeTasks: activeTasks?.count || 0,
+        activeProjects,
+        supervisedTasks: supervisedTasks?.count || 0,
+        hasActiveWork: (activeTasks?.count || 0) > 0 || activeProjects > 0 || (supervisedTasks?.count || 0) > 0
+      });
+    } catch (error) {
+      console.error('Error checking dependencies:', error);
+      res.status(500).json({ error: 'Failed to check dependencies' });
+    }
+  });
+
   app.delete('/api/team/:id', (req, res) => {
     try {
       const id = req.params.id;

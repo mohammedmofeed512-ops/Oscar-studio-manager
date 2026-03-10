@@ -18,6 +18,7 @@ export default function Team() {
   const [editingMember, setEditingMember] = useState<any>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deleteWarning, setDeleteWarning] = useState<{ tasks: number; projects: number; supervised: number } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [isEvaluationModalOpen, setIsEvaluationModalOpen] = useState(false);
@@ -185,8 +186,18 @@ export default function Team() {
     }
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     setDeleteId(id);
+    setDeleteWarning(null);
+    try {
+      const res = await fetch(`/api/team/${id}/dependencies`);
+      const deps = await res.json();
+      if (deps.hasActiveWork) {
+        setDeleteWarning({ tasks: deps.activeTasks, projects: deps.activeProjects, supervised: deps.supervisedTasks });
+      }
+    } catch (e) {
+      console.error('Error checking dependencies:', e);
+    }
     setIsDeleteModalOpen(true);
   };
 
@@ -745,13 +756,36 @@ export default function Team() {
         </div>
       )}
 
-      <ConfirmationModal 
-        isOpen={isDeleteModalOpen}
-        onClose={() => setIsDeleteModalOpen(false)}
-        onConfirm={confirmDelete}
-        title="حذف العضو"
-        message="هل أنت متأكد من حذف هذا العضو؟ لا يمكن التراجع عن هذا الإجراء."
-      />
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] p-4">
+          <div className="bg-white rounded-xl max-w-sm w-full p-6 shadow-xl">
+            <h3 className="text-lg font-bold text-gray-900 mb-2">حذف العضو</h3>
+            {deleteWarning ? (
+              <div className="mb-4">
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-3">
+                  <p className="text-amber-800 font-medium text-sm mb-2">⚠️ تحذير: هذا العضو مرتبط بأعمال نشطة</p>
+                  <ul className="text-amber-700 text-sm space-y-1 list-disc list-inside">
+                    {deleteWarning.tasks > 0 && <li>{deleteWarning.tasks} مهمة لم تنجز بعد</li>}
+                    {deleteWarning.projects > 0 && <li>{deleteWarning.projects} مشروع نشط</li>}
+                    {deleteWarning.supervised > 0 && <li>{deleteWarning.supervised} مهمة يشرف عليها</li>}
+                  </ul>
+                </div>
+                <p className="text-gray-600 text-sm">سيتم إلغاء تعيين المهام والمشاريع المرتبطة. هل تريد المتابعة؟</p>
+              </div>
+            ) : (
+              <p className="text-gray-600 mb-6">هل أنت متأكد من حذف هذا العضو؟ لا يمكن التراجع عن هذا الإجراء.</p>
+            )}
+            <div className="flex justify-end gap-3">
+              <button onClick={() => { setIsDeleteModalOpen(false); setDeleteId(null); setDeleteWarning(null); }} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">
+                تراجع
+              </button>
+              <button onClick={() => { confirmDelete(); setDeleteWarning(null); }} className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors">
+                حذف على كل حال
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {isEvaluationModalOpen && evaluatingMember && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">

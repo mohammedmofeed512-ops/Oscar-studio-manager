@@ -13,6 +13,7 @@ export default function Partners() {
   const [editingPartner, setEditingPartner] = useState<any>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [deleteWarning, setDeleteWarning] = useState<{ projects: number } | null>(null);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   const [formData, setFormData] = useState({
@@ -146,8 +147,16 @@ export default function Partners() {
                   <Edit2 className="w-4 h-4" />
                 </button>
                 <button 
-                  onClick={() => {
+                  onClick={async () => {
                     setDeleteId(partner.id);
+                    setDeleteWarning(null);
+                    try {
+                      const depRes = await fetch(`/api/team/${partner.id}/dependencies`);
+                      const deps = await depRes.json();
+                      if (deps.activeProjects > 0) {
+                        setDeleteWarning({ projects: deps.activeProjects });
+                      }
+                    } catch (e) {}
                     setIsDeleteModalOpen(true);
                   }}
                   className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
@@ -244,13 +253,34 @@ export default function Partners() {
         </div>
       )}
 
-      <ConfirmationModal
-        isOpen={isDeleteModalOpen}
-        onClose={() => setIsDeleteModalOpen(false)}
-        onConfirm={handleDelete}
-        title="حذف الشريك"
-        message="هل أنت متأكد من حذف هذا الشريك؟ لا يمكن التراجع عن هذا الإجراء."
-      />
+      {isDeleteModalOpen && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] p-4">
+          <div className="bg-white rounded-xl max-w-sm w-full p-6 shadow-xl">
+            <h3 className="text-lg font-bold text-gray-900 mb-2">حذف الشريك</h3>
+            {deleteWarning ? (
+              <div className="mb-4">
+                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 mb-3">
+                  <p className="text-amber-800 font-medium text-sm mb-2">⚠️ تحذير: هذا الشريك مرتبط بمشاريع نشطة</p>
+                  <ul className="text-amber-700 text-sm space-y-1 list-disc list-inside">
+                    {deleteWarning.projects > 0 && <li>{deleteWarning.projects} مشروع نشط مرتبط بهذا الشريك</li>}
+                  </ul>
+                </div>
+                <p className="text-gray-600 text-sm">سيتم إلغاء ربط المشاريع بهذا الشريك. هل تريد المتابعة؟</p>
+              </div>
+            ) : (
+              <p className="text-gray-600 mb-6">هل أنت متأكد من حذف هذا الشريك؟ لا يمكن التراجع عن هذا الإجراء.</p>
+            )}
+            <div className="flex justify-end gap-3">
+              <button onClick={() => { setIsDeleteModalOpen(false); setDeleteId(null); setDeleteWarning(null); }} className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition-colors">
+                تراجع
+              </button>
+              <button onClick={() => { handleDelete(); setDeleteWarning(null); }} className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors">
+                حذف على كل حال
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
