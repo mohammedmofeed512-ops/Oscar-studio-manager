@@ -28,8 +28,8 @@ projects, tasks, team, expenses, goals, evaluations, trainee_evaluations, notifi
 ## Financial System
 
 ### Income (إيرادات) — auto-recorded in expenses table
-- **إيرادات_مشروع**: Project budgets (ALL projects with budget > 0) — auto-created on project create/update
-- **إيرادات_مهمة**: Task completion income — auto-created when task status → done (uses service_price or project_item price × pieces_count)
+- **إيرادات_مشروع**: Project budgets (non-piecework projects with budget > 0) — auto-created on project create/update
+- **إيرادات_مهمة**: Piecework item payments — auto-created when project item is marked as paid (is_paid toggle). Also created for task completion with service_price
 
 ### Expenses (مصروفات)
 - **salaries**: Payroll — recorded via "صرف الرواتب" (record-salaries endpoint)
@@ -38,7 +38,7 @@ projects, tasks, team, expenses, goals, evaluations, trainee_evaluations, notifi
 - **general, equipment, rent, marketing, maintenance, hospitality**: Manual expenses via Expenses page
 
 ### Stats Calculation (/api/stats/:month)
-- Revenue = MAX(income records sum, sum of all project budgets > 0)
+- Revenue = MAX(income records sum, non-piecework budgets + piecework paid items)
 - Expenses = all expense records EXCEPT إيرادات_مشروع and إيرادات_مهمة
 - Profit = Revenue - Expenses
 
