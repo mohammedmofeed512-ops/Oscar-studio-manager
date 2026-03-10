@@ -74,7 +74,7 @@ All routes prefixed with `/api/`:
 - **admin**: Full access to all pages (Dashboard, Projects, Tasks, Team, Partners, Trainees, Management, Finance, Expenses, Goals, Financial History, Profile)
 - **team/member**: Access to TeamDashboard and Profile
 - **trainee**: Access to TeamDashboard and Profile
-- **partner**: Access to PartnerDashboard (calendar view, content plan, sponsored ads, reels/video, client approval system)
+- **partner**: Access to PartnerDashboard (client info tab with account manager & marketing strategies, calendar view with rejection/edit color indicators, content plan, sponsored ads, reels/video, client approval system)
 
 ## Replit Configuration
 

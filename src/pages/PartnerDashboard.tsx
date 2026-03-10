@@ -6,7 +6,7 @@ import Toast from '@/components/Toast';
 import {
   Briefcase, Calendar, CheckCircle, XCircle, AlertTriangle,
   Plus, ChevronRight, ChevronLeft, Video, Megaphone, FileText,
-  Clock, Eye, X, ListChecks, Pencil
+  Clock, Eye, X, ListChecks, Pencil, User, Info, Target, Trash2
 } from 'lucide-react';
 
 type CalendarItem = {
@@ -41,7 +41,12 @@ export default function PartnerDashboard() {
   const [teamMembers, setTeamMembers] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
-  const [activeTab, setActiveTab] = useState<'calendar' | 'content' | 'ads' | 'reels'>('calendar');
+  const [activeTab, setActiveTab] = useState<'calendar' | 'content' | 'ads' | 'reels' | 'info'>('calendar');
+  const [strategies, setStrategies] = useState<any[]>([]);
+  const [partnerInfo, setPartnerInfo] = useState<any>(null);
+  const [accountManager, setAccountManager] = useState<any>(null);
+  const [newStrategy, setNewStrategy] = useState({ title: '', content: '' });
+  const [showAddStrategy, setShowAddStrategy] = useState(false);
 
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -79,13 +84,20 @@ export default function PartnerDashboard() {
         setTasks([]);
         setAds([]);
         setReels([]);
+        setStrategies([]);
+        setAccountManager(null);
+        setPartnerInfo(null);
         setIsLoading(false);
         return;
       }
 
+      const partner = allTeam.find((m: any) => m.id == userId);
+      setPartnerInfo(partner || null);
+
       const allTasks: any[] = [];
       const allAds: any[] = [];
       const allReels: any[] = [];
+      const allStrategies: any[] = [];
 
       const tasksRes = await fetch('/api/tasks');
       const allTasksData = await tasksRes.json();
@@ -95,21 +107,31 @@ export default function PartnerDashboard() {
         projectTasks.forEach((t: any) => { t._projectTitle = proj.title; });
         allTasks.push(...projectTasks);
 
-        const [adsRes, reelsRes] = await Promise.all([
+        const [adsRes, reelsRes, stratRes] = await Promise.all([
           fetch(`/api/projects/${proj.id}/sponsored-ads`),
           fetch(`/api/projects/${proj.id}/reels-schedule`),
+          fetch(`/api/projects/${proj.id}/marketing-strategies`),
         ]);
         const adsData = await adsRes.json();
         const reelsData = await reelsRes.json();
+        const stratData = await stratRes.json();
         adsData.forEach((a: any) => { a._projectTitle = proj.title; a._projectId = proj.id; });
         reelsData.forEach((r: any) => { r._projectTitle = proj.title; r._projectId = proj.id; });
+        stratData.forEach((s: any) => { s._projectTitle = proj.title; s._projectId = proj.id; });
         allAds.push(...adsData);
         allReels.push(...reelsData);
+        allStrategies.push(...stratData);
+
+        if (proj.account_manager_id) {
+          const mgr = allTeam.find((m: any) => Number(m.id) === Number(proj.account_manager_id));
+          if (mgr) setAccountManager(mgr);
+        }
       }
 
       setTasks(allTasks);
       setAds(allAds);
       setReels(allReels);
+      setStrategies(allStrategies);
     } catch (error) {
       console.error('Error fetching data:', error);
     } finally {
@@ -333,6 +355,7 @@ export default function PartnerDashboard() {
   if (isLoading) return <LoadingSpinner />;
 
   const tabs = [
+    { key: 'info' as const, label: 'معلومات العميل', icon: Info },
     { key: 'calendar' as const, label: 'التقويم', icon: Calendar },
     { key: 'content' as const, label: 'خطة المحتوى', icon: FileText },
     { key: 'ads' as const, label: 'إعلانات ممولة', icon: Megaphone },
@@ -377,6 +400,191 @@ export default function PartnerDashboard() {
         </div>
 
         <div className="p-4 md:p-5">
+          {activeTab === 'info' && (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="bg-gradient-to-br from-indigo-50 to-white rounded-xl border border-indigo-100 p-5">
+                  <h3 className="text-base font-bold text-gray-900 mb-4 flex items-center gap-2">
+                    <User className="w-5 h-5 text-indigo-600" />
+                    بيانات العميل
+                  </h3>
+                  <div className="space-y-3">
+                    <div>
+                      <p className="text-xs font-medium text-gray-500">اسم العميل</p>
+                      <p className="text-sm font-bold text-gray-900 mt-0.5">{partnerInfo?.name || '—'}</p>
+                    </div>
+                    {partnerInfo?.role && (
+                      <div>
+                        <p className="text-xs font-medium text-gray-500">المجال / التخصص</p>
+                        <p className="text-sm text-gray-900 mt-0.5">{partnerInfo.role}</p>
+                      </div>
+                    )}
+                    {partnerInfo?.phone && (
+                      <div>
+                        <p className="text-xs font-medium text-gray-500">رقم التواصل</p>
+                        <p className="text-sm text-gray-900 mt-0.5" dir="ltr">{partnerInfo.phone}</p>
+                      </div>
+                    )}
+                    {partnerInfo?.description && (
+                      <div>
+                        <p className="text-xs font-medium text-gray-500">وصف العميل / طبيعة النشاط</p>
+                        <p className="text-sm text-gray-700 mt-0.5 bg-white rounded-lg p-3 border border-gray-100 leading-relaxed whitespace-pre-wrap">{partnerInfo.description}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="bg-gradient-to-br from-emerald-50 to-white rounded-xl border border-emerald-100 p-5">
+                  <h3 className="text-base font-bold text-gray-900 mb-4 flex items-center gap-2">
+                    <Briefcase className="w-5 h-5 text-emerald-600" />
+                    إدارة الحساب
+                  </h3>
+                  <div className="space-y-3">
+                    <div>
+                      <p className="text-xs font-medium text-gray-500">اكاونت مانيجر / المسؤول عن المتابعة</p>
+                      {accountManager ? (
+                        <div className="flex items-center gap-3 mt-1 bg-white rounded-lg p-3 border border-gray-100">
+                          <div className="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-sm">
+                            {accountManager.name?.charAt(0) || '؟'}
+                          </div>
+                          <div>
+                            <p className="text-sm font-bold text-gray-900">{accountManager.name}</p>
+                            {accountManager.role && <p className="text-xs text-gray-500">{accountManager.role}</p>}
+                            {accountManager.phone && <p className="text-xs text-gray-500" dir="ltr">{accountManager.phone}</p>}
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="text-sm text-gray-400 mt-1">لم يتم تعيين مسؤول متابعة بعد</p>
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-xs font-medium text-gray-500">المشاريع النشطة</p>
+                      <div className="space-y-1.5 mt-1">
+                        {projects.map(p => (
+                          <div key={p.id} className="bg-white rounded-lg p-2.5 border border-gray-100 flex items-center justify-between">
+                            <div>
+                              <p className="text-sm font-medium text-gray-900">{p.title}</p>
+                              <p className="text-[11px] text-gray-500">{p.type === 'wedding' ? 'أعراس' : p.type === 'content' ? 'محتوى' : p.type === 'commercial' ? 'تجاري' : p.type === 'charity' ? 'خيري' : p.type}</p>
+                            </div>
+                            <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-bold",
+                              p.status === 'completed' ? 'bg-green-100 text-green-700' :
+                              p.status === 'in_progress' ? 'bg-blue-100 text-blue-700' :
+                              'bg-gray-100 text-gray-600'
+                            )}>
+                              {p.status === 'completed' ? 'مكتمل' : p.status === 'in_progress' ? 'جاري' : 'معلق'}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                    {projects[0]?.partner_package && (
+                      <div>
+                        <p className="text-xs font-medium text-gray-500">الباقة</p>
+                        <p className="text-sm text-gray-900 mt-0.5">{projects[0].partner_package}</p>
+                      </div>
+                    )}
+                    {projects[0]?.partner_policy && (
+                      <div>
+                        <p className="text-xs font-medium text-gray-500">سياسة الشراكة</p>
+                        <p className="text-sm text-gray-700 mt-0.5 bg-white rounded-lg p-3 border border-gray-100 leading-relaxed whitespace-pre-wrap">{projects[0].partner_policy}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-gradient-to-br from-purple-50 to-white rounded-xl border border-purple-100 p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
+                    <Target className="w-5 h-5 text-purple-600" />
+                    استراتيجية التسويق
+                  </h3>
+                  <button
+                    onClick={() => setShowAddStrategy(true)}
+                    className="flex items-center gap-1.5 bg-purple-600 text-white px-3 py-1.5 rounded-lg text-xs font-bold hover:bg-purple-700 transition-colors"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> إضافة استراتيجية
+                  </button>
+                </div>
+                {strategies.length === 0 ? (
+                  <div className="text-center py-8">
+                    <Target className="w-10 h-10 text-gray-300 mx-auto mb-2" />
+                    <p className="text-gray-500 text-sm">لا توجد استراتيجيات مسجلة بعد</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {strategies.map(s => (
+                      <div key={s.id} className="bg-white rounded-lg p-4 border border-gray-100 hover:shadow-sm transition-shadow">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex-1">
+                            <h4 className="text-sm font-bold text-gray-900 mb-1">{s.title}</h4>
+                            {s.content && <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-wrap">{s.content}</p>}
+                            <p className="text-[11px] text-gray-400 mt-2">{s._projectTitle} {s.created_at ? `• ${s.created_at.split('T')[0]}` : ''}</p>
+                          </div>
+                          <button
+                            onClick={async () => {
+                              try {
+                                const res = await fetch(`/api/marketing-strategies/${s.id}`, { method: 'DELETE' });
+                                if (!res.ok) throw new Error('Failed');
+                                setToast({ message: 'تم حذف الاستراتيجية', type: 'success' });
+                                await fetchData();
+                              } catch { setToast({ message: 'حدث خطأ', type: 'error' }); }
+                            }}
+                            className="text-gray-400 hover:text-red-500 transition-colors p-1"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="bg-gradient-to-br from-amber-50 to-white rounded-xl border border-amber-100 p-5">
+                <h3 className="text-base font-bold text-gray-900 mb-4 flex items-center gap-2">
+                  <Megaphone className="w-5 h-5 text-amber-600" />
+                  الحملات الفعّالة
+                </h3>
+                {(() => {
+                  const today = new Date().toISOString().split('T')[0];
+                  const activeAds = ads.filter(a => {
+                    if (a.start_date && a.start_date > today) return false;
+                    if (a.end_date && a.end_date < today) return false;
+                    return true;
+                  });
+                  if (activeAds.length === 0) return (
+                    <div className="text-center py-8">
+                      <Megaphone className="w-10 h-10 text-gray-300 mx-auto mb-2" />
+                      <p className="text-gray-500 text-sm">لا توجد حملات فعّالة حالياً</p>
+                    </div>
+                  );
+                  return (
+                    <div className="space-y-2">
+                      {activeAds.map(a => (
+                        <div key={a.id} className="bg-white rounded-lg p-3 border border-gray-100 flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <div className="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
+                              <Megaphone className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <p className="text-sm font-medium text-gray-900">{a.platform || 'إعلان ممول'}</p>
+                              <p className="text-[11px] text-gray-500">{a._projectTitle} • {a.start_date}{a.end_date ? ` → ${a.end_date}` : ''}</p>
+                            </div>
+                          </div>
+                          <div className="text-left">
+                            {a.budget > 0 && <p className="text-sm font-bold text-amber-700">{Number(a.budget).toLocaleString()} ₪</p>}
+                            <ApprovalBadge approval={a.client_approval || 'pending'} />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+          )}
+
           {activeTab === 'calendar' && (
             <div className="space-y-3">
               <div className="flex items-center justify-between mb-2">
@@ -413,11 +621,16 @@ export default function PartnerDashboard() {
                         isToday ? "bg-indigo-600 text-white" : "text-gray-600"
                       )}>{day}</span>
                       <div className="flex-1 flex flex-col gap-px overflow-hidden">
-                        {dayItems.slice(0, 2).map(item => (
-                          <div key={`${item.type}-${item.id}`} className={cn("text-[7px] md:text-[8px] px-0.5 rounded truncate text-white font-medium leading-tight", typeConfig[item.type].color)}>
-                            {item.title}
-                          </div>
-                        ))}
+                        {dayItems.slice(0, 2).map(item => {
+                          const itemColor = item.client_approval === 'rejected' ? 'bg-red-500' :
+                            item.client_approval === 'needs_edit' ? 'bg-amber-500' :
+                            typeConfig[item.type].color;
+                          return (
+                            <div key={`${item.type}-${item.id}`} className={cn("text-[7px] md:text-[8px] px-0.5 rounded truncate text-white font-medium leading-tight", itemColor)}>
+                              {item.title}
+                            </div>
+                          );
+                        })}
                         {dayItems.length > 2 && (
                           <span className="text-[7px] text-gray-400 text-center">+{dayItems.length - 2}</span>
                         )}
@@ -427,10 +640,12 @@ export default function PartnerDashboard() {
                 })}
               </div>
 
-              <div className="flex items-center gap-3 text-[10px] text-gray-400 pt-1">
+              <div className="flex items-center gap-3 text-[10px] text-gray-400 pt-1 flex-wrap">
                 <span className="flex items-center gap-1"><span className="w-2 h-2 bg-blue-500 rounded" /> مهام</span>
                 <span className="flex items-center gap-1"><span className="w-2 h-2 bg-purple-500 rounded" /> إعلانات</span>
                 <span className="flex items-center gap-1"><span className="w-2 h-2 bg-pink-500 rounded" /> ريلز</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 bg-red-500 rounded" /> مرفوض</span>
+                <span className="flex items-center gap-1"><span className="w-2 h-2 bg-amber-500 rounded" /> يحتاج تعديل</span>
               </div>
 
               {selectedDate && (
@@ -574,6 +789,44 @@ export default function PartnerDashboard() {
           )}
         </div>
       </div>
+
+      {showAddStrategy && (
+        <Modal title="إضافة استراتيجية تسويق" onClose={() => { setShowAddStrategy(false); setNewStrategy({ title: '', content: '' }); }}>
+          <form onSubmit={async (e) => {
+            e.preventDefault();
+            const sel = document.getElementById('strat-proj') as HTMLSelectElement | null;
+            const projId = sel ? parseInt(sel.value) : projects[0]?.id;
+            if (!projId) return;
+            try {
+              const res = await fetch(`/api/projects/${projId}/marketing-strategies`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title: newStrategy.title, content: newStrategy.content })
+              });
+              if (!res.ok) throw new Error('Failed');
+              setToast({ message: 'تمت إضافة الاستراتيجية بنجاح', type: 'success' });
+              setShowAddStrategy(false);
+              setNewStrategy({ title: '', content: '' });
+              await fetchData();
+            } catch { setToast({ message: 'حدث خطأ', type: 'error' }); }
+          }} className="space-y-4">
+            {projects.length > 1 && (
+              <FormField label="المشروع">
+                <select className="form-input" id="strat-proj">
+                  {projects.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
+                </select>
+              </FormField>
+            )}
+            <FormField label="عنوان الاستراتيجية">
+              <input required className="form-input" value={newStrategy.title} onChange={e => setNewStrategy({...newStrategy, title: e.target.value})} />
+            </FormField>
+            <FormField label="تفاصيل الاستراتيجية">
+              <textarea className="form-input min-h-[120px]" value={newStrategy.content} onChange={e => setNewStrategy({...newStrategy, content: e.target.value})} placeholder="وصف الاستراتيجية التسويقية، الأهداف، القنوات، الجمهور المستهدف..." />
+            </FormField>
+            <ModalButtons onCancel={() => { setShowAddStrategy(false); setNewStrategy({ title: '', content: '' }); }} submitLabel="إضافة" />
+          </form>
+        </Modal>
+      )}
 
       {showAddTask && (
         <Modal title="إضافة مهمة جديدة" onClose={() => setShowAddTask(false)}>
