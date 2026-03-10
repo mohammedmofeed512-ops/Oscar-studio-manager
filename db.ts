@@ -248,4 +248,24 @@ try { db.exec("ALTER TABLE sponsored_ads ADD COLUMN participating_trainees TEXT"
 try { db.exec("ALTER TABLE reels_schedule ADD COLUMN supervisor_id INTEGER"); } catch (e) {}
 try { db.exec("ALTER TABLE reels_schedule ADD COLUMN participating_trainees TEXT"); } catch (e) {}
 
+db.exec(`
+  CREATE TABLE IF NOT EXISTS tasbeeh_records (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    count INTEGER DEFAULT 0,
+    completed INTEGER DEFAULT 0,
+    points_earned INTEGER DEFAULT 0,
+    UNIQUE(user_id, date)
+  );
+
+  CREATE TABLE IF NOT EXISTS login_streaks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    login_date TEXT NOT NULL,
+    streak_count INTEGER DEFAULT 1,
+    UNIQUE(user_id, login_date)
+  );
+`);
+
 export default db;

@@ -13,9 +13,9 @@ A full-stack studio/photography business management application with Arabic RTL 
 ## Project Structure
 
 - `server.ts` - Express server with all API routes + Vite middleware
-- `db.ts` - SQLite database setup and schema initialization (13 tables)
+- `db.ts` - SQLite database setup and schema initialization (15 tables)
 - `src/` - React frontend
-  - `pages/` - 16 application pages (Login, Dashboard, Projects, ProjectDetails, Tasks, Team, Partners, Trainees, Management, Finance, Expenses, FinancialGoal, FinancialHistory, TeamDashboard, PartnerDashboard, Profile)
+  - `pages/` - 17 application pages (Login, Dashboard, Projects, ProjectDetails, Tasks, Team, Partners, Trainees, Management, Finance, Expenses, FinancialGoal, FinancialHistory, TeamDashboard, PartnerDashboard, Profile, Tasbeeh)
   - `components/` - Shared components (Layout, Avatar, Toast, ConfirmationModal, LoadingSpinner, Notifications)
   - `context/AuthContext.tsx` - React auth context (localStorage-based)
   - `lib/utils.ts` - Utility functions (cn)
@@ -23,7 +23,7 @@ A full-stack studio/photography business management application with Arabic RTL 
 
 ## Database Tables
 
-projects, tasks, team, expenses, goals, evaluations, trainee_evaluations, notifications, project_updates, project_items, marketing_strategies, sponsored_ads, reels_schedule
+projects, tasks, team, expenses, goals, evaluations, trainee_evaluations, notifications, project_updates, project_items, marketing_strategies, sponsored_ads, reels_schedule, tasbeeh_records, login_streaks
 
 ## Financial System
 
@@ -72,8 +72,8 @@ All routes prefixed with `/api/`:
 ## User Roles
 
 - **admin**: Full access to all pages (Dashboard, Projects, Tasks, Team, Partners, Trainees, Management, Finance, Expenses, Goals, Financial History, Profile)
-- **team/member**: Access to TeamDashboard and Profile
-- **trainee**: Access to TeamDashboard and Profile
+- **team/member**: Access to TeamDashboard, Tasbeeh, and Profile
+- **trainee**: Access to TeamDashboard, Tasbeeh, and Profile
 - **partner**: Access to PartnerDashboard (client info tab with account manager & marketing strategies, calendar view with rejection/edit color indicators, content plan, sponsored ads, reels/video, client approval system)
 
 ## Replit Configuration

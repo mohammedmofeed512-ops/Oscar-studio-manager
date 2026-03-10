@@ -21,7 +21,8 @@ import {
   ChevronDown,
   ChevronLeft,
   TrendingUp,
-  Target
+  Target,
+  Heart
 } from 'lucide-react';
 
 import Notifications from '@/components/Notifications';
@@ -77,16 +78,19 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         { name: 'سجل النتائج', href: '/financial-history', icon: FileText },
       ]
     },
+    { name: 'المسبحة', href: '/tasbeeh', icon: Heart },
     { name: 'الملف الشخصي', href: '/profile', icon: User },
   ];
 
   const teamNavigation = [
     { name: 'لوحتي', href: '/team-dashboard', icon: LayoutDashboard },
+    { name: 'المسبحة', href: '/tasbeeh', icon: Heart },
     { name: 'الملف الشخصي', href: '/profile', icon: User },
   ];
 
   const traineeNavigation = [
     { name: 'الواجهة', href: '/team-dashboard', icon: LayoutDashboard },
+    { name: 'المسبحة', href: '/tasbeeh', icon: Heart },
     { name: 'الملف الشخصي', href: '/profile', icon: User },
   ];
 

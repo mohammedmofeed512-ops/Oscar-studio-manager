@@ -1119,6 +1119,99 @@ async function startServer() {
   });
 
 
+  // Tasbeeh endpoints
+  app.get('/api/tasbeeh/today/:userId', (req, res) => {
+    try {
+      const { userId } = req.params;
+      const today = new Date().toISOString().split('T')[0];
+      let record = db.prepare('SELECT * FROM tasbeeh_records WHERE user_id = ? AND date = ?').get(userId, today) as any;
+      if (!record) {
+        db.prepare('INSERT INTO tasbeeh_records (user_id, date, count, completed, points_earned) VALUES (?, ?, 0, 0, 0)').run(userId, today);
+        record = db.prepare('SELECT * FROM tasbeeh_records WHERE user_id = ? AND date = ?').get(userId, today);
+      }
+      res.json(record);
+    } catch (err) {
+      res.status(500).json({ error: 'Server error' });
+    }
+  });
+
+  app.post('/api/tasbeeh/tap/:userId', (req, res) => {
+    try {
+      const { userId } = req.params;
+      const today = new Date().toISOString().split('T')[0];
+      const tapTransaction = db.transaction(() => {
+        let record = db.prepare('SELECT * FROM tasbeeh_records WHERE user_id = ? AND date = ?').get(userId, today) as any;
+        if (!record) {
+          db.prepare('INSERT INTO tasbeeh_records (user_id, date, count, completed, points_earned) VALUES (?, ?, 0, 0, 0)').run(userId, today);
+          record = db.prepare('SELECT * FROM tasbeeh_records WHERE user_id = ? AND date = ?').get(userId, today) as any;
+        }
+        if (record.completed) {
+          return record;
+        }
+        db.prepare('UPDATE tasbeeh_records SET count = count + 1, completed = CASE WHEN count + 1 >= 100 THEN 1 ELSE 0 END, points_earned = CASE WHEN count + 1 >= 100 THEN 10 ELSE 0 END WHERE id = ? AND completed = 0').run(record.id);
+        return db.prepare('SELECT * FROM tasbeeh_records WHERE id = ?').get(record.id);
+      });
+      const result = tapTransaction();
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ error: 'Server error' });
+    }
+  });
+
+  app.get('/api/tasbeeh/leaderboard', (req, res) => {
+    try {
+      const leaderboard = db.prepare(`
+        SELECT t.id as user_id, t.name, t.type, t.avatar_icon,
+          COALESCE(SUM(tr.points_earned), 0) as total_points,
+          COALESCE(SUM(tr.completed), 0) as total_completions
+        FROM team t
+        LEFT JOIN tasbeeh_records tr ON t.id = tr.user_id
+        WHERE t.type IN ('admin', 'member', 'trainee_1', 'trainee_2', 'trainee_3')
+        GROUP BY t.id
+        ORDER BY total_points DESC, total_completions DESC
+      `).all();
+      res.json(leaderboard);
+    } catch (err) {
+      res.status(500).json({ error: 'Server error' });
+    }
+  });
+
+  // Login streak endpoints
+  app.post('/api/login-streak/:userId', (req, res) => {
+    try {
+      const { userId } = req.params;
+      const today = new Date().toISOString().split('T')[0];
+      const existing = db.prepare('SELECT * FROM login_streaks WHERE user_id = ? AND login_date = ?').get(userId, today) as any;
+      if (existing) {
+        return res.json(existing);
+      }
+      const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+      const yesterdayRecord = db.prepare('SELECT * FROM login_streaks WHERE user_id = ? AND login_date = ?').get(userId, yesterday) as any;
+      const streakCount = yesterdayRecord ? yesterdayRecord.streak_count + 1 : 1;
+      db.prepare('INSERT INTO login_streaks (user_id, login_date, streak_count) VALUES (?, ?, ?)').run(userId, today, streakCount);
+      const record = db.prepare('SELECT * FROM login_streaks WHERE user_id = ? AND login_date = ?').get(userId, today);
+      res.json(record);
+    } catch (err) {
+      res.status(500).json({ error: 'Server error' });
+    }
+  });
+
+  app.get('/api/login-streak/:userId', (req, res) => {
+    try {
+      const { userId } = req.params;
+      const today = new Date().toISOString().split('T')[0];
+      const current = db.prepare('SELECT * FROM login_streaks WHERE user_id = ? AND login_date = ?').get(userId, today) as any;
+      const last7 = db.prepare('SELECT login_date, streak_count FROM login_streaks WHERE user_id = ? ORDER BY login_date DESC LIMIT 7').all(userId);
+      res.json({
+        streak: current?.streak_count || 0,
+        today_logged: !!current,
+        history: last7
+      });
+    } catch (err) {
+      res.status(500).json({ error: 'Server error' });
+    }
+  });
+
   // Vite middleware
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({

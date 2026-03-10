@@ -21,6 +21,7 @@ import Expenses from './pages/Expenses';
 import TeamDashboard from './pages/TeamDashboard';
 import PartnerDashboard from './pages/PartnerDashboard';
 import Profile from './pages/Profile';
+import Tasbeeh from './pages/Tasbeeh';
 import { AuthProvider } from './context/AuthContext';
 
 function AppContent() {
@@ -49,6 +50,7 @@ function AppContent() {
         <Route path="/team-dashboard" element={<TeamDashboard />} />
         <Route path="/partner-dashboard" element={<PartnerDashboard />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/tasbeeh" element={<Tasbeeh />} />
       </Routes>
     </Layout>
   );

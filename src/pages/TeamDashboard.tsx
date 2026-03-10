@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { CheckCircle, Clock, AlertCircle, Calendar, Briefcase, CheckSquare, Star, GraduationCap } from 'lucide-react';
+import { CheckCircle, Clock, AlertCircle, Calendar, Briefcase, CheckSquare, Star, GraduationCap, Flame } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
@@ -13,10 +13,15 @@ export default function TeamDashboard() {
   const [profile, setProfile] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [streakData, setStreakData] = useState<{ streak_count: number; history: any[] }>({ streak_count: 0, history: [] });
 
   useEffect(() => {
     if (userId) {
       fetchAll();
+      fetch(`/api/login-streak/${userId}`)
+        .then(res => res.json())
+        .then(data => setStreakData({ streak_count: data.streak || 0, history: data.history || [] }))
+        .catch(() => {});
     }
   }, [userId, role]);
 
@@ -187,7 +192,10 @@ export default function TeamDashboard() {
       )}
 
       <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-        <h1 className="text-2xl font-bold text-gray-900 mb-2">مرحباً، {user} 👋</h1>
+        <div className="flex items-center justify-between mb-2">
+          <h1 className="text-2xl font-bold text-gray-900">مرحباً، {user} 👋</h1>
+          <StreakWidget streakCount={streakData.streak_count} history={streakData.history} />
+        </div>
         <p className="text-gray-500">إليك نظرة عامة على مهامك ومشاريعك الحالية</p>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
@@ -429,6 +437,42 @@ function ScoreItem({ label, score }: { label: string; score: number }) {
             )}
           />
         ))}
+      </div>
+    </div>
+  );
+}
+
+function StreakWidget({ streakCount, history }: { streakCount: number; history: any[] }) {
+  const last7Days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const dateStr = d.toISOString().split('T')[0];
+    const hasLogin = history.some((h: any) => h.login_date === dateStr);
+    last7Days.push({ date: dateStr, active: hasLogin });
+  }
+
+  return (
+    <div className="bg-gradient-to-r from-orange-500 to-red-500 px-5 py-3 rounded-xl text-white shadow-md flex items-center gap-4">
+      <div className="flex items-center gap-2">
+        <Flame className="w-7 h-7 text-yellow-200" />
+        <div>
+          <p className="text-2xl font-bold leading-none">{streakCount}</p>
+          <p className="text-[11px] text-orange-100 mt-0.5">حماسة</p>
+        </div>
+      </div>
+      <div className="border-r border-white/30 h-10 mx-1" />
+      <div>
+        <p className="text-[10px] text-orange-100 mb-1">أيام متتالية</p>
+        <div className="flex gap-1">
+          {last7Days.map((day, i) => (
+            <div
+              key={i}
+              className={`w-3 h-3 rounded-full ${day.active ? 'bg-yellow-300' : 'bg-white/20'}`}
+              title={day.date}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );

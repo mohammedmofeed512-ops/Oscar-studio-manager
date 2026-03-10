@@ -74,6 +74,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem('studio_user', username);
     localStorage.setItem('studio_role', role);
     if (id) localStorage.setItem('studio_user_id', id.toString());
+
+    if (id) {
+      fetch(`/api/login-streak/${id}`, { method: 'POST' }).catch(() => {});
+    }
     
     if (role === 'team' || role === 'trainee') {
       navigate('/team-dashboard');
