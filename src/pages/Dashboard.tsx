@@ -49,10 +49,10 @@ export default function Dashboard() {
       const catCounts = { wedding: 0, content: 0, commercial: 0, charity: 0 };
       const monthlyProjects = projects.filter((p: any) => p.date && p.date.startsWith(currentMonth));
       monthlyProjects.forEach((p: any) => {
-        if (p.category === 'wedding') catCounts.wedding++;
-        else if (p.category === 'content') catCounts.content++;
-        else if (p.category === 'commercial') catCounts.commercial++;
-        else if (p.category === 'charity') catCounts.charity++;
+        if (p.type === 'wedding') catCounts.wedding++;
+        else if (p.type === 'content') catCounts.content++;
+        else if (p.type === 'commercial') catCounts.commercial++;
+        else if (p.type === 'charity') catCounts.charity++;
       });
       setProjectsByCategory(catCounts);
       setMonthlyRevenue(monthStats.revenue || 0);
