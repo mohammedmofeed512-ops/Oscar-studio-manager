@@ -41,3 +41,4 @@ externalPort = 80
 deploymentTarget = "autoscale"
 run = ["node", "--import", "tsx", "server.ts"]
 build = ["npm", "run", "build"]
+publicDir = "dist/public"
