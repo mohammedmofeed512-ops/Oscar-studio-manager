@@ -67,8 +67,7 @@ async function startServer() {
     const info = stmt.run(title, type, client, status || 'pending', date, budget, description, created_by, category || 'piecework', partner_id || null, account_manager_id || null, partner_policy || null, partner_package || null);
     const projectId = info.lastInsertRowid;
 
-    const effectiveCategory = category || 'piecework';
-    if (budget && budget > 0 && effectiveCategory !== 'piecework') {
+    if (budget && budget > 0) {
       db.prepare('INSERT INTO expenses (title, amount, category, date, project_id, created_by) VALUES (?, ?, ?, ?, ?, ?)').run(
         `إيرادات مشروع: ${title} [مشروع: ${projectId}]`, budget, 'إيرادات_مشروع', date || new Date().toISOString().slice(0, 10), projectId, 'نظام تلقائي'
       );
@@ -105,7 +104,7 @@ async function startServer() {
       req.params.id
     );
 
-    if (newCategory !== 'piecework' && newBudget && newBudget > 0) {
+    if (newBudget && newBudget > 0) {
       const existingIncome = db.prepare("SELECT id FROM expenses WHERE category = 'إيرادات_مشروع' AND title LIKE ?").get(`%[مشروع: ${req.params.id}]%`) as any;
       if (existingIncome) {
         db.prepare('UPDATE expenses SET title = ?, amount = ?, date = ? WHERE id = ?').run(
@@ -192,38 +191,10 @@ async function startServer() {
     const stmt = db.prepare('UPDATE project_items SET name = ?, price = ?, is_paid = ? WHERE id = ?');
     stmt.run(name, price, nowPaid ? 1 : 0, req.params.id);
 
-    const project = db.prepare('SELECT title FROM projects WHERE id = ?').get(currentItem.project_id) as any;
-    const projectTitle = project ? project.title : '';
-    const itemDate = new Date().toISOString().split('T')[0];
-
-    if (!wasPaid && nowPaid && price > 0) {
-      db.prepare('INSERT INTO expenses (title, amount, category, date, project_id, created_by) VALUES (?, ?, ?, ?, ?, ?)').run(
-        `إيرادات قطعة: ${name} — ${projectTitle} [قطعة: ${req.params.id}]`, price, 'إيرادات_مهمة', itemDate, currentItem.project_id, 'نظام تلقائي'
-      );
-    } else if (wasPaid && !nowPaid) {
-      db.prepare("DELETE FROM expenses WHERE category = 'إيرادات_مهمة' AND title LIKE ?").run(`%[قطعة: ${req.params.id}]%`);
-    } else if (wasPaid && nowPaid) {
-      const existingRec = db.prepare("SELECT id FROM expenses WHERE category = 'إيرادات_مهمة' AND title LIKE ?").get(`%[قطعة: ${req.params.id}]%`) as any;
-      if (existingRec) {
-        if (price > 0) {
-          db.prepare('UPDATE expenses SET title = ?, amount = ? WHERE id = ?').run(
-            `إيرادات قطعة: ${name} — ${projectTitle} [قطعة: ${req.params.id}]`, price, existingRec.id
-          );
-        } else {
-          db.prepare('DELETE FROM expenses WHERE id = ?').run(existingRec.id);
-        }
-      } else if (price > 0) {
-        db.prepare('INSERT INTO expenses (title, amount, category, date, project_id, created_by) VALUES (?, ?, ?, ?, ?, ?)').run(
-          `إيرادات قطعة: ${name} — ${projectTitle} [قطعة: ${req.params.id}]`, price, 'إيرادات_مهمة', itemDate, currentItem.project_id, 'نظام تلقائي'
-        );
-      }
-    }
-
     res.json({ success: true });
   });
 
   app.delete('/api/project-items/:id', (req, res) => {
-    db.prepare("DELETE FROM expenses WHERE category = 'إيرادات_مهمة' AND title LIKE ?").run(`%[قطعة: ${req.params.id}]%`);
     const stmt = db.prepare('DELETE FROM project_items WHERE id = ?');
     stmt.run(req.params.id);
     res.json({ success: true });
@@ -297,27 +268,11 @@ async function startServer() {
       }
 
       if (taskPrice && taskPrice > 0) {
-        const existing = db.prepare('SELECT id FROM expenses WHERE category = ? AND title LIKE ? AND project_id = ?').get('إيرادات_مهمة', `%[مهمة: ${currentTask.id}]%`, taskProjectId);
+        const existing = db.prepare('SELECT id FROM expenses WHERE category = ? AND title LIKE ?').get('إيرادات_مهمة', `%[مهمة: ${currentTask.id}]%`);
         if (!existing) {
           db.prepare('INSERT INTO expenses (title, amount, category, date, project_id, created_by) VALUES (?, ?, ?, ?, ?, ?)').run(
             `إيرادات مهمة: ${taskTitle} [مهمة: ${currentTask.id}]`, taskPrice, 'إيرادات_مهمة', taskDate, taskProjectId || null, 'نظام تلقائي'
           );
-        }
-      } else {
-        const pieceworkInfo = db.prepare(`
-          SELECT pi.price, t.pieces_count FROM tasks t
-          JOIN projects p ON t.project_id = p.id
-          JOIN project_items pi ON t.project_item_id = pi.id
-          WHERE t.id = ? AND p.category = 'piecework'
-        `).get(currentTask.id) as any;
-        if (pieceworkInfo && pieceworkInfo.price > 0) {
-          const totalPrice = pieceworkInfo.price * (pieceworkInfo.pieces_count || 1);
-          const existing = db.prepare('SELECT id FROM expenses WHERE category = ? AND title LIKE ? AND project_id = ?').get('إيرادات_مهمة', `%[مهمة: ${currentTask.id}]%`, taskProjectId);
-          if (!existing) {
-            db.prepare('INSERT INTO expenses (title, amount, category, date, project_id, created_by) VALUES (?, ?, ?, ?, ?, ?)').run(
-              `إيرادات مهمة: ${taskTitle} [مهمة: ${currentTask.id}]`, totalPrice, 'إيرادات_مهمة', taskDate, taskProjectId || null, 'نظام تلقائي'
-            );
-          }
         }
       }
     }
@@ -949,19 +904,9 @@ async function startServer() {
       const incomeStmt = db.prepare("SELECT SUM(amount) as total FROM expenses WHERE date LIKE ? AND category IN ('إيرادات_مشروع', 'إيرادات_مهمة')");
       const incomeFromRecords = incomeStmt.get(`${month}%`).total || 0;
 
-      const revenueStmt = db.prepare("SELECT SUM(budget) as total FROM projects WHERE date LIKE ? AND category != 'piecework'");
-      const fixedRevenue = revenueStmt.get(`${month}%`).total || 0;
+      const revenueStmt = db.prepare("SELECT SUM(budget) as total FROM projects WHERE date LIKE ? AND budget > 0");
+      const dynamicRevenue = revenueStmt.get(`${month}%`).total || 0;
 
-      const pieceworkRevenueStmt = db.prepare(`
-        SELECT SUM(pi.price * t.pieces_count) as total
-        FROM tasks t
-        JOIN projects p ON t.project_id = p.id
-        JOIN project_items pi ON t.project_item_id = pi.id
-        WHERE p.category = 'piecework' AND t.status = 'done' AND t.due_date LIKE ?
-      `);
-      const pieceworkRevenue = pieceworkRevenueStmt.get(`${month}%`).total || 0;
-
-      const dynamicRevenue = fixedRevenue + pieceworkRevenue;
       const revenue = Math.max(incomeFromRecords, dynamicRevenue);
 
       const expensesStmt = db.prepare("SELECT SUM(amount) as total FROM expenses WHERE date LIKE ? AND category NOT IN ('إيرادات_مشروع', 'إيرادات_مهمة')");
