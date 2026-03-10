@@ -47,6 +47,8 @@ export default function PartnerDashboard() {
   const [accountManager, setAccountManager] = useState<any>(null);
   const [newStrategy, setNewStrategy] = useState({ title: '', content: '' });
   const [showAddStrategy, setShowAddStrategy] = useState(false);
+  const [editingStrategy, setEditingStrategy] = useState<any>(null);
+  const [editStrategyForm, setEditStrategyForm] = useState({ title: '', content: '' });
 
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -521,19 +523,30 @@ export default function PartnerDashboard() {
                             {s.content && <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-wrap">{s.content}</p>}
                             <p className="text-[11px] text-gray-400 mt-2">{s._projectTitle} {s.created_at ? `• ${s.created_at.split('T')[0]}` : ''}</p>
                           </div>
-                          <button
-                            onClick={async () => {
-                              try {
-                                const res = await fetch(`/api/marketing-strategies/${s.id}`, { method: 'DELETE' });
-                                if (!res.ok) throw new Error('Failed');
-                                setToast({ message: 'تم حذف الاستراتيجية', type: 'success' });
-                                await fetchData();
-                              } catch { setToast({ message: 'حدث خطأ', type: 'error' }); }
-                            }}
-                            className="text-gray-400 hover:text-red-500 transition-colors p-1"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => {
+                                setEditingStrategy(s);
+                                setEditStrategyForm({ title: s.title, content: s.content || '' });
+                              }}
+                              className="text-gray-400 hover:text-indigo-600 transition-colors p-1"
+                            >
+                              <Pencil className="w-4 h-4" />
+                            </button>
+                            <button
+                              onClick={async () => {
+                                try {
+                                  const res = await fetch(`/api/marketing-strategies/${s.id}`, { method: 'DELETE' });
+                                  if (!res.ok) throw new Error('Failed');
+                                  setToast({ message: 'تم حذف الاستراتيجية', type: 'success' });
+                                  await fetchData();
+                                } catch { setToast({ message: 'حدث خطأ', type: 'error' }); }
+                              }}
+                              className="text-gray-400 hover:text-red-500 transition-colors p-1"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </div>
                       </div>
                     ))}
@@ -824,6 +837,33 @@ export default function PartnerDashboard() {
               <textarea className="form-input min-h-[120px]" value={newStrategy.content} onChange={e => setNewStrategy({...newStrategy, content: e.target.value})} placeholder="وصف الاستراتيجية التسويقية، الأهداف، القنوات، الجمهور المستهدف..." />
             </FormField>
             <ModalButtons onCancel={() => { setShowAddStrategy(false); setNewStrategy({ title: '', content: '' }); }} submitLabel="إضافة" />
+          </form>
+        </Modal>
+      )}
+
+      {editingStrategy && (
+        <Modal title="تعديل الاستراتيجية" onClose={() => setEditingStrategy(null)}>
+          <form onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              const res = await fetch(`/api/marketing-strategies/${editingStrategy.id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title: editStrategyForm.title, content: editStrategyForm.content })
+              });
+              if (!res.ok) throw new Error('Failed');
+              setToast({ message: 'تم تعديل الاستراتيجية بنجاح', type: 'success' });
+              setEditingStrategy(null);
+              await fetchData();
+            } catch { setToast({ message: 'حدث خطأ', type: 'error' }); }
+          }} className="space-y-4">
+            <FormField label="عنوان الاستراتيجية">
+              <input required className="form-input" value={editStrategyForm.title} onChange={e => setEditStrategyForm({...editStrategyForm, title: e.target.value})} />
+            </FormField>
+            <FormField label="تفاصيل الاستراتيجية">
+              <textarea className="form-input min-h-[120px]" value={editStrategyForm.content} onChange={e => setEditStrategyForm({...editStrategyForm, content: e.target.value})} placeholder="وصف الاستراتيجية التسويقية، الأهداف، القنوات، الجمهور المستهدف..." />
+            </FormField>
+            <ModalButtons onCancel={() => setEditingStrategy(null)} submitLabel="حفظ التعديلات" />
           </form>
         </Modal>
       )}

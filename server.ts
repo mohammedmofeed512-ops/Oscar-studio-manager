@@ -380,6 +380,12 @@ async function startServer() {
     res.json({ id: info.lastInsertRowid });
   });
 
+  app.put('/api/marketing-strategies/:id', (req, res) => {
+    const { title, content } = req.body;
+    db.prepare('UPDATE marketing_strategies SET title = ?, content = ? WHERE id = ?').run(title, content, req.params.id);
+    res.json({ success: true });
+  });
+
   app.delete('/api/marketing-strategies/:id', (req, res) => {
     db.prepare('DELETE FROM marketing_strategies WHERE id = ?').run(req.params.id);
     res.json({ success: true });
