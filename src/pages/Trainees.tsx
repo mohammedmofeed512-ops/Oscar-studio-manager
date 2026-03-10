@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Trash2, Edit2, RefreshCw, GraduationCap, ArrowUpCircle, Star } from 'lucide-react';
+import { Plus, Trash2, Edit2, RefreshCw, GraduationCap, ArrowUpCircle, Star, ClipboardCheck } from 'lucide-react';
 import ConfirmationModal from '@/components/ConfirmationModal';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
@@ -356,7 +356,7 @@ export default function Trainees() {
             }
 
             return (
-              <div key={trainee.id} className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex items-center gap-4 relative overflow-hidden group hover:border-indigo-200 transition-colors">
+              <div key={trainee.id} className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex items-center gap-4 relative overflow-hidden hover:border-indigo-200 transition-colors">
                 <Avatar
                   icon={trainee.avatar_icon}
                   color={trainee.avatar}
@@ -406,24 +406,24 @@ export default function Trainees() {
                     </button>
                   </div>
                 </div>
-                <div className="flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="flex flex-col gap-1.5">
                   <button
                     onClick={() => handleOpenEvaluationModal(trainee)}
-                    className="p-1.5 text-gray-400 hover:text-yellow-600 hover:bg-yellow-50 rounded-md transition-colors"
+                    className="p-1.5 text-green-600 bg-green-50 hover:bg-green-100 rounded-md transition-colors"
                     title="تقييم"
                   >
-                    <Star className="w-4 h-4" />
+                    <ClipboardCheck className="w-4 h-4" />
                   </button>
                   <button
                     onClick={() => handleOpenModal(trainee)}
-                    className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-md transition-colors"
+                    className="p-1.5 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-md transition-colors"
                     title="تعديل"
                   >
                     <Edit2 className="w-4 h-4" />
                   </button>
                   <button
                     onClick={() => handleDelete(trainee.id)}
-                    className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                    className="p-1.5 text-red-500 bg-red-50 hover:bg-red-100 rounded-md transition-colors"
                     title="حذف"
                   >
                     <Trash2 className="w-4 h-4" />

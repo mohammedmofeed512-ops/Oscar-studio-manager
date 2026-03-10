@@ -261,7 +261,7 @@ export default function Team() {
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {[...team].filter((m: any) => m.contract_type === 'contract').sort((a: any, b: any) => (b.avg_rating || 0) - (a.avg_rating || 0)).map((member: any) => (
-                <div key={member.id} className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex items-center gap-4 relative overflow-hidden group hover:border-indigo-200 transition-colors">
+                <div key={member.id} className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex items-center gap-4 relative overflow-hidden hover:border-indigo-200 transition-colors">
                   {member.avg_rating > 0 && (
                     <div className="absolute top-0 left-0 bg-yellow-400 text-white px-2 py-0.5 rounded-br-lg flex items-center gap-1 shadow-sm">
                       <Star className="w-3 h-3 fill-current" />
@@ -293,23 +293,25 @@ export default function Team() {
                       </p>
                     )}
                   </div>
-                  <div className="flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="flex flex-col gap-1.5">
                     <button 
                       onClick={() => handleOpenEvaluation(member)}
-                      className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-md transition-colors"
+                      className="p-1.5 text-green-600 bg-green-50 hover:bg-green-100 rounded-md transition-colors"
                       title="تقييم الأداء"
                     >
                       <ClipboardCheck className="w-4 h-4" />
                     </button>
                     <button 
                       onClick={() => handleOpenModal(member)}
-                      className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-md transition-colors"
+                      className="p-1.5 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-md transition-colors"
+                      title="تعديل"
                     >
                       <Edit2 className="w-4 h-4" />
                     </button>
                     <button 
                       onClick={() => handleDelete(member.id)}
-                      className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                      className="p-1.5 text-red-500 bg-red-50 hover:bg-red-100 rounded-md transition-colors"
+                      title="حذف"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -331,7 +333,7 @@ export default function Team() {
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {[...team].filter((m: any) => m.contract_type !== 'contract').sort((a: any, b: any) => (b.avg_rating || 0) - (a.avg_rating || 0)).map((member: any) => (
-                <div key={member.id} className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex items-center gap-4 relative overflow-hidden group hover:border-emerald-200 transition-colors">
+                <div key={member.id} className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm flex items-center gap-4 relative overflow-hidden hover:border-emerald-200 transition-colors">
                   {member.avg_rating > 0 && (
                     <div className="absolute top-0 left-0 bg-yellow-400 text-white px-2 py-0.5 rounded-br-lg flex items-center gap-1 shadow-sm">
                       <Star className="w-3 h-3 fill-current" />
@@ -406,23 +408,25 @@ export default function Team() {
                       </div>
                     )}
                   </div>
-                  <div className="flex flex-col gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="flex flex-col gap-1.5">
                     <button 
                       onClick={() => handleOpenEvaluation(member)}
-                      className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-md transition-colors"
+                      className="p-1.5 text-green-600 bg-green-50 hover:bg-green-100 rounded-md transition-colors"
                       title="تقييم الأداء"
                     >
                       <ClipboardCheck className="w-4 h-4" />
                     </button>
                     <button 
                       onClick={() => handleOpenModal(member)}
-                      className="p-1.5 text-gray-400 hover:text-emerald-600 hover:bg-emerald-50 rounded-md transition-colors"
+                      className="p-1.5 text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-md transition-colors"
+                      title="تعديل"
                     >
                       <Edit2 className="w-4 h-4" />
                     </button>
                     <button 
                       onClick={() => handleDelete(member.id)}
-                      className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                      className="p-1.5 text-red-500 bg-red-50 hover:bg-red-100 rounded-md transition-colors"
+                      title="حذف"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
