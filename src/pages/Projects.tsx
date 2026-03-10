@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Search, Trash2, Calendar, DollarSign, UserCheck, LayoutGrid, List, Clock, RefreshCw } from 'lucide-react';
+import { Plus, Search, Trash2, Calendar, DollarSign, UserCheck, LayoutGrid, List, Clock, RefreshCw, Edit2, Copy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
@@ -21,7 +21,9 @@ export default function Projects() {
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [partners, setPartners] = useState<any[]>([]);
   const [team, setTeam] = useState<any[]>([]);
-  const [newProject, setNewProject] = useState({
+  const [editProjectId, setEditProjectId] = useState<number | null>(null);
+
+  const emptyProject = {
     title: '',
     type: 'wedding',
     category: 'piecework',
@@ -33,7 +35,9 @@ export default function Projects() {
     account_manager_id: '',
     partner_policy: '',
     partner_package: ''
-  });
+  };
+
+  const [newProject, setNewProject] = useState(emptyProject);
 
   const fetchProjects = async () => {
     try {
@@ -96,37 +100,78 @@ export default function Projects() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const res = await fetch('/api/projects', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ...newProject,
-          budget: newProject.budget ? Number(newProject.budget) : 0,
-          created_by: user
-        })
-      });
-      if (!res.ok) throw new Error('Failed to create');
-      const created = await res.json();
-      setProjects(prev => [...prev, created]);
-      setToast({ message: 'تم إضافة المشروع بنجاح', type: 'success' });
+      const projectData = {
+        ...newProject,
+        budget: newProject.budget ? Number(newProject.budget) : 0,
+        partner_id: newProject.partner_id || null,
+        account_manager_id: newProject.account_manager_id || null,
+        created_by: user
+      };
+
+      if (editProjectId) {
+        const res = await fetch(`/api/projects/${editProjectId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(projectData)
+        });
+        if (!res.ok) throw new Error('Failed to update');
+        setToast({ message: 'تم تحديث المشروع بنجاح', type: 'success' });
+      } else {
+        const res = await fetch('/api/projects', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(projectData)
+        });
+        if (!res.ok) throw new Error('Failed to create');
+        setToast({ message: 'تم إضافة المشروع بنجاح', type: 'success' });
+      }
+
       setIsModalOpen(false);
-      setNewProject({
-        title: '',
-        type: 'wedding',
-        category: 'piecework',
-        client: '',
-        date: '',
-        budget: '',
-        description: '',
-        partner_id: '',
-        account_manager_id: '',
-        partner_policy: '',
-        partner_package: ''
-      });
+      setNewProject(emptyProject);
+      setEditProjectId(null);
+      await fetchProjects();
     } catch (error) {
-      console.error('Error creating project:', error);
-      setToast({ message: 'حدث خطأ أثناء إضافة المشروع', type: 'error' });
+      console.error('Error saving project:', error);
+      setToast({ message: 'حدث خطأ أثناء حفظ المشروع', type: 'error' });
     }
+  };
+
+  const handleEditProject = (e: React.MouseEvent, project: any) => {
+    e.stopPropagation();
+    setNewProject({
+      title: project.title || '',
+      type: project.type || 'wedding',
+      category: project.category || 'piecework',
+      client: project.client || '',
+      date: project.date || '',
+      budget: project.budget?.toString() || '',
+      description: project.description || '',
+      partner_id: project.partner_id?.toString() || '',
+      account_manager_id: project.account_manager_id?.toString() || '',
+      partner_policy: project.partner_policy || '',
+      partner_package: project.partner_package || ''
+    });
+    setEditProjectId(project.id);
+    setIsModalOpen(true);
+  };
+
+  const handleCopyProject = (e: React.MouseEvent, project: any) => {
+    e.stopPropagation();
+    setNewProject({
+      title: `${project.title} (نسخة)`,
+      type: project.type || 'wedding',
+      category: project.category || 'piecework',
+      client: project.client || '',
+      date: '',
+      budget: project.budget?.toString() || '',
+      description: project.description || '',
+      partner_id: project.partner_id?.toString() || '',
+      account_manager_id: project.account_manager_id?.toString() || '',
+      partner_policy: project.partner_policy || '',
+      partner_package: project.partner_package || ''
+    });
+    setEditProjectId(null);
+    setIsModalOpen(true);
   };
 
   const filteredProjects = Array.isArray(projects)
@@ -202,7 +247,7 @@ export default function Projects() {
             </button>
           </div>
           <button 
-            onClick={() => setIsModalOpen(true)}
+            onClick={() => { setNewProject(emptyProject); setEditProjectId(null); setIsModalOpen(true); }}
             className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition-colors"
           >
             <Plus className="w-4 h-4" />
@@ -269,13 +314,29 @@ export default function Projects() {
                         <span className={cn("px-2.5 py-0.5 rounded-full text-xs font-medium", getTypeColor(project.type))}>
                           {getTypeLabel(project.type)}
                         </span>
-                        <button 
-                          onClick={(e) => handleDelete(e, project.id)}
-                          className="text-gray-400 hover:text-red-500 transition-colors"
-                          title="حذف المشروع"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={(e) => handleCopyProject(e, project)}
+                            className="p-1 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
+                            title="نسخ المشروع"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            onClick={(e) => handleEditProject(e, project)}
+                            className="p-1 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors"
+                            title="تعديل المشروع"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button 
+                            onClick={(e) => handleDelete(e, project.id)}
+                            className="p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded transition-colors"
+                            title="حذف المشروع"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </div>
                       
                       <h3 className="text-lg font-bold text-gray-900 mb-1">{project.title}</h3>
@@ -400,10 +461,24 @@ export default function Projects() {
                     </div>
                   </div>
 
-                  <div className="md:col-span-1 flex justify-end">
+                  <div className="md:col-span-1 flex justify-end items-center gap-1">
+                    <button
+                      onClick={(e) => handleCopyProject(e, project)}
+                      className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition-colors"
+                      title="نسخ المشروع"
+                    >
+                      <Copy className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={(e) => handleEditProject(e, project)}
+                      className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded transition-colors"
+                      title="تعديل المشروع"
+                    >
+                      <Edit2 className="w-4 h-4" />
+                    </button>
                     <button 
                       onClick={(e) => handleDelete(e, project.id)}
-                      className="text-gray-400 hover:text-red-500 transition-colors p-2"
+                      className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded transition-colors"
                       title="حذف المشروع"
                     >
                       <Trash2 className="w-4 h-4" />
@@ -425,7 +500,7 @@ export default function Projects() {
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
           <div className="bg-white rounded-xl max-w-md w-full p-6 max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-bold mb-4">إضافة مشروع جديد</h3>
+            <h3 className="text-lg font-bold mb-4">{editProjectId ? 'تعديل المشروع' : 'إضافة مشروع جديد'}</h3>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">اسم المشروع</label>
@@ -560,7 +635,7 @@ export default function Projects() {
               <div className="flex justify-end gap-3 mt-6">
                 <button 
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
+                  onClick={() => { setIsModalOpen(false); setEditProjectId(null); setNewProject(emptyProject); }}
                   className="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg"
                 >
                   إلغاء
@@ -569,7 +644,7 @@ export default function Projects() {
                   type="submit"
                   className="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
                 >
-                  حفظ
+                  {editProjectId ? 'تحديث' : 'حفظ'}
                 </button>
               </div>
             </form>
