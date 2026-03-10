@@ -131,6 +131,9 @@ async function startServer() {
         db.prepare('DELETE FROM expenses WHERE project_id = ?').run(projectId);
         db.prepare('DELETE FROM project_updates WHERE project_id = ?').run(projectId);
         db.prepare('DELETE FROM project_items WHERE project_id = ?').run(projectId);
+        db.prepare('DELETE FROM marketing_strategies WHERE project_id = ?').run(projectId);
+        db.prepare('DELETE FROM sponsored_ads WHERE project_id = ?').run(projectId);
+        db.prepare('DELETE FROM reels_schedule WHERE project_id = ?').run(projectId);
         db.prepare('DELETE FROM projects WHERE id = ?').run(projectId);
       });
       deleteProject();
