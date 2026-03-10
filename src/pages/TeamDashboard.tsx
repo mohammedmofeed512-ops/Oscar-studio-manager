@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { CheckCircle, Clock, AlertCircle, Calendar, Briefcase, CheckSquare, Star, GraduationCap, Flame, Crown, Trophy, ShieldCheck, Footprints, Zap, Target, Heart, Sparkles, Sun, Coins, Gem, Rocket } from 'lucide-react';
+import { CheckCircle, Clock, AlertCircle, Calendar, Briefcase, CheckSquare, Star, GraduationCap, Flame, Crown, Trophy, ShieldCheck, Footprints, Zap, Target, Heart, Sparkles, Sun, Coins, Gem, Rocket, MessageSquare, Building2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
@@ -16,6 +16,27 @@ export default function TeamDashboard() {
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [streakData, setStreakData] = useState<{ streak_count: number; history: any[] }>({ streak_count: 0, history: [] });
   const [selectedBadges, setSelectedBadges] = useState<any[]>([]);
+  const [admins, setAdmins] = useState<any[]>([]);
+  const [isAdminEvalOpen, setIsAdminEvalOpen] = useState(false);
+  const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
+  const [adminEvalData, setAdminEvalData] = useState({
+    admin_id: '',
+    month: new Date().toISOString().slice(0, 7),
+    communication_score: 0,
+    support_score: 0,
+    fairness_score: 0,
+    leadership_score: 0,
+    organization_score: 0,
+    notes: ''
+  });
+  const [feedbackData, setFeedbackData] = useState({
+    month: new Date().toISOString().slice(0, 7),
+    overall_rating: 0,
+    environment_rating: 0,
+    growth_rating: 0,
+    suggestions: '',
+    notes: ''
+  });
 
   useEffect(() => {
     if (userId) {
@@ -28,8 +49,58 @@ export default function TeamDashboard() {
         .then(res => res.json())
         .then(data => setSelectedBadges(Array.isArray(data) ? data : []))
         .catch(() => {});
+      fetch('/api/team')
+        .then(res => res.json())
+        .then(data => setAdmins(data.filter((m: any) => m.type === 'admin')))
+        .catch(() => {});
     }
   }, [userId, role]);
+
+  const handleAdminEvalSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adminEvalData.admin_id) {
+      setToast({ message: 'اختر المدير للتقييم', type: 'error' });
+      return;
+    }
+    try {
+      const res = await fetch('/api/admin-evaluations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...adminEvalData,
+          evaluator_id: userId,
+          evaluator_type: role === 'trainee' ? 'trainee' : 'member'
+        })
+      });
+      if (!res.ok) throw new Error();
+      setToast({ message: 'تم إرسال تقييم الإدارة بنجاح', type: 'success' });
+      setIsAdminEvalOpen(false);
+      setAdminEvalData({ admin_id: '', month: new Date().toISOString().slice(0, 7), communication_score: 0, support_score: 0, fairness_score: 0, leadership_score: 0, organization_score: 0, notes: '' });
+    } catch {
+      setToast({ message: 'حدث خطأ أثناء إرسال التقييم', type: 'error' });
+    }
+  };
+
+  const handleFeedbackSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await fetch('/api/company-feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...feedbackData,
+          user_id: userId,
+          user_type: role === 'trainee' ? 'trainee' : 'member'
+        })
+      });
+      if (!res.ok) throw new Error();
+      setToast({ message: 'تم إرسال رأيك بنجاح، شكراً لك!', type: 'success' });
+      setIsFeedbackOpen(false);
+      setFeedbackData({ month: new Date().toISOString().slice(0, 7), overall_rating: 0, environment_rating: 0, growth_rating: 0, suggestions: '', notes: '' });
+    } catch {
+      setToast({ message: 'حدث خطأ أثناء إرسال الرأي', type: 'error' });
+    }
+  };
 
   const fetchAll = async () => {
     setIsLoading(true);
@@ -389,6 +460,29 @@ export default function TeamDashboard() {
             </div>
           </div>
 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <button
+              onClick={() => setIsAdminEvalOpen(true)}
+              className="bg-gradient-to-br from-indigo-500 to-indigo-600 text-white rounded-xl p-5 text-right hover:from-indigo-600 hover:to-indigo-700 transition-all shadow-sm"
+            >
+              <div className="flex items-center gap-3 mb-2">
+                <Star className="w-6 h-6 text-indigo-200" />
+                <span className="font-bold text-lg">تقييم الإدارة</span>
+              </div>
+              <p className="text-indigo-100 text-sm">قيّم أداء المدراء بسرية تامة</p>
+            </button>
+            <button
+              onClick={() => setIsFeedbackOpen(true)}
+              className="bg-gradient-to-br from-green-500 to-green-600 text-white rounded-xl p-5 text-right hover:from-green-600 hover:to-green-700 transition-all shadow-sm"
+            >
+              <div className="flex items-center gap-3 mb-2">
+                <MessageSquare className="w-6 h-6 text-green-200" />
+                <span className="font-bold text-lg">رأيك يهمنا</span>
+              </div>
+              <p className="text-green-100 text-sm">شاركنا مقترحاتك وملاحظاتك عن الشركة</p>
+            </button>
+          </div>
+
           <div className="space-y-4">
             <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
               <Briefcase className="w-5 h-5 text-indigo-600" />
@@ -428,6 +522,118 @@ export default function TeamDashboard() {
           </div>
         </div>
       </div>
+
+      {isAdminEvalOpen && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6">
+            <div className="flex items-center gap-2 mb-5">
+              <Star className="w-5 h-5 text-indigo-600" />
+              <h3 className="text-lg font-bold">تقييم الإدارة</h3>
+            </div>
+            <p className="text-sm text-gray-500 mb-4">تقييمك سري ويساعد في تحسين بيئة العمل</p>
+            <form onSubmit={handleAdminEvalSubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">اختر المدير</label>
+                <select
+                  value={adminEvalData.admin_id}
+                  onChange={e => setAdminEvalData({ ...adminEvalData, admin_id: e.target.value })}
+                  className="w-full border rounded-lg px-3 py-2"
+                  required
+                >
+                  <option value="">اختر...</option>
+                  {admins.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">الشهر</label>
+                <input type="month" value={adminEvalData.month} onChange={e => setAdminEvalData({ ...adminEvalData, month: e.target.value })} className="w-full border rounded-lg px-3 py-2" />
+              </div>
+              {[
+                { key: 'communication_score', label: 'التواصل والوضوح' },
+                { key: 'support_score', label: 'الدعم والمساندة' },
+                { key: 'fairness_score', label: 'العدالة والإنصاف' },
+                { key: 'leadership_score', label: 'القيادة والتوجيه' },
+                { key: 'organization_score', label: 'التنظيم والإدارة' },
+              ].map(({ key, label }) => (
+                <div key={key}>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
+                  <div className="flex gap-1">
+                    {[1, 2, 3, 4, 5].map(s => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => setAdminEvalData({ ...adminEvalData, [key]: s })}
+                        className="p-1"
+                      >
+                        <Star className={`w-7 h-7 transition-colors ${s <= (adminEvalData as any)[key] ? 'text-yellow-400 fill-yellow-400' : 'text-gray-200 hover:text-yellow-200'}`} />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">ملاحظات (اختياري)</label>
+                <textarea value={adminEvalData.notes} onChange={e => setAdminEvalData({ ...adminEvalData, notes: e.target.value })} className="w-full border rounded-lg px-3 py-2 h-20" placeholder="أي ملاحظات تود مشاركتها..." />
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button type="button" onClick={() => setIsAdminEvalOpen(false)} className="flex-1 px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">إلغاء</button>
+                <button type="submit" className="flex-1 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700">إرسال التقييم</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {isFeedbackOpen && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6">
+            <div className="flex items-center gap-2 mb-5">
+              <Building2 className="w-5 h-5 text-green-600" />
+              <h3 className="text-lg font-bold">رأيك في الشركة</h3>
+            </div>
+            <p className="text-sm text-gray-500 mb-4">شاركنا رأيك ومقترحاتك لتحسين بيئة العمل</p>
+            <form onSubmit={handleFeedbackSubmit} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">الشهر</label>
+                <input type="month" value={feedbackData.month} onChange={e => setFeedbackData({ ...feedbackData, month: e.target.value })} className="w-full border rounded-lg px-3 py-2" />
+              </div>
+              {[
+                { key: 'overall_rating', label: 'التقييم العام للشركة' },
+                { key: 'environment_rating', label: 'بيئة العمل' },
+                { key: 'growth_rating', label: 'فرص النمو والتطور' },
+              ].map(({ key, label }) => (
+                <div key={key}>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">{label}</label>
+                  <div className="flex gap-1">
+                    {[1, 2, 3, 4, 5].map(s => (
+                      <button
+                        key={s}
+                        type="button"
+                        onClick={() => setFeedbackData({ ...feedbackData, [key]: s })}
+                        className="p-1"
+                      >
+                        <Star className={`w-7 h-7 transition-colors ${s <= (feedbackData as any)[key] ? 'text-yellow-400 fill-yellow-400' : 'text-gray-200 hover:text-yellow-200'}`} />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">مقترحاتك</label>
+                <textarea value={feedbackData.suggestions} onChange={e => setFeedbackData({ ...feedbackData, suggestions: e.target.value })} className="w-full border rounded-lg px-3 py-2 h-20" placeholder="ما هي مقترحاتك لتحسين العمل؟" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">ملاحظات إضافية</label>
+                <textarea value={feedbackData.notes} onChange={e => setFeedbackData({ ...feedbackData, notes: e.target.value })} className="w-full border rounded-lg px-3 py-2 h-20" placeholder="أي ملاحظات أخرى..." />
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button type="button" onClick={() => setIsFeedbackOpen(false)} className="flex-1 px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg">إلغاء</button>
+                <button type="submit" className="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700">إرسال رأيك</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

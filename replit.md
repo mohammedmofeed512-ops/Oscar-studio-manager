@@ -13,9 +13,9 @@ A full-stack studio/photography business management application with Arabic RTL 
 ## Project Structure
 
 - `server.ts` - Express server with all API routes + Vite middleware
-- `db.ts` - SQLite database setup and schema initialization (17 tables)
+- `db.ts` - SQLite database setup and schema initialization (19 tables)
 - `src/` - React frontend
-  - `pages/` - 17 application pages (Login, Dashboard, Projects, ProjectDetails, Tasks, Team, Partners, Trainees, Management, Finance, Expenses, FinancialGoal, FinancialHistory, TeamDashboard, PartnerDashboard, Profile, Tasbeeh)
+  - `pages/` - 18 application pages (Login, Dashboard, Projects, ProjectDetails, Tasks, Team, Partners, Trainees, Management, Finance, Expenses, FinancialGoal, FinancialHistory, TeamDashboard, PartnerDashboard, Profile, Tasbeeh, CompanyStatus)
   - `components/` - Shared components (Layout, Avatar, Toast, ConfirmationModal, LoadingSpinner, Notifications)
   - `context/AuthContext.tsx` - React auth context (localStorage-based)
   - `lib/utils.ts` - Utility functions (cn)
@@ -23,7 +23,7 @@ A full-stack studio/photography business management application with Arabic RTL 
 
 ## Database Tables
 
-projects, tasks, team, expenses, goals, evaluations, trainee_evaluations, notifications, project_updates, project_items, marketing_strategies, sponsored_ads, reels_schedule, tasbeeh_records, login_streaks, user_badges, user_selected_badges
+projects, tasks, team, expenses, goals, evaluations, trainee_evaluations, notifications, project_updates, project_items, marketing_strategies, sponsored_ads, reels_schedule, tasbeeh_records, login_streaks, user_badges, user_selected_badges, admin_evaluations, company_feedback
 
 ## Financial System
 
@@ -59,6 +59,8 @@ All routes prefixed with `/api/`:
 - Notifications: GET/DELETE /notifications
 - Evaluations: GET/POST /evaluations, GET /evaluations/:employeeId
 - Trainee evaluations: GET/POST /trainee-evaluations, GET /trainee-evaluations/:traineeId
+- Admin evaluations: GET/POST /admin-evaluations (team/trainees evaluate managers)
+- Company feedback: GET/POST /company-feedback (team/trainees rate company & give suggestions)
 - Auth: POST /login
 - Expenses: GET/POST /expenses, PUT/DELETE /expenses/:id, POST /expenses/record-salaries
 - Goals: GET /goals/:month, GET /goals-history, POST /goals, GET /stats/:month

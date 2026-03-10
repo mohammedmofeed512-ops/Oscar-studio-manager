@@ -866,6 +866,8 @@ async function startServer() {
       db.prepare('DELETE FROM tasbeeh_records WHERE user_id = ?').run(id);
       db.prepare('DELETE FROM user_badges WHERE user_id = ?').run(id);
       db.prepare('DELETE FROM user_selected_badges WHERE user_id = ?').run(id);
+      db.prepare('DELETE FROM admin_evaluations WHERE admin_id = ? OR evaluator_id = ?').run(id, id);
+      db.prepare('DELETE FROM company_feedback WHERE user_id = ?').run(id);
       db.prepare('UPDATE tasks SET assigned_to = NULL WHERE assigned_to = ?').run(id);
       db.prepare('UPDATE tasks SET supervisor_id = NULL WHERE supervisor_id = ?').run(id);
       db.prepare('UPDATE projects SET partner_id = NULL WHERE partner_id = ?').run(id);
@@ -1337,6 +1339,59 @@ async function startServer() {
       const selected = db.prepare('SELECT badge_id, slot FROM user_selected_badges WHERE user_id = ? ORDER BY slot').all(userId);
       res.json(selected);
     } catch (err) {
+      res.status(500).json({ error: 'Server error' });
+    }
+  });
+
+  // Admin Evaluations (by team/trainees)
+  app.get('/api/admin-evaluations', (req, res) => {
+    try {
+      const evals = db.prepare(`
+        SELECT ae.*, t1.name as admin_name, t2.name as evaluator_name 
+        FROM admin_evaluations ae 
+        LEFT JOIN team t1 ON ae.admin_id = t1.id 
+        LEFT JOIN team t2 ON ae.evaluator_id = t2.id 
+        ORDER BY ae.created_at DESC
+      `).all();
+      res.json(evals);
+    } catch (error) {
+      res.status(500).json({ error: 'Server error' });
+    }
+  });
+
+  app.post('/api/admin-evaluations', (req, res) => {
+    try {
+      const { admin_id, evaluator_id, evaluator_type, month, communication_score, support_score, fairness_score, leadership_score, organization_score, notes } = req.body;
+      const stmt = db.prepare(`INSERT INTO admin_evaluations (admin_id, evaluator_id, evaluator_type, month, communication_score, support_score, fairness_score, leadership_score, organization_score, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+      stmt.run(admin_id, evaluator_id, evaluator_type, month, communication_score, support_score, fairness_score, leadership_score, organization_score, notes);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: 'Server error' });
+    }
+  });
+
+  // Company Feedback (by trainees and team)
+  app.get('/api/company-feedback', (req, res) => {
+    try {
+      const feedback = db.prepare(`
+        SELECT cf.*, t.name as user_name, t.role as user_role
+        FROM company_feedback cf 
+        LEFT JOIN team t ON cf.user_id = t.id 
+        ORDER BY cf.created_at DESC
+      `).all();
+      res.json(feedback);
+    } catch (error) {
+      res.status(500).json({ error: 'Server error' });
+    }
+  });
+
+  app.post('/api/company-feedback', (req, res) => {
+    try {
+      const { user_id, user_type, month, overall_rating, environment_rating, growth_rating, suggestions, notes } = req.body;
+      const stmt = db.prepare(`INSERT INTO company_feedback (user_id, user_type, month, overall_rating, environment_rating, growth_rating, suggestions, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
+      stmt.run(user_id, user_type, month, overall_rating, environment_rating, growth_rating, suggestions, notes);
+      res.json({ success: true });
+    } catch (error) {
       res.status(500).json({ error: 'Server error' });
     }
   });

@@ -22,6 +22,7 @@ import TeamDashboard from './pages/TeamDashboard';
 import PartnerDashboard from './pages/PartnerDashboard';
 import Profile from './pages/Profile';
 import Tasbeeh from './pages/Tasbeeh';
+import CompanyStatus from './pages/CompanyStatus';
 import { AuthProvider } from './context/AuthContext';
 
 function AppContent() {
@@ -51,6 +52,7 @@ function AppContent() {
         <Route path="/partner-dashboard" element={<PartnerDashboard />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/tasbeeh" element={<Tasbeeh />} />
+        <Route path="/company-status" element={<CompanyStatus />} />
       </Routes>
     </Layout>
   );

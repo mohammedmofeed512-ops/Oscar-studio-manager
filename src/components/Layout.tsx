@@ -36,7 +36,7 @@ type NavigationItem = {
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [openMenus, setOpenMenus] = useState<string[]>(['الإنتاج', 'الكادر', 'النمو المالي']); // Default open
+  const [openMenus, setOpenMenus] = useState<string[]>(['الإنتاج', 'الكادر', 'النمو']); // Default open
   const location = useLocation();
   const { user, role, logout, avatar, avatarIcon } = useAuth();
 
@@ -69,13 +69,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       ]
     },
     {
-      name: 'النمو المالي',
+      name: 'النمو',
       icon: TrendingUp,
       children: [
         { name: 'المالية', href: '/finance', icon: DollarSign },
         { name: 'الفواتير والنثريات', href: '/expenses', icon: FileText },
         { name: 'الهدف المالي', href: '/goals', icon: Target },
         { name: 'سجل النتائج', href: '/financial-history', icon: FileText },
+        { name: 'حالة الشركة', href: '/company-status', icon: TrendingUp },
       ]
     },
     { name: 'المسبحة', href: '/tasbeeh', icon: Heart },

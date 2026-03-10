@@ -284,4 +284,37 @@ db.exec(`
   );
 `);
 
+db.exec(`
+  CREATE TABLE IF NOT EXISTS admin_evaluations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    admin_id INTEGER NOT NULL,
+    evaluator_id INTEGER NOT NULL,
+    evaluator_type TEXT NOT NULL,
+    month TEXT NOT NULL,
+    communication_score INTEGER DEFAULT 0,
+    support_score INTEGER DEFAULT 0,
+    fairness_score INTEGER DEFAULT 0,
+    leadership_score INTEGER DEFAULT 0,
+    organization_score INTEGER DEFAULT 0,
+    notes TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(admin_id) REFERENCES team(id),
+    FOREIGN KEY(evaluator_id) REFERENCES team(id)
+  );
+
+  CREATE TABLE IF NOT EXISTS company_feedback (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    user_type TEXT NOT NULL,
+    month TEXT NOT NULL,
+    overall_rating INTEGER DEFAULT 0,
+    environment_rating INTEGER DEFAULT 0,
+    growth_rating INTEGER DEFAULT 0,
+    suggestions TEXT,
+    notes TEXT,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY(user_id) REFERENCES team(id)
+  );
+`);
+
 export default db;
