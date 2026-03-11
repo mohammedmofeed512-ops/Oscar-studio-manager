@@ -33,7 +33,7 @@ const APPROVAL_BADGES: Record<string, { label: string; cls: string }> = {
 };
 
 export default function PartnerDashboard() {
-  const { userId } = useAuth();
+  const { userId, role } = useAuth();
   const [projects, setProjects] = useState<any[]>([]);
   const [tasks, setTasks] = useState<any[]>([]);
   const [ads, setAds] = useState<any[]>([]);
@@ -79,7 +79,10 @@ export default function PartnerDashboard() {
       const allProjects = await projRes.json();
       const allTeam = await teamRes.json();
       setTeamMembers(allTeam.filter((m: any) => m.type !== 'partner'));
-      const myProjects = allProjects.filter((p: any) => p.partner_id != null && Number(p.partner_id) === Number(userId));
+      const isAdmin = role === 'admin';
+      const myProjects = isAdmin
+        ? allProjects.filter((p: any) => p.partner_id != null)
+        : allProjects.filter((p: any) => p.partner_id != null && Number(p.partner_id) === Number(userId));
       setProjects(myProjects);
 
       if (myProjects.length === 0) {
@@ -93,7 +96,7 @@ export default function PartnerDashboard() {
         return;
       }
 
-      const partner = allTeam.find((m: any) => m.id == userId);
+      const partner = isAdmin ? null : allTeam.find((m: any) => m.id == userId);
       setPartnerInfo(partner || null);
 
       const allTasks: any[] = [];
