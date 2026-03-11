@@ -79,7 +79,7 @@ export default function PartnerDashboard() {
       const allProjects = await projRes.json();
       const allTeam = await teamRes.json();
       setTeamMembers(allTeam.filter((m: any) => m.type !== 'partner'));
-      const myProjects = allProjects.filter((p: any) => p.partner_id == userId);
+      const myProjects = allProjects.filter((p: any) => p.partner_id != null && Number(p.partner_id) === Number(userId));
       setProjects(myProjects);
 
       if (myProjects.length === 0) {
@@ -669,12 +669,33 @@ export default function PartnerDashboard() {
                   </h4>
                   <button
                     onClick={() => {
-                      setTaskForm({ ...taskForm, project_id: '', due_date: selectedDate || '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '', participating_trainees: [], service_name: '', service_price: '' });
+                      const defaultProjectId = projects.length === 1 ? projects[0].id.toString() : '';
+                      setTaskForm({ ...taskForm, project_id: defaultProjectId, due_date: selectedDate || '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '', participating_trainees: [], service_name: '', service_price: '' });
                       setShowAddTask(true);
                     }}
-                    className="w-full flex items-center justify-center gap-2 bg-indigo-50 text-indigo-600 border border-dashed border-indigo-300 rounded-lg py-2 text-sm font-medium hover:bg-indigo-100 transition-colors mb-2"
+                    className="w-full flex items-center justify-center gap-2 bg-indigo-50 text-indigo-600 border border-dashed border-indigo-300 rounded-lg py-2 text-sm font-medium hover:bg-indigo-100 transition-colors mb-1"
                   >
-                    <Plus className="w-4 h-4" /> إضافة محتوى لهذا اليوم
+                    <Plus className="w-4 h-4" /> إضافة مهمة
+                  </button>
+                  <button
+                    onClick={() => {
+                      const defaultProjectId = projects.length === 1 ? projects[0].id.toString() : '';
+                      setAdForm({ ...adForm, project_id: defaultProjectId, start_date: selectedDate || '', end_date: '', platform: '', budget: '', notes: '', assigned_to: '', supervisor_id: '', participating_trainees: [] });
+                      setShowAddAd(true);
+                    }}
+                    className="w-full flex items-center justify-center gap-2 bg-purple-50 text-purple-600 border border-dashed border-purple-300 rounded-lg py-2 text-sm font-medium hover:bg-purple-100 transition-colors mb-1"
+                  >
+                    <Plus className="w-4 h-4" /> إضافة إعلان ممول
+                  </button>
+                  <button
+                    onClick={() => {
+                      const defaultProjectId = projects.length === 1 ? projects[0].id.toString() : '';
+                      setReelForm({ ...reelForm, project_id: defaultProjectId, publish_date: selectedDate || '', shoot_date: '', title: '', notes: '', assigned_to: '', supervisor_id: '', participating_trainees: [] });
+                      setShowAddReel(true);
+                    }}
+                    className="w-full flex items-center justify-center gap-2 bg-pink-50 text-pink-600 border border-dashed border-pink-300 rounded-lg py-2 text-sm font-medium hover:bg-pink-100 transition-colors mb-2"
+                  >
+                    <Plus className="w-4 h-4" /> إضافة ريلز
                   </button>
                   {getSelectedDateItems().length === 0 ? (
                     <p className="text-gray-500 text-sm text-center py-3">لا توجد عناصر في هذا اليوم</p>
@@ -710,7 +731,11 @@ export default function PartnerDashboard() {
             <div className="space-y-4">
               <div className="flex justify-between items-center">
                 <h3 className="font-bold text-gray-900">خطة المحتوى والمهام</h3>
-                <button onClick={() => setShowAddTask(true)} className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 text-sm">
+                <button onClick={() => {
+                  const defaultProjectId = projects.length === 1 ? projects[0].id.toString() : '';
+                  setTaskForm({ ...taskForm, project_id: defaultProjectId, due_date: '', caption: '', hashtags: '', assigned_to: '', supervisor_id: '', participating_trainees: [], service_name: '', service_price: '' });
+                  setShowAddTask(true);
+                }} className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 text-sm">
                   <Plus className="w-4 h-4" /> إضافة مهمة
                 </button>
               </div>
@@ -741,7 +766,11 @@ export default function PartnerDashboard() {
             <div className="space-y-4">
               <div className="flex justify-between items-center">
                 <h3 className="font-bold text-gray-900">الإعلانات الممولة</h3>
-                <button onClick={() => setShowAddAd(true)} className="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 text-sm">
+                <button onClick={() => {
+                  const defaultProjectId = projects.length === 1 ? projects[0].id.toString() : '';
+                  setAdForm({ ...adForm, project_id: defaultProjectId, platform: '', budget: '', start_date: '', end_date: '', notes: '', assigned_to: '', supervisor_id: '', participating_trainees: [] });
+                  setShowAddAd(true);
+                }} className="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-lg hover:bg-purple-700 text-sm">
                   <Plus className="w-4 h-4" /> إضافة إعلان
                 </button>
               </div>
@@ -773,7 +802,11 @@ export default function PartnerDashboard() {
             <div className="space-y-4">
               <div className="flex justify-between items-center">
                 <h3 className="font-bold text-gray-900">ريلز وفيديو</h3>
-                <button onClick={() => setShowAddReel(true)} className="flex items-center gap-2 bg-pink-600 text-white px-4 py-2 rounded-lg hover:bg-pink-700 text-sm">
+                <button onClick={() => {
+                  const defaultProjectId = projects.length === 1 ? projects[0].id.toString() : '';
+                  setReelForm({ ...reelForm, project_id: defaultProjectId, title: '', shoot_date: '', publish_date: '', notes: '', assigned_to: '', supervisor_id: '', participating_trainees: [] });
+                  setShowAddReel(true);
+                }} className="flex items-center gap-2 bg-pink-600 text-white px-4 py-2 rounded-lg hover:bg-pink-700 text-sm">
                   <Plus className="w-4 h-4" /> إضافة ريلز
                 </button>
               </div>

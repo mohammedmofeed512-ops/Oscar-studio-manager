@@ -103,8 +103,8 @@ export default function Projects() {
       const projectData = {
         ...newProject,
         budget: newProject.budget ? Number(newProject.budget) : 0,
-        partner_id: newProject.partner_id || null,
-        account_manager_id: newProject.account_manager_id || null,
+        partner_id: newProject.partner_id ? Number(newProject.partner_id) : null,
+        account_manager_id: newProject.account_manager_id ? Number(newProject.account_manager_id) : null,
         created_by: user
       };
 
