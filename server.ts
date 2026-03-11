@@ -1455,7 +1455,19 @@ async function startServer() {
         for (const table of tableOrder) {
           const rows = data[table];
           if (!Array.isArray(rows) || rows.length === 0) continue;
+
+          if (table === 'team') {
+            for (const row of rows) {
+              if (!row.password) {
+                row.password = '123456';
+              }
+            }
+          }
+
           const columns = Object.keys(rows[0]);
+          if (table === 'team' && !columns.includes('password')) {
+            columns.push('password');
+          }
           const placeholders = columns.map(() => '?').join(', ');
           const stmt = db.prepare(`INSERT INTO ${table} (${columns.join(', ')}) VALUES (${placeholders})`);
           for (const row of rows) {
