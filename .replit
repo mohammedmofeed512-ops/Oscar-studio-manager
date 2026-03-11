@@ -38,5 +38,5 @@ localPort = 24678
 
 [deployment]
 deploymentTarget = "vm"
-run = ["node", "--import", "tsx", "server.ts"]
+run = ["bash", "-c", "NODE_ENV=production node --import tsx server.ts"]
 build = ["npm", "run", "build"]
