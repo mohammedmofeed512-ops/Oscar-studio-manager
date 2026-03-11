@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Briefcase, CheckCircle, Clock, DollarSign, Users, TrendingUp, MessageSquare, Target, Flame, Star, Crown, Trophy, ShieldCheck, Footprints, Zap, Heart, Sparkles, Sun, Coins, Gem, Rocket, Download, Upload } from 'lucide-react';
+import { Briefcase, CheckCircle, Clock, DollarSign, Users, TrendingUp, MessageSquare, Target, Flame, Star, Crown, Trophy, ShieldCheck, Footprints, Zap, Heart, Sparkles, Sun, Coins, Gem, Rocket, Download, Upload, Database, RotateCcw, Trash2, Plus, X } from 'lucide-react';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useAuth } from '../context/AuthContext';
 import { getBadgeById } from '../lib/badges';
@@ -25,6 +25,10 @@ export default function Dashboard() {
   const [selectedBadges, setSelectedBadges] = useState<any[]>([]);
   const [importLoading, setImportLoading] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const [showBackups, setShowBackups] = useState(false);
+  const [backups, setBackups] = useState<any[]>([]);
+  const [backupsLoading, setBackupsLoading] = useState(false);
+  const [backupLabel, setBackupLabel] = useState('');
 
   useEffect(() => {
     fetchData();
@@ -145,6 +149,58 @@ export default function Dashboard() {
     input.click();
   };
 
+  const fetchBackups = async () => {
+    setBackupsLoading(true);
+    try {
+      const res = await fetch('/api/backups');
+      const data = await res.json();
+      setBackups(Array.isArray(data) ? data : []);
+    } catch { setBackups([]); }
+    finally { setBackupsLoading(false); }
+  };
+
+  const handleCreateBackup = async () => {
+    try {
+      await fetch('/api/backups/create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ label: backupLabel || undefined })
+      });
+      setBackupLabel('');
+      setToast({ message: 'تم إنشاء النسخة الاحتياطية بنجاح', type: 'success' });
+      fetchBackups();
+    } catch { setToast({ message: 'حدث خطأ أثناء إنشاء النسخة', type: 'error' }); }
+  };
+
+  const handleRestoreBackup = async (id: number) => {
+    const confirmed = window.confirm('تحذير: سيتم استبدال جميع البيانات الحالية بهذه النسخة الاحتياطية. هل أنت متأكد؟');
+    if (!confirmed) return;
+    try {
+      const res = await fetch(`/api/backups/restore/${id}`, { method: 'POST' });
+      if (!res.ok) throw new Error();
+      setToast({ message: 'تم استرداد البيانات بنجاح! سيتم تحديث الصفحة...', type: 'success' });
+      setTimeout(() => window.location.reload(), 2000);
+    } catch { setToast({ message: 'حدث خطأ أثناء الاسترداد', type: 'error' }); }
+  };
+
+  const handleDeleteBackup = async (id: number) => {
+    try {
+      await fetch(`/api/backups/${id}`, { method: 'DELETE' });
+      fetchBackups();
+    } catch { setToast({ message: 'حدث خطأ أثناء الحذف', type: 'error' }); }
+  };
+
+  const openBackups = () => { setShowBackups(true); fetchBackups(); };
+
+  const backupTypeLabel: Record<string, string> = {
+    daily: 'يومية', weekly: 'أسبوعية', monthly: 'شهرية', yearly: 'سنوية', manual: 'يدوية'
+  };
+  const backupTypeColor: Record<string, string> = {
+    daily: 'bg-blue-100 text-blue-700', weekly: 'bg-purple-100 text-purple-700',
+    monthly: 'bg-orange-100 text-orange-700', yearly: 'bg-red-100 text-red-700',
+    manual: 'bg-green-100 text-green-700'
+  };
+
   if (loading) return <LoadingSpinner />;
 
   return (
@@ -155,6 +211,82 @@ export default function Dashboard() {
           <button className="mr-3 font-bold" onClick={() => setToast(null)}>×</button>
         </div>
       )}
+
+      {showBackups && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={(e) => { if (e.target === e.currentTarget) setShowBackups(false); }}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col" dir="rtl">
+            <div className="flex items-center justify-between p-6 border-b">
+              <div className="flex items-center gap-3">
+                <Database className="w-6 h-6 text-gray-700" />
+                <h3 className="text-xl font-bold text-gray-900">إدارة النسخ الاحتياطية</h3>
+              </div>
+              <button onClick={() => setShowBackups(false)} className="p-2 hover:bg-gray-100 rounded-lg"><X className="w-5 h-5" /></button>
+            </div>
+            <div className="p-6 border-b bg-gray-50">
+              <p className="text-sm text-gray-600 mb-3">النسخ الاحتياطية التلقائية: يومية في 2ص — أسبوعية الأحد 3ص — شهرية في أول الشهر — سنوية في يناير</p>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={backupLabel}
+                  onChange={(e) => setBackupLabel(e.target.value)}
+                  placeholder="اسم النسخة (اختياري)"
+                  className="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-sm"
+                />
+                <button
+                  onClick={handleCreateBackup}
+                  className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 text-sm"
+                >
+                  <Plus className="w-4 h-4" />
+                  إنشاء نسخة الآن
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4">
+              {backupsLoading ? (
+                <div className="text-center py-8 text-gray-500">جاري التحميل...</div>
+              ) : backups.length === 0 ? (
+                <div className="text-center py-8 text-gray-500">لا توجد نسخ احتياطية بعد</div>
+              ) : (
+                <div className="space-y-2">
+                  {backups.map((b) => (
+                    <div key={b.id} className="flex items-center justify-between p-3 bg-white border border-gray-200 rounded-lg">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${backupTypeColor[b.backup_type] || 'bg-gray-100 text-gray-600'}`}>
+                            {backupTypeLabel[b.backup_type] || b.backup_type}
+                          </span>
+                          <span className="text-sm font-medium text-gray-900 truncate">{b.label || '—'}</span>
+                        </div>
+                        <div className="text-xs text-gray-500">
+                          {new Date(b.created_at).toLocaleString('ar-EG')} — {Math.round((b.size_bytes || 0) / 1024)}KB
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 mr-3">
+                        <button
+                          onClick={() => handleRestoreBackup(b.id)}
+                          className="flex items-center gap-1 px-3 py-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-xs"
+                          title="استرداد هذه النسخة"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          استرداد
+                        </button>
+                        <button
+                          onClick={() => handleDeleteBackup(b.id)}
+                          className="p-1.5 text-red-500 hover:bg-red-50 rounded-lg"
+                          title="حذف"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold text-gray-900">لوحة التحكم</h2>
         <div className="flex items-center gap-3">
@@ -172,6 +304,13 @@ export default function Dashboard() {
           >
             <Upload className="w-4 h-4" />
             {importLoading ? 'جاري الاستيراد...' : 'استيراد بيانات'}
+          </button>
+          <button
+            onClick={openBackups}
+            className="flex items-center gap-2 px-4 py-2 bg-gray-700 text-white rounded-lg hover:bg-gray-800 transition-colors text-sm"
+          >
+            <Database className="w-4 h-4" />
+            النسخ الاحتياطية
           </button>
           <SelectedBadges badges={selectedBadges} />
           <StreakWidget streakCount={streakData.streak_count} history={streakData.history} />

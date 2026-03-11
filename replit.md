@@ -6,24 +6,51 @@ A full-stack studio/photography business management application with Arabic RTL 
 
 - **Frontend**: React 19 + TypeScript + Vite + Tailwind CSS
 - **Backend**: Express.js (TypeScript) serving both API routes and Vite dev middleware
-- **Database**: SQLite via `better-sqlite3` (file: `studio.db`)
-- **Auth**: localStorage-based authentication (no Firebase). Hardcoded MANAGERS: اسلام مفيد, احمد حسن, محمد مفيد (password: 123456)
+- **Database**: PostgreSQL (Replit managed cloud database, env: DATABASE_URL)
+- **Backup**: Automated via node-cron — daily 2AM, weekly Sun 3AM, monthly 1st 4AM, yearly Jan 1st. Stored in `studio_backups` table as JSONB
+- **Auth**: localStorage-based authentication. Admins: اسلام مفيد, احمد حسن, محمد مفيد (password: 123456)
 - **Notifications**: Twilio WhatsApp (optional, requires env vars)
 
 ## Project Structure
 
-- `server.ts` - Express server with all API routes + Vite middleware
-- `db.ts` - SQLite database setup and schema initialization (19 tables)
+- `server.ts` - Express server with all API routes + Vite middleware (fully async PostgreSQL)
+- `pgdb.ts` - PostgreSQL pool, schema init, helper functions (getAll, getOne, run, rawQuery, withTransaction)
+- `db.ts` - Legacy SQLite file (no longer used by server)
 - `src/` - React frontend
   - `pages/` - 18 application pages (Login, Dashboard, Projects, ProjectDetails, Tasks, Team, Partners, Trainees, Management, Finance, Expenses, FinancialGoal, FinancialHistory, TeamDashboard, PartnerDashboard, Profile, Tasbeeh, CompanyStatus)
   - `components/` - Shared components (Layout, Avatar, Toast, ConfirmationModal, LoadingSpinner, Notifications)
   - `context/AuthContext.tsx` - React auth context (localStorage-based)
   - `lib/utils.ts` - Utility functions (cn)
-- `vite.config.ts` - Vite configuration
+- `vite.config.ts` - Vite configuration (watches ignored: .local/**, studio.db*)
 
-## Database Tables
+## Database Tables (PostgreSQL)
 
-projects, tasks, team, expenses, goals, evaluations, trainee_evaluations, notifications, project_updates, project_items, marketing_strategies, sponsored_ads, reels_schedule, tasbeeh_records, login_streaks, user_badges, user_selected_badges, admin_evaluations, company_feedback
+projects, tasks, team, expenses, goals, evaluations, trainee_evaluations, notifications, project_updates, project_items, marketing_strategies, sponsored_ads, reels_schedule, tasbeeh_records, login_streaks, user_badges, user_selected_badges, admin_evaluations, company_feedback, **studio_backups**
+
+## pgdb.ts Helper Functions
+
+- `getAll(sql, params)` - SELECT returning array of rows (? placeholders auto-converted to $N)
+- `getOne(sql, params)` - SELECT returning single row or null
+- `run(sql, params)` - INSERT/UPDATE/DELETE; INSERT auto-appends RETURNING id; returns {id, changes}
+- `rawQuery(sql, params)` - Raw pg query for dynamic SQL with $N placeholders
+- `withTransaction(fn)` - Wraps fn in BEGIN/COMMIT, rollback on error
+- `initSchema()` - Creates all tables if not exist, seeds 3 admin users
+
+## Backup System
+
+- **Automatic**: node-cron schedules in startServer():
+  - Daily: 2AM (keep last 30)
+  - Weekly: Sunday 3AM (keep last 52)
+  - Monthly: 1st of month 4AM (keep last 24)
+  - Yearly: January 1st 5AM (keep all)
+  - Boot: creates a daily backup at every server start
+- **Manual**: POST /api/backups/create with optional {label}
+- **API**:
+  - GET /api/backups — list all backups (id, type, label, created_at, size_bytes)
+  - POST /api/backups/create — create manual backup
+  - POST /api/backups/restore/:id — restore from backup (replaces all data)
+  - DELETE /api/backups/:id — delete a backup
+- **UI**: "النسخ الاحتياطية" button in Dashboard header opens management modal
 
 ## Financial System
 
@@ -42,11 +69,6 @@ projects, tasks, team, expenses, goals, evaluations, trainee_evaluations, notifi
 - Expenses = all expense records EXCEPT إيرادات_مشروع and إيرادات_مهمة
 - Profit = Revenue - Expenses
 
-### Pages showing financial data
-- **Dashboard**: Monthly summary (revenue/expenses/profit) + goal progress
-- **Finance**: Detailed monthly view with income records list, expense records list, ratios
-- **Expenses**: Manual expense management (filters out income categories from display)
-
 ## API Routes
 
 All routes prefixed with `/api/`:
@@ -59,28 +81,31 @@ All routes prefixed with `/api/`:
 - Notifications: GET/DELETE /notifications
 - Evaluations: GET/POST /evaluations, GET /evaluations/:employeeId
 - Trainee evaluations: GET/POST /trainee-evaluations, GET /trainee-evaluations/:traineeId
-- Admin evaluations: GET/POST /admin-evaluations (team/trainees evaluate managers)
-- Company feedback: GET/POST /company-feedback (team/trainees rate company & give suggestions)
+- Admin evaluations: GET/POST /admin-evaluations
+- Company feedback: GET/POST /company-feedback
 - Auth: POST /login
 - Expenses: GET/POST /expenses, PUT/DELETE /expenses/:id, POST /expenses/record-salaries
 - Goals: GET /goals/:month, GET /goals-history, POST /goals, GET /stats/:month
-- Data Backup: GET /export-data (download JSON backup), POST /import-data (restore from JSON backup)
+- Finance export: GET /finance/export/:month (CSV)
+- Data: GET /export-data (JSON download), POST /import-data (restore from JSON)
+- Backups: GET /backups, POST /backups/create, POST /backups/restore/:id, DELETE /backups/:id
 
 ## Running
 
 - **Dev**: `npm run dev` (runs `tsx server.ts`) - serves on port 5000
 - **Build**: `npm run build` - builds Vite frontend to `dist/`
-- **Production**: `node --import tsx server.ts` (serves built frontend from `dist/`)
+- **Production**: `NODE_ENV=production node --import tsx server.ts` (serves built frontend from `dist/`)
 
 ## User Roles
 
-- **admin**: Full access to all pages (Dashboard, Projects, Tasks, Team, Partners, Trainees, Management, Finance, Expenses, Goals, Financial History, Profile)
-- **team/member**: Access to TeamDashboard, Tasbeeh, and Profile
-- **trainee**: Access to TeamDashboard, Tasbeeh, and Profile
-- **partner**: Access to PartnerDashboard (client info tab with account manager & marketing strategies, calendar view with rejection/edit color indicators, content plan, sponsored ads, reels/video, client approval system)
+- **admin**: Full access to all pages
+- **team/member**: TeamDashboard, Tasbeeh, Profile
+- **trainee**: TeamDashboard, Tasbeeh, Profile
+- **partner**: PartnerDashboard (client info, calendar, content plan, ads, reels, approval system)
 
 ## Replit Configuration
 
 - Workflow: "Start application" runs `npm run dev` on port 5000
-- Deployment: autoscale with `npm run build` + `node --import tsx server.ts`
-- Vite configured with `allowedHosts: true` and `host: '0.0.0.0'` for Replit proxy
+- Deployment: VM target with `npm run build` + `NODE_ENV=production node --import tsx server.ts`
+- Vite: `allowedHosts: true`, `host: '0.0.0.0'`, watch ignores `.local/**` and `studio.db*`
+- PostgreSQL: DATABASE_URL auto-injected by Replit
