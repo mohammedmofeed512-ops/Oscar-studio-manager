@@ -118,12 +118,13 @@ export default function TeamDashboard() {
 
       if (tasksRes.ok) {
         const allTasks = await tasksRes.json();
+        const numericUserId = Number(userId);
         const myTasks = allTasks.filter((t: any) => {
-          if (t.assigned_to === userId) return true;
+          if (Number(t.assigned_to) === numericUserId) return true;
           try {
             if (t.participating_trainees) {
               const trainees = JSON.parse(t.participating_trainees);
-              if (Array.isArray(trainees) && trainees.includes(userId)) {
+              if (Array.isArray(trainees) && trainees.map(Number).includes(numericUserId)) {
                 return true;
               }
             }

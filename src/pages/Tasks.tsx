@@ -143,8 +143,7 @@ export default function Tasks() {
         service_price: newTask.service_price || '',
         pieces_count: newTask.pieces_count || 1,
         project_item_id: newTask.project_item_id || null,
-        participating_trainees: JSON.stringify(newTask.participating_trainees),
-        status: 'todo',
+        participating_trainees: newTask.participating_trainees.map(Number),
         created_by: user?.name || ''
       };
 
@@ -156,6 +155,7 @@ export default function Tasks() {
         });
         if (!res.ok) throw new Error('Failed to update');
       } else {
+        taskData.status = 'todo';
         const res = await fetch('/api/tasks', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -182,7 +182,8 @@ export default function Tasks() {
     let parsedTrainees: any[] = [];
     try {
       if (task.participating_trainees) {
-        parsedTrainees = JSON.parse(task.participating_trainees);
+        const parsed = JSON.parse(task.participating_trainees);
+        parsedTrainees = Array.isArray(parsed) ? parsed.map(Number) : [];
       }
     } catch (e) {}
 
@@ -208,7 +209,8 @@ export default function Tasks() {
     let parsedTrainees: any[] = [];
     try {
       if (task.participating_trainees) {
-        parsedTrainees = JSON.parse(task.participating_trainees);
+        const parsed = JSON.parse(task.participating_trainees);
+        parsedTrainees = Array.isArray(parsed) ? parsed.map(Number) : [];
       }
     } catch (e) {}
 
@@ -641,11 +643,12 @@ export default function Tasks() {
                       <input
                         type="checkbox"
                         className="rounded text-indigo-600 focus:ring-indigo-500"
-                        checked={newTask.participating_trainees.includes(t.id)}
+                        checked={newTask.participating_trainees.map(Number).includes(Number(t.id))}
                         onChange={(e) => {
+                          const tid = Number(t.id);
                           const newTrainees = e.target.checked
-                            ? [...newTask.participating_trainees, t.id]
-                            : newTask.participating_trainees.filter((id: number) => id !== t.id);
+                            ? [...newTask.participating_trainees.map(Number), tid]
+                            : newTask.participating_trainees.map(Number).filter((id: number) => id !== tid);
                           setNewTask({...newTask, participating_trainees: newTrainees});
                         }}
                       />
