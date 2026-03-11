@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Briefcase, CheckCircle, Clock, DollarSign, Users, TrendingUp, MessageSquare, Target, Flame, Star, Crown, Trophy, ShieldCheck, Footprints, Zap, Heart, Sparkles, Sun, Coins, Gem, Rocket } from 'lucide-react';
+import { Briefcase, CheckCircle, Clock, DollarSign, Users, TrendingUp, MessageSquare, Target, Flame, Star, Crown, Trophy, ShieldCheck, Footprints, Zap, Heart, Sparkles, Sun, Coins, Gem, Rocket, Download, Upload } from 'lucide-react';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useAuth } from '../context/AuthContext';
 import { getBadgeById } from '../lib/badges';
@@ -23,6 +23,8 @@ export default function Dashboard() {
   const [monthlyExpenses, setMonthlyExpenses] = useState(0);
   const [monthlyProfit, setMonthlyProfit] = useState(0);
   const [selectedBadges, setSelectedBadges] = useState<any[]>([]);
+  const [importLoading, setImportLoading] = useState(false);
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   useEffect(() => {
     fetchData();
@@ -93,13 +95,84 @@ export default function Dashboard() {
     }
   };
 
+  const handleExport = async () => {
+    try {
+      const res = await fetch('/api/export-data');
+      if (!res.ok) throw new Error('Export failed');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `studio_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setToast({ message: 'تم تصدير البيانات بنجاح', type: 'success' });
+    } catch {
+      setToast({ message: 'حدث خطأ أثناء تصدير البيانات', type: 'error' });
+    }
+  };
+
+  const handleImport = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json';
+    input.onchange = async (e: any) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const confirmed = window.confirm('تحذير: سيتم استبدال جميع البيانات الحالية بالبيانات المستوردة. هل أنت متأكد؟');
+      if (!confirmed) return;
+      setImportLoading(true);
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (!data || typeof data !== 'object') throw new Error('Invalid format');
+        const res = await fetch('/api/import-data', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: text
+        });
+        if (!res.ok) throw new Error('Import failed');
+        setToast({ message: 'تم استيراد البيانات بنجاح', type: 'success' });
+        await fetchData();
+      } catch {
+        setToast({ message: 'حدث خطأ أثناء استيراد البيانات. تأكد من صحة الملف', type: 'error' });
+      } finally {
+        setImportLoading(false);
+      }
+    };
+    input.click();
+  };
+
   if (loading) return <LoadingSpinner />;
 
   return (
     <div className="space-y-6">
+      {toast && (
+        <div className={`fixed top-4 left-1/2 -translate-x-1/2 z-50 px-6 py-3 rounded-lg shadow-lg text-white ${toast.type === 'success' ? 'bg-green-500' : 'bg-red-500'}`}>
+          {toast.message}
+          <button className="mr-3 font-bold" onClick={() => setToast(null)}>×</button>
+        </div>
+      )}
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold text-gray-900">لوحة التحكم</h2>
         <div className="flex items-center gap-3">
+          <button
+            onClick={handleExport}
+            className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors text-sm"
+          >
+            <Download className="w-4 h-4" />
+            تصدير البيانات
+          </button>
+          <button
+            onClick={handleImport}
+            disabled={importLoading}
+            className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors text-sm disabled:opacity-50"
+          >
+            <Upload className="w-4 h-4" />
+            {importLoading ? 'جاري الاستيراد...' : 'استيراد بيانات'}
+          </button>
           <SelectedBadges badges={selectedBadges} />
           <StreakWidget streakCount={streakData.streak_count} history={streakData.history} />
         </div>

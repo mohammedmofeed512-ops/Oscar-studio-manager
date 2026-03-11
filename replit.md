@@ -64,6 +64,7 @@ All routes prefixed with `/api/`:
 - Auth: POST /login
 - Expenses: GET/POST /expenses, PUT/DELETE /expenses/:id, POST /expenses/record-salaries
 - Goals: GET /goals/:month, GET /goals-history, POST /goals, GET /stats/:month
+- Data Backup: GET /export-data (download JSON backup), POST /import-data (restore from JSON backup)
 
 ## Running
 

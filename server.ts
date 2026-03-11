@@ -1399,6 +1399,83 @@ async function startServer() {
     }
   });
 
+  app.get('/api/export-data', (req, res) => {
+    try {
+      const tables = [
+        'projects', 'tasks', 'team', 'expenses', 'goals',
+        'evaluations', 'trainee_evaluations', 'notifications',
+        'project_updates', 'project_items', 'marketing_strategies',
+        'sponsored_ads', 'reels_schedule', 'tasbeeh_records',
+        'login_streaks', 'user_badges', 'user_selected_badges',
+        'admin_evaluations', 'company_feedback'
+      ];
+      const data: Record<string, any[]> = {};
+      for (const table of tables) {
+        try {
+          const rows = db.prepare(`SELECT * FROM ${table}`).all();
+          if (table === 'team') {
+            data[table] = rows.map((r: any) => { const { password, ...rest } = r; return rest; });
+          } else {
+            data[table] = rows;
+          }
+        } catch { data[table] = []; }
+      }
+      data._export_date = [{ date: new Date().toISOString() }];
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="studio_backup_${new Date().toISOString().slice(0, 10)}.json"`);
+      res.send(JSON.stringify(data, null, 2));
+    } catch (error) {
+      console.error('Export error:', error);
+      res.status(500).json({ error: 'Failed to export data' });
+    }
+  });
+
+  app.post('/api/import-data', express.json({ limit: '50mb' }), (req, res) => {
+    try {
+      const data = req.body;
+      if (!data || typeof data !== 'object') {
+        return res.status(400).json({ error: 'Invalid data format' });
+      }
+
+      const tableOrder = [
+        'team', 'projects', 'tasks', 'expenses', 'goals',
+        'evaluations', 'trainee_evaluations', 'notifications',
+        'project_updates', 'project_items', 'marketing_strategies',
+        'sponsored_ads', 'reels_schedule', 'tasbeeh_records',
+        'login_streaks', 'user_badges', 'user_selected_badges',
+        'admin_evaluations', 'company_feedback'
+      ];
+
+      const importTransaction = db.transaction(() => {
+        const reverseOrder = [...tableOrder].reverse();
+        for (const table of reverseOrder) {
+          try { db.prepare(`DELETE FROM ${table}`).run(); } catch {}
+        }
+
+        for (const table of tableOrder) {
+          const rows = data[table];
+          if (!Array.isArray(rows) || rows.length === 0) continue;
+          const columns = Object.keys(rows[0]);
+          const placeholders = columns.map(() => '?').join(', ');
+          const stmt = db.prepare(`INSERT INTO ${table} (${columns.join(', ')}) VALUES (${placeholders})`);
+          for (const row of rows) {
+            try {
+              stmt.run(...columns.map(col => row[col] ?? null));
+            } catch (e) {
+              console.warn(`Skipped row in ${table}:`, e);
+            }
+          }
+        }
+      });
+
+      importTransaction();
+      res.json({ success: true, message: 'Data imported successfully' });
+    } catch (error) {
+      console.error('Import error:', error);
+      res.status(500).json({ error: 'Failed to import data' });
+    }
+  });
+
   // Vite middleware
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
