@@ -672,8 +672,9 @@ async function startServer() {
         params.push(target_group);
         query += ` AND (target_group = $${params.length} OR target_group = 'all')`;
       }
-      if (exclude_user_id) {
-        params.push(exclude_user_id);
+      const excludeIdNum = exclude_user_id && exclude_user_id !== 'null' ? parseInt(exclude_user_id as string) : NaN;
+      if (!isNaN(excludeIdNum)) {
+        params.push(excludeIdNum);
         query += ` AND (source_id IS NULL OR source_id != $${params.length})`;
       }
       query += ' ORDER BY created_at DESC';
@@ -764,7 +765,23 @@ async function startServer() {
       await run('INSERT INTO notifications (type, message, target_group, source_id) VALUES (?, ?, ?, ?)',
         ['reward', `حصل زميلك ${member.name} على مكافأة كن انت التالي`, targetGroup, req.params.id]);
       res.json({ success: true, new_reward: newReward });
-    } catch (e) { res.status(500).json({ error: 'Failed to give reward' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Failed to give reward' }); }
+  });
+
+  app.post('/api/team/:id/reward/disburse', async (req, res) => {
+    try {
+      const member = await getOne('SELECT * FROM team WHERE id = ?', [req.params.id]);
+      if (!member) return res.status(404).json({ error: 'Member not found' });
+      const currentReward = parseFloat(member.reward) || 0;
+      if (currentReward <= 0) return res.status(400).json({ error: 'No reward to disburse' });
+      await run('UPDATE team SET reward = 0 WHERE id = ?', [req.params.id]);
+      const rewardDate = new Date().toISOString().split('T')[0];
+      await run('INSERT INTO expenses (title, amount, category, date, created_by) VALUES (?, ?, ?, ?, ?)',
+        [`صرف مكافأة: ${member.name}`, currentReward, 'مكافآت_مصروفة', rewardDate, 'نظام تلقائي']);
+      await run('INSERT INTO notifications (type, message, target_group, source_id) VALUES (?, ?, ?, ?)',
+        ['reward', `تم صرف مكافأة ${member.name} بقيمة ${currentReward} ₪`, 'team', req.params.id]);
+      res.json({ success: true, disbursed: currentReward });
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Failed to disburse reward' }); }
   });
 
   // --- Evaluations ---

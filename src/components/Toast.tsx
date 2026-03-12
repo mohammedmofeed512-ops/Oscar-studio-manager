@@ -1,6 +1,5 @@
 import React, { useEffect } from 'react';
 import { CheckCircle, XCircle, X } from 'lucide-react';
-import { cn } from '@/lib/utils';
 import { motion, AnimatePresence } from 'motion/react';
 
 interface ToastProps {
@@ -18,25 +17,45 @@ export default function Toast({ message, type, onClose }: ToastProps) {
     return () => clearTimeout(timer);
   }, [onClose]);
 
+  const isSuccess = type === 'success';
+
   return (
     <AnimatePresence>
       <motion.div
         initial={{ opacity: 0, y: 50, x: '-50%' }}
         animate={{ opacity: 1, y: 0, x: '-50%' }}
         exit={{ opacity: 0, y: 20, x: '-50%' }}
-        className={cn(
-          "fixed bottom-4 left-1/2 transform -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-3 rounded-lg shadow-lg min-w-[300px]",
-          type === 'success' ? "bg-green-50 text-green-800 border border-green-200" : "bg-red-50 text-red-800 border border-red-200"
-        )}
+        style={{
+          position: 'fixed',
+          bottom: '1rem',
+          left: '50%',
+          zIndex: 9999,
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.75rem',
+          padding: '0.75rem 1rem',
+          borderRadius: '0.75rem',
+          minWidth: '300px',
+          maxWidth: '90vw',
+          boxShadow: '0 10px 40px rgba(0,0,0,0.35)',
+          backgroundColor: isSuccess ? '#16a34a' : '#dc2626',
+          color: '#ffffff',
+          border: `1px solid ${isSuccess ? '#15803d' : '#b91c1c'}`,
+        }}
       >
-        {type === 'success' ? (
-          <CheckCircle className="w-5 h-5 text-green-500" />
+        {isSuccess ? (
+          <CheckCircle style={{ width: '1.25rem', height: '1.25rem', color: '#bbf7d0', flexShrink: 0 }} />
         ) : (
-          <XCircle className="w-5 h-5 text-red-500" />
+          <XCircle style={{ width: '1.25rem', height: '1.25rem', color: '#fecaca', flexShrink: 0 }} />
         )}
-        <p className="text-sm font-medium flex-1">{message}</p>
-        <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
-          <X className="w-4 h-4" />
+        <p style={{ fontSize: '0.875rem', fontWeight: 600, flex: 1, color: '#ffffff', margin: 0 }}>
+          {message}
+        </p>
+        <button
+          onClick={onClose}
+          style={{ color: 'rgba(255,255,255,0.75)', background: 'none', border: 'none', cursor: 'pointer', padding: 0, lineHeight: 1, display: 'flex' }}
+        >
+          <X style={{ width: '1rem', height: '1rem' }} />
         </button>
       </motion.div>
     </AnimatePresence>

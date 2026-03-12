@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Trash2, Edit2, BarChart2, List, ClipboardCheck, Star } from 'lucide-react';
+import { Plus, Trash2, Edit2, BarChart2, List, ClipboardCheck, Star, Gift, Banknote, X } from 'lucide-react';
 import ConfirmationModal from '@/components/ConfirmationModal';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
@@ -23,6 +23,9 @@ export default function Team() {
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [isEvaluationModalOpen, setIsEvaluationModalOpen] = useState(false);
   const [evaluatingMember, setEvaluatingMember] = useState<any>(null);
+  const [rewardModalMember, setRewardModalMember] = useState<any>(null);
+  const [rewardAmount, setRewardAmount] = useState('');
+  const [isRewardModalOpen, setIsRewardModalOpen] = useState(false);
   const [evaluationData, setEvaluationData] = useState({
     month: format(new Date(), 'yyyy-MM'),
     attendance_score: 0,
@@ -144,6 +147,44 @@ export default function Team() {
     } catch (error) {
       console.error('Error saving member:', error);
       setToast({ message: 'حدث خطأ أثناء حفظ البيانات', type: 'error' });
+    }
+  };
+
+  const handleOpenRewardModal = (member: any) => {
+    setRewardModalMember(member);
+    setRewardAmount('');
+    setIsRewardModalOpen(true);
+  };
+
+  const handleGiveReward = async () => {
+    if (!rewardModalMember || !rewardAmount || isNaN(Number(rewardAmount)) || Number(rewardAmount) <= 0) return;
+    try {
+      const res = await fetch(`/api/team/${rewardModalMember.id}/reward`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: Number(rewardAmount) })
+      });
+      if (!res.ok) throw new Error('Failed');
+      setToast({ message: `تم منح مكافأة ${rewardAmount} ₪ لـ ${rewardModalMember.name}`, type: 'success' });
+      setIsRewardModalOpen(false);
+      fetchData();
+    } catch {
+      setToast({ message: 'حدث خطأ أثناء منح المكافأة', type: 'error' });
+    }
+  };
+
+  const handleDisburseReward = async (member: any) => {
+    if (!member.reward || member.reward <= 0) {
+      setToast({ message: 'لا توجد مكافأة لصرفها', type: 'error' });
+      return;
+    }
+    try {
+      const res = await fetch(`/api/team/${member.id}/reward/disburse`, { method: 'POST' });
+      if (!res.ok) throw new Error('Failed');
+      setToast({ message: `تم صرف مكافأة ${member.reward} ₪ لـ ${member.name}`, type: 'success' });
+      fetchData();
+    } catch {
+      setToast({ message: 'حدث خطأ أثناء صرف المكافأة', type: 'error' });
     }
   };
 
@@ -308,6 +349,22 @@ export default function Team() {
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <button 
+                      onClick={() => handleOpenRewardModal(member)}
+                      className="p-1.5 text-yellow-600 bg-yellow-50 hover:bg-yellow-100 rounded-md transition-colors"
+                      title="منح مكافأة"
+                    >
+                      <Gift className="w-4 h-4" />
+                    </button>
+                    {member.reward > 0 && (
+                      <button 
+                        onClick={() => handleDisburseReward(member)}
+                        className="p-1.5 text-emerald-600 bg-emerald-50 hover:bg-emerald-100 rounded-md transition-colors"
+                        title={`صرف المكافأة (${member.reward} ₪)`}
+                      >
+                        <Banknote className="w-4 h-4" />
+                      </button>
+                    )}
+                    <button 
                       onClick={() => handleOpenEvaluation(member)}
                       className="p-1.5 text-green-600 bg-green-50 hover:bg-green-100 rounded-md transition-colors"
                       title="تقييم الأداء"
@@ -422,6 +479,22 @@ export default function Team() {
                     )}
                   </div>
                   <div className="flex flex-col gap-1.5">
+                    <button 
+                      onClick={() => handleOpenRewardModal(member)}
+                      className="p-1.5 text-yellow-600 bg-yellow-50 hover:bg-yellow-100 rounded-md transition-colors"
+                      title="منح مكافأة"
+                    >
+                      <Gift className="w-4 h-4" />
+                    </button>
+                    {member.reward > 0 && (
+                      <button 
+                        onClick={() => handleDisburseReward(member)}
+                        className="p-1.5 text-emerald-600 bg-emerald-50 hover:bg-emerald-100 rounded-md transition-colors"
+                        title={`صرف المكافأة (${member.reward} ₪)`}
+                      >
+                        <Banknote className="w-4 h-4" />
+                      </button>
+                    )}
                     <button 
                       onClick={() => handleOpenEvaluation(member)}
                       className="p-1.5 text-green-600 bg-green-50 hover:bg-green-100 rounded-md transition-colors"
@@ -874,6 +947,69 @@ export default function Team() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {isRewardModalOpen && rewardModalMember && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl w-full max-w-sm p-6 shadow-2xl">
+            <div className="flex justify-between items-center mb-5">
+              <div className="flex items-center gap-2">
+                <div className="w-9 h-9 bg-yellow-100 rounded-full flex items-center justify-center">
+                  <Gift className="w-5 h-5 text-yellow-600" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-gray-900">منح مكافأة</h3>
+                  <p className="text-xs text-gray-500">{rewardModalMember.name}</p>
+                </div>
+              </div>
+              <button onClick={() => setIsRewardModalOpen(false)} className="text-gray-400 hover:text-gray-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {rewardModalMember.reward > 0 && (
+              <div className="mb-4 p-3 bg-yellow-50 rounded-lg border border-yellow-100 flex justify-between items-center">
+                <span className="text-sm text-yellow-700">الرصيد الحالي</span>
+                <span className="font-bold text-yellow-800">{rewardModalMember.reward} ₪</span>
+              </div>
+            )}
+
+            <div className="mb-5">
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">مبلغ المكافأة (₪)</label>
+              <input
+                type="number"
+                min="1"
+                step="1"
+                placeholder="أدخل المبلغ"
+                className="w-full border border-gray-300 rounded-lg px-3 py-2.5 outline-none focus:border-yellow-400 text-right text-lg font-bold"
+                value={rewardAmount}
+                onChange={e => setRewardAmount(e.target.value)}
+                onKeyDown={e => e.key === 'Enter' && handleGiveReward()}
+                autoFocus
+              />
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                onClick={handleGiveReward}
+                disabled={!rewardAmount || Number(rewardAmount) <= 0}
+                className="flex-1 bg-yellow-500 hover:bg-yellow-600 disabled:opacity-50 text-white font-bold py-2.5 rounded-lg transition-colors flex items-center justify-center gap-2"
+              >
+                <Gift className="w-4 h-4" />
+                منح المكافأة
+              </button>
+              {rewardModalMember.reward > 0 && (
+                <button
+                  onClick={() => { handleDisburseReward(rewardModalMember); setIsRewardModalOpen(false); }}
+                  className="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-2.5 rounded-lg transition-colors flex items-center justify-center gap-2"
+                >
+                  <Banknote className="w-4 h-4" />
+                  صرف الرصيد
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
