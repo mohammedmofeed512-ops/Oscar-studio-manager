@@ -588,6 +588,38 @@ export default function SuperAdmin() {
                     </table>
                   </div>
                 </div>
+
+                {/* Error Log */}
+                <div className="bg-white rounded-2xl border border-gray-200 p-5">
+                  <h3 className="font-bold text-gray-900 mb-4 flex items-center gap-2">
+                    <span className={`w-2.5 h-2.5 rounded-full ${monitor.recentErrors?.length > 0 ? 'bg-red-500' : 'bg-green-500'}`} />
+                    سجل الأخطاء
+                    {monitor.recentErrors?.length > 0 && (
+                      <span className="px-2 py-0.5 bg-red-100 text-red-700 text-xs rounded-full font-medium">{monitor.recentErrors.length}</span>
+                    )}
+                  </h3>
+                  {!monitor.recentErrors || monitor.recentErrors.length === 0 ? (
+                    <div className="text-center py-6">
+                      <div className="text-3xl mb-2">✅</div>
+                      <p className="text-sm text-gray-500">لا توجد أخطاء مسجّلة — النظام يعمل بشكل سليم</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-2 max-h-64 overflow-y-auto">
+                      {monitor.recentErrors.map((err: any, i: number) => (
+                        <div key={i} className="border border-red-100 bg-red-50 rounded-lg p-3 text-xs">
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="font-mono font-bold text-red-700">{err.method} {err.path}</span>
+                            <span className="text-gray-400 text-[11px]">{new Date(err.time).toLocaleString('ar-EG')}</span>
+                          </div>
+                          <p className="text-red-600 font-medium">{err.message}</p>
+                          {err.stack && (
+                            <p className="text-gray-400 mt-1 truncate font-mono" title={err.stack}>{err.stack}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </>
             )}
           </div>

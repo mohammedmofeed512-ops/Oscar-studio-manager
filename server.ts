@@ -145,6 +145,20 @@ async function checkAndAwardBadges(userId: number | string) {
   return getAll('SELECT * FROM user_badges WHERE user_id = ? ORDER BY earned_at DESC', [userId]);
 }
 
+const errorLog: { time: string; path: string; method: string; message: string; stack?: string }[] = [];
+function logError(method: string, path: string, err: any) {
+  const entry = {
+    time: new Date().toISOString(),
+    method,
+    path,
+    message: err?.message || String(err),
+    stack: err?.stack?.split('\n').slice(0, 3).join(' | ')
+  };
+  errorLog.unshift(entry);
+  if (errorLog.length > 100) errorLog.pop();
+  console.error(`[ERROR] ${method} ${path}:`, err?.message || err);
+}
+
 async function startServer() {
   await initSchema();
   const app = express();
@@ -165,7 +179,7 @@ async function startServer() {
         ORDER BY p.date DESC
       `);
       res.json(projects);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.post('/api/projects', async (req, res) => {
@@ -184,7 +198,7 @@ async function startServer() {
         );
       }
       res.json({ id: projectId });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.get('/api/projects/:id', async (req, res) => {
@@ -192,7 +206,7 @@ async function startServer() {
       const project = await getOne('SELECT * FROM projects WHERE id = ?', [req.params.id]);
       if (project) res.json(project);
       else res.status(404).json({ error: 'Project not found' });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.put('/api/projects/:id', async (req, res) => {
@@ -228,7 +242,7 @@ async function startServer() {
         await run("DELETE FROM expenses WHERE category = 'إيرادات_مشروع' AND title LIKE ?", [`%[مشروع: ${req.params.id}]%`]);
       }
       res.json({ success: true });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.delete('/api/projects/:id', async (req, res) => {
@@ -245,7 +259,7 @@ async function startServer() {
         await client.query('DELETE FROM projects WHERE id = $1', [projectId]);
       });
       res.json({ success: true });
-    } catch (e) { res.status(500).json({ error: 'Failed to delete project' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Failed to delete project' }); }
   });
 
   // --- Project Updates ---
@@ -253,7 +267,7 @@ async function startServer() {
     try {
       const updates = await getAll('SELECT * FROM project_updates WHERE project_id = ? ORDER BY created_at DESC', [req.params.id]);
       res.json(updates);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.post('/api/projects/:id/updates', async (req, res) => {
@@ -264,7 +278,7 @@ async function startServer() {
         [req.params.id, content, new Date().toISOString(), created_by]
       );
       res.json({ id: result.id });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.get('/api/updates/recent', async (req, res) => {
@@ -277,7 +291,7 @@ async function startServer() {
         LIMIT 5
       `);
       res.json(updates);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   // --- Project Items ---
@@ -285,7 +299,7 @@ async function startServer() {
     try {
       const items = await getAll('SELECT * FROM project_items WHERE project_id = ? ORDER BY created_at ASC', [req.params.id]);
       res.json(items);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.post('/api/projects/:id/items', async (req, res) => {
@@ -305,7 +319,7 @@ async function startServer() {
         );
       }
       res.json({ id: itemId });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.put('/api/project-items/:id', async (req, res) => {
@@ -339,7 +353,7 @@ async function startServer() {
         }
       }
       res.json({ success: true });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.delete('/api/project-items/:id', async (req, res) => {
@@ -347,7 +361,7 @@ async function startServer() {
       await run("DELETE FROM expenses WHERE category = 'إيرادات_مهمة' AND title LIKE ?", [`%[قطعة: ${req.params.id}]%`]);
       await run('DELETE FROM project_items WHERE id = ?', [req.params.id]);
       res.json({ success: true });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   // --- Tasks ---
@@ -365,7 +379,7 @@ async function startServer() {
         ORDER BY tasks.due_date ASC
       `);
       res.json(tasks);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.post('/api/tasks', async (req, res) => {
@@ -376,7 +390,7 @@ async function startServer() {
         [title, project_id || null, assigned_to || null, priority, status || 'todo', due_date, created_by, description, service_name || null, service_price || null, content_text || null, caption || null, hashtags || null, publish_accounts || null, supervisor_id || null, client_approval || 'pending', content_type || null, pieces_count || 1, project_item_id || null, participating_trainees ? JSON.stringify(participating_trainees) : null]
       );
       res.json({ id: result.id });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.put('/api/tasks/:id', async (req, res) => {
@@ -384,20 +398,21 @@ async function startServer() {
       const currentTask = await getOne('SELECT * FROM tasks WHERE id = ?', [req.params.id]);
       if (!currentTask) return res.status(404).json({ error: 'Task not found' });
       const b = req.body;
+      const safeNum = (val: any, fallback: any) => (val !== undefined && val !== null && val !== '') ? Number(val) : fallback;
       let ptVal = currentTask.participating_trainees;
       if (b.participating_trainees !== undefined) {
         ptVal = Array.isArray(b.participating_trainees) ? JSON.stringify(b.participating_trainees) : b.participating_trainees;
       }
       await run(
         'UPDATE tasks SET title = ?, project_id = ?, assigned_to = ?, priority = ?, status = ?, due_date = ?, description = ?, service_name = ?, service_price = ?, content_text = ?, caption = ?, hashtags = ?, publish_accounts = ?, supervisor_id = ?, client_approval = ?, content_type = ?, pieces_count = ?, project_item_id = ?, participating_trainees = ? WHERE id = ?',
-        [b.title ?? currentTask.title, b.project_id ?? currentTask.project_id, b.assigned_to ?? currentTask.assigned_to,
+        [b.title ?? currentTask.title, safeNum(b.project_id, currentTask.project_id), safeNum(b.assigned_to, currentTask.assigned_to),
           b.priority ?? currentTask.priority, b.status ?? currentTask.status, b.due_date ?? currentTask.due_date,
           b.description ?? currentTask.description, b.service_name ?? currentTask.service_name,
-          b.service_price ?? currentTask.service_price, b.content_text ?? currentTask.content_text,
+          safeNum(b.service_price, currentTask.service_price ?? null), b.content_text ?? currentTask.content_text,
           b.caption ?? currentTask.caption, b.hashtags ?? currentTask.hashtags,
-          b.publish_accounts ?? currentTask.publish_accounts, b.supervisor_id ?? currentTask.supervisor_id,
+          b.publish_accounts ?? currentTask.publish_accounts, safeNum(b.supervisor_id, currentTask.supervisor_id ?? null),
           b.client_approval ?? currentTask.client_approval ?? 'pending', b.content_type ?? currentTask.content_type,
-          b.pieces_count ?? currentTask.pieces_count ?? 1, b.project_item_id ?? currentTask.project_item_id,
+          safeNum(b.pieces_count, currentTask.pieces_count ?? 1), safeNum(b.project_item_id, currentTask.project_item_id ?? null),
           ptVal, req.params.id]
       );
       const newStatus = b.status ?? currentTask.status;
@@ -467,7 +482,7 @@ async function startServer() {
       await run("DELETE FROM expenses WHERE category = 'تكلفة_مهمة' AND title LIKE ?", [`%[تكلفة_مهمة: ${req.params.id}]%`]);
       await run('DELETE FROM tasks WHERE id = ?', [req.params.id]);
       res.json({ success: true });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   // --- Marketing Strategies ---
@@ -475,7 +490,7 @@ async function startServer() {
     try {
       const strategies = await getAll('SELECT * FROM marketing_strategies WHERE project_id = ? ORDER BY created_at DESC', [req.params.id]);
       res.json(strategies);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.post('/api/projects/:id/marketing-strategies', async (req, res) => {
@@ -484,7 +499,7 @@ async function startServer() {
       const result = await run('INSERT INTO marketing_strategies (project_id, title, content, created_at) VALUES (?, ?, ?, ?)',
         [req.params.id, title, content, new Date().toISOString()]);
       res.json({ id: result.id });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.put('/api/marketing-strategies/:id', async (req, res) => {
@@ -492,14 +507,14 @@ async function startServer() {
       const { title, content } = req.body;
       await run('UPDATE marketing_strategies SET title = ?, content = ? WHERE id = ?', [title, content, req.params.id]);
       res.json({ success: true });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.delete('/api/marketing-strategies/:id', async (req, res) => {
     try {
       await run('DELETE FROM marketing_strategies WHERE id = ?', [req.params.id]);
       res.json({ success: true });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   // --- Sponsored Ads ---
@@ -507,7 +522,7 @@ async function startServer() {
     try {
       const ads = await getAll('SELECT * FROM sponsored_ads WHERE project_id = ? ORDER BY start_date DESC', [req.params.id]);
       res.json(ads);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.post('/api/projects/:id/sponsored-ads', async (req, res) => {
@@ -518,7 +533,7 @@ async function startServer() {
         [req.params.id, platform, budget, start_date, end_date, notes, client_approval || 'pending', assigned_to || null, supervisor_id || null, participating_trainees ? JSON.stringify(participating_trainees) : null]
       );
       res.json({ id: result.id });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.put('/api/sponsored-ads/:id', async (req, res) => {
@@ -539,14 +554,14 @@ async function startServer() {
           ptVal, req.params.id]
       );
       res.json({ success: true });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.delete('/api/sponsored-ads/:id', async (req, res) => {
     try {
       await run('DELETE FROM sponsored_ads WHERE id = ?', [req.params.id]);
       res.json({ success: true });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   // --- Reels Schedule ---
@@ -560,7 +575,7 @@ async function startServer() {
         ORDER BY r.publish_date DESC
       `, [req.params.id]);
       res.json(schedule);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.post('/api/projects/:id/reels-schedule', async (req, res) => {
@@ -571,7 +586,7 @@ async function startServer() {
         [req.params.id, title, shoot_date, publish_date, assigned_to || null, notes, client_approval || 'pending', supervisor_id || null, participating_trainees ? JSON.stringify(participating_trainees) : null]
       );
       res.json({ id: result.id });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.put('/api/reels-schedule/:id', async (req, res) => {
@@ -593,14 +608,14 @@ async function startServer() {
           ptValR, req.params.id]
       );
       res.json({ success: true });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.delete('/api/reels-schedule/:id', async (req, res) => {
     try {
       await run('DELETE FROM reels_schedule WHERE id = ?', [req.params.id]);
       res.json({ success: true });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   // --- Team ---
@@ -615,7 +630,7 @@ async function startServer() {
         GROUP BY t.id
       `);
       res.json(team);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.get('/api/team-stats', async (req, res) => {
@@ -633,7 +648,7 @@ async function startServer() {
         GROUP BY t.id
       `);
       res.json(stats);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.post('/api/team', async (req, res) => {
@@ -644,7 +659,7 @@ async function startServer() {
         [name, role, phone, type || 'member', password || '123456', description, avatar, avatar_icon, contract_type || 'piecework', salary || null, piece_name || null, piece_price || null, services ? JSON.stringify(services) : null, reward || 0]
       );
       res.json({ id: result.id });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   // --- Notifications ---
@@ -667,7 +682,7 @@ async function startServer() {
       query += ` LIMIT $${params.length}`;
       const notifications = (await rawQuery(query, params)).rows;
       res.json(notifications);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.delete('/api/notifications', async (req, res) => {
@@ -730,7 +745,7 @@ async function startServer() {
           b.reward ?? currentMember.reward ?? 0, req.params.id]
       );
       res.json({ success: true });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.post('/api/team/:id/reward', async (req, res) => {
@@ -763,14 +778,14 @@ async function startServer() {
         ORDER BY e.month DESC, e.created_at DESC
       `);
       res.json(evaluations);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.get('/api/evaluations/:employeeId', async (req, res) => {
     try {
       const evaluations = await getAll('SELECT * FROM evaluations WHERE employee_id = ? ORDER BY month DESC', [req.params.employeeId]);
       res.json(evaluations);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.post('/api/evaluations', async (req, res) => {
@@ -790,7 +805,7 @@ async function startServer() {
         );
         res.json({ id: result.id, created: true });
       }
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   // --- Trainee Evaluations ---
@@ -804,14 +819,14 @@ async function startServer() {
         ORDER BY e.month DESC, e.created_at DESC
       `);
       res.json(evaluations);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.get('/api/trainee-evaluations/:traineeId', async (req, res) => {
     try {
       const evaluations = await getAll('SELECT * FROM trainee_evaluations WHERE trainee_id = ? ORDER BY month DESC', [req.params.traineeId]);
       res.json(evaluations);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.post('/api/trainee-evaluations', async (req, res) => {
@@ -831,7 +846,7 @@ async function startServer() {
         );
         res.json({ id: result.id, created: true });
       }
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.get('/api/team/:id', async (req, res) => {
@@ -839,7 +854,7 @@ async function startServer() {
       const member = await getOne('SELECT * FROM team WHERE id = ?', [req.params.id]);
       if (member) res.json(member);
       else res.status(404).json({ error: 'Member not found' });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.post('/api/login', async (req, res) => {
@@ -865,7 +880,7 @@ async function startServer() {
       } else {
         res.status(404).json({ error: 'المستخدم غير موجود' });
       }
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.get('/api/team/:id/dependencies', async (req, res) => {
@@ -922,7 +937,7 @@ async function startServer() {
     try {
       const expenses = await getAll('SELECT * FROM expenses ORDER BY date DESC');
       res.json(expenses);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.post('/api/expenses/record-salaries', async (req, res) => {
@@ -968,7 +983,7 @@ async function startServer() {
       const result = await run('INSERT INTO expenses (title, amount, category, date, project_id, created_by) VALUES (?, ?, ?, ?, ?, ?)',
         [title, amount, category, date, project_id || null, created_by]);
       res.json({ id: result.id });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.put('/api/expenses/:id', async (req, res) => {
@@ -977,14 +992,14 @@ async function startServer() {
       await run('UPDATE expenses SET title = ?, amount = ?, category = ?, date = ?, project_id = ? WHERE id = ?',
         [title, amount, category, date, project_id || null, req.params.id]);
       res.json({ success: true });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.delete('/api/expenses/:id', async (req, res) => {
     try {
       await run('DELETE FROM expenses WHERE id = ?', [req.params.id]);
       res.json({ success: true });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   // --- Goals & Stats ---
@@ -992,14 +1007,14 @@ async function startServer() {
     try {
       const history = await getAll('SELECT * FROM goals WHERE saved_at IS NOT NULL ORDER BY month DESC');
       res.json(history);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.get('/api/goals/:month', async (req, res) => {
     try {
       const goal = await getOne('SELECT * FROM goals WHERE month = ?', [req.params.month]);
       res.json(goal || {});
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.get('/api/stats/:month', async (req, res) => {
@@ -1090,7 +1105,7 @@ async function startServer() {
         record = await getOne('SELECT * FROM tasbeeh_records WHERE user_id = ? AND date = ?', [userId, today]);
       }
       res.json(record);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.post('/api/tasbeeh/tap/:userId', async (req, res) => {
@@ -1111,7 +1126,7 @@ async function startServer() {
         return (await client.query('SELECT * FROM tasbeeh_records WHERE id = $1', [r.id])).rows[0];
       });
       res.json(result);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.get('/api/tasbeeh/leaderboard', async (req, res) => {
@@ -1127,7 +1142,7 @@ async function startServer() {
         ORDER BY total_points DESC, total_completions DESC
       `);
       res.json(leaderboard);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   // --- Login Streaks ---
@@ -1143,7 +1158,7 @@ async function startServer() {
       await rawQuery('INSERT INTO login_streaks (user_id, login_date, streak_count) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [userId, today, streakCount]);
       const record = await getOne('SELECT * FROM login_streaks WHERE user_id = ? AND login_date = ?', [userId, today]);
       res.json(record);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.get('/api/login-streak/:userId', async (req, res) => {
@@ -1153,7 +1168,7 @@ async function startServer() {
       const current = await getOne('SELECT * FROM login_streaks WHERE user_id = ? AND login_date = ?', [userId, today]);
       const last7 = await getAll('SELECT login_date, streak_count FROM login_streaks WHERE user_id = ? ORDER BY login_date DESC LIMIT 7', [userId]);
       res.json({ streak: current?.streak_count || 0, today_logged: !!current, history: last7 });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   // --- Badges ---
@@ -1161,14 +1176,14 @@ async function startServer() {
     try {
       const earned = await checkAndAwardBadges(req.params.userId);
       res.json(earned);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.get('/api/badges/:userId/selected', async (req, res) => {
     try {
       const selected = await getAll('SELECT badge_id, slot FROM user_selected_badges WHERE user_id = ? ORDER BY slot', [req.params.userId]);
       res.json(selected);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.put('/api/badges/:userId/selected', async (req, res) => {
@@ -1186,7 +1201,7 @@ async function startServer() {
       }
       const selected = await getAll('SELECT badge_id, slot FROM user_selected_badges WHERE user_id = ? ORDER BY slot', [userId]);
       res.json(selected);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   // --- Admin Evaluations ---
@@ -1200,7 +1215,7 @@ async function startServer() {
         ORDER BY ae.created_at DESC
       `);
       res.json(evals);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.post('/api/admin-evaluations', async (req, res) => {
@@ -1211,7 +1226,7 @@ async function startServer() {
         [admin_id, evaluator_id, evaluator_type, month, communication_score, support_score, fairness_score, leadership_score, organization_score, notes]
       );
       res.json({ success: true });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   // --- Company Feedback ---
@@ -1224,7 +1239,7 @@ async function startServer() {
         ORDER BY cf.created_at DESC
       `);
       res.json(feedback);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.post('/api/company-feedback', async (req, res) => {
@@ -1235,7 +1250,7 @@ async function startServer() {
         [user_id, user_type, month, overall_rating, environment_rating, growth_rating, suggestions, notes]
       );
       res.json({ success: true });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   // --- Export / Import ---
@@ -1305,7 +1320,7 @@ async function startServer() {
         []
       );
       res.json(backups.rows);
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.post('/api/backups/create', async (req, res) => {
@@ -1362,7 +1377,7 @@ async function startServer() {
     try {
       await rawQuery('DELETE FROM studio_backups WHERE id = $1', [req.params.id]);
       res.json({ success: true });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   // ============================================================
@@ -1419,7 +1434,7 @@ async function startServer() {
         ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = NOW()
       `, [JSON.stringify(settings)]);
       res.json({ success: true });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.get('/api/superadmin/monitoring', verifySuperAdmin, async (req, res) => {
@@ -1453,8 +1468,9 @@ async function startServer() {
         uptime: process.uptime(),
         nodeVersion: process.version,
         environment: process.env.NODE_ENV || 'development',
+        recentErrors: errorLog.slice(0, 50),
       });
-    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   // ============================================================

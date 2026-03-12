@@ -133,16 +133,16 @@ export default function Tasks() {
     try {
       const taskData: any = {
         title: newTask.title,
-        project_id: newTask.project_id || null,
-        assigned_to: newTask.assigned_to || null,
-        supervisor_id: newTask.supervisor_id || null,
+        project_id: newTask.project_id ? Number(newTask.project_id) : null,
+        assigned_to: newTask.assigned_to ? Number(newTask.assigned_to) : null,
+        supervisor_id: newTask.supervisor_id ? Number(newTask.supervisor_id) : null,
         priority: newTask.priority,
         due_date: newTask.due_date || null,
         description: newTask.description || '',
-        service_name: newTask.service_name || '',
-        service_price: newTask.service_price || '',
-        pieces_count: newTask.pieces_count || 1,
-        project_item_id: newTask.project_item_id || null,
+        service_name: newTask.service_name || null,
+        service_price: newTask.service_price !== '' && newTask.service_price !== undefined && newTask.service_price !== null ? Number(newTask.service_price) : null,
+        pieces_count: newTask.pieces_count ? Number(newTask.pieces_count) : 1,
+        project_item_id: newTask.project_item_id ? Number(newTask.project_item_id) : null,
         participating_trainees: newTask.participating_trainees.map(Number),
         created_by: user?.name || ''
       };
