@@ -44,7 +44,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!loading && !user && location.pathname !== '/login') {
+    if (!loading && !user && location.pathname !== '/login' && !location.pathname.startsWith('/superadmin')) {
       navigate('/login');
     }
     if (userId) {

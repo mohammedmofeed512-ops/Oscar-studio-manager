@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
+import { useSettings } from '@/context/SettingsContext';
 import Avatar from '@/components/Avatar';
 import { 
   LayoutDashboard, 
@@ -39,6 +40,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const [openMenus, setOpenMenus] = useState<string[]>(['الإنتاج', 'الكادر', 'النمو']); // Default open
   const location = useLocation();
   const { user, role, logout, avatar, avatarIcon } = useAuth();
+  const { settings } = useSettings();
 
   const toggleMenu = (name: string) => {
     setOpenMenus(prev => 
@@ -48,38 +50,33 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     );
   };
 
+  const sec = settings.sections;
+  const productionChildren = [
+    sec.projects && { name: 'المشاريع', href: '/projects', icon: Briefcase },
+    sec.tasks && { name: 'المهام', href: '/tasks', icon: CheckSquare },
+  ].filter(Boolean) as NavigationItem[];
+
+  const staffChildren = [
+    sec.management && { name: 'الإدارة', href: '/management', icon: ShieldCheck },
+    sec.team && { name: 'الفريق', href: '/team', icon: Users },
+    sec.trainees && { name: 'المتدربين', href: '/trainees', icon: GraduationCap },
+    sec.partners && { name: 'الشركاء', href: '/partners', icon: Handshake },
+  ].filter(Boolean) as NavigationItem[];
+
+  const growthChildren = [
+    sec.finance && { name: 'المالية', href: '/finance', icon: DollarSign },
+    sec.expenses && { name: 'الفواتير والنثريات', href: '/expenses', icon: FileText },
+    sec.goals && { name: 'الهدف المالي', href: '/goals', icon: Target },
+    sec.financial_history && { name: 'سجل النتائج', href: '/financial-history', icon: FileText },
+    sec.company_status && { name: 'حالة الشركة', href: '/company-status', icon: TrendingUp },
+  ].filter(Boolean) as NavigationItem[];
+
   const adminNavigation: NavigationItem[] = [
     { name: 'لوحة التحكم', href: '/', icon: LayoutDashboard },
-    { 
-      name: 'الإنتاج', 
-      icon: Briefcase,
-      children: [
-        { name: 'المشاريع', href: '/projects', icon: Briefcase },
-        { name: 'المهام', href: '/tasks', icon: CheckSquare },
-      ]
-    },
-    {
-      name: 'الكادر',
-      icon: Users,
-      children: [
-        { name: 'الإدارة', href: '/management', icon: ShieldCheck },
-        { name: 'الفريق', href: '/team', icon: Users },
-        { name: 'المتدربين', href: '/trainees', icon: GraduationCap },
-        { name: 'الشركاء', href: '/partners', icon: Handshake },
-      ]
-    },
-    {
-      name: 'النمو',
-      icon: TrendingUp,
-      children: [
-        { name: 'المالية', href: '/finance', icon: DollarSign },
-        { name: 'الفواتير والنثريات', href: '/expenses', icon: FileText },
-        { name: 'الهدف المالي', href: '/goals', icon: Target },
-        { name: 'سجل النتائج', href: '/financial-history', icon: FileText },
-        { name: 'حالة الشركة', href: '/company-status', icon: TrendingUp },
-      ]
-    },
-    { name: 'المسبحة', href: '/tasbeeh', icon: Heart },
+    ...(productionChildren.length > 0 ? [{ name: 'الإنتاج', icon: Briefcase, children: productionChildren }] : []),
+    ...(staffChildren.length > 0 ? [{ name: 'الكادر', icon: Users, children: staffChildren }] : []),
+    ...(growthChildren.length > 0 ? [{ name: 'النمو', icon: TrendingUp, children: growthChildren }] : []),
+    ...(sec.tasbeeh ? [{ name: 'المسبحة', href: '/tasbeeh', icon: Heart }] : []),
     { name: 'الملف الشخصي', href: '/profile', icon: User },
   ];
 
@@ -182,9 +179,16 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         "fixed lg:static inset-y-0 right-0 z-50 w-64 bg-white border-l border-gray-200 transform transition-transform duration-200 ease-in-out lg:transform-none overflow-y-auto",
         isSidebarOpen ? "translate-x-0" : "translate-x-full lg:translate-x-0"
       )}>
-        <div className="h-16 flex items-center justify-center border-b border-gray-100 shrink-0">
-          <h1 className="text-xl font-bold text-indigo-600">
-            {role === 'admin' ? 'مدير الاستوديو' : (role === 'trainee' ? 'بوابة المتدربين' : (role === 'partner' ? 'بوابة الشركاء' : 'بوابة الفريق'))}
+        <div className="h-16 flex items-center justify-center gap-2 border-b border-gray-100 shrink-0 px-4">
+          {settings.logo_url ? (
+            <img src={settings.logo_url} alt="logo" className="h-8 w-auto object-contain" onError={e => (e.currentTarget.style.display = 'none')} />
+          ) : (
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-bold shrink-0" style={{ backgroundColor: settings.primary_color }}>
+              {(settings.short_name || 'O').slice(0, 2)}
+            </div>
+          )}
+          <h1 className="text-base font-bold truncate" style={{ color: settings.primary_color }}>
+            {settings.app_name || 'مدير الاستوديو'}
           </h1>
         </div>
         

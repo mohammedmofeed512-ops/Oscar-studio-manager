@@ -1363,6 +1363,98 @@ async function startServer() {
     } catch (e) { res.status(500).json({ error: 'Server error' }); }
   });
 
+  // ============================================================
+  // SUPER ADMIN — Settings & Monitoring
+  // ============================================================
+  const SUPER_ADMIN_PASSWORD = process.env.SUPER_ADMIN_PASSWORD || 'superadmin2025';
+
+  app.post('/api/superadmin/login', (req, res) => {
+    const { password } = req.body;
+    if (password === SUPER_ADMIN_PASSWORD) {
+      res.json({ success: true, token: Buffer.from(SUPER_ADMIN_PASSWORD).toString('base64') });
+    } else {
+      res.status(401).json({ error: 'كلمة المرور غير صحيحة' });
+    }
+  });
+
+  const verifySuperAdmin = (req: any, res: any, next: any) => {
+    const auth = req.headers['x-superadmin-token'];
+    if (auth === Buffer.from(SUPER_ADMIN_PASSWORD).toString('base64')) return next();
+    res.status(401).json({ error: 'غير مصرح' });
+  };
+
+  const DEFAULT_SETTINGS = {
+    app_name: 'Oscar Team Work',
+    short_name: 'Oscar',
+    primary_color: '#4f46e5',
+    logo_url: '',
+    favicon_url: '',
+    sections: {
+      projects: true, tasks: true, management: true, team: true,
+      trainees: true, partners: true, finance: true, expenses: true,
+      goals: true, financial_history: true, company_status: true, tasbeeh: true
+    }
+  };
+
+  app.get('/api/settings', async (_req, res) => {
+    try {
+      const row = await rawQuery(`SELECT value FROM app_settings WHERE key = 'main'`);
+      if (row.rows.length > 0) {
+        res.json({ ...DEFAULT_SETTINGS, ...row.rows[0].value });
+      } else {
+        res.json(DEFAULT_SETTINGS);
+      }
+    } catch { res.json(DEFAULT_SETTINGS); }
+  });
+
+  app.put('/api/superadmin/settings', verifySuperAdmin, async (req, res) => {
+    try {
+      const settings = req.body;
+      await rawQuery(`
+        INSERT INTO app_settings (key, value, updated_at) VALUES ('main', $1, NOW())
+        ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = NOW()
+      `, [JSON.stringify(settings)]);
+      res.json({ success: true });
+    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+  });
+
+  app.get('/api/superadmin/monitoring', verifySuperAdmin, async (req, res) => {
+    try {
+      const [
+        dbSize, tableStats, backupStats, teamCount,
+        projectCount, taskCount, expenseCount
+      ] = await Promise.all([
+        rawQuery(`SELECT pg_size_pretty(pg_database_size(current_database())) AS size, pg_database_size(current_database()) AS bytes`),
+        rawQuery(`
+          SELECT relname AS table_name, n_live_tup AS row_count
+          FROM pg_stat_user_tables ORDER BY n_live_tup DESC
+        `),
+        rawQuery(`SELECT backup_type, COUNT(*) as count, MAX(created_at) as last_backup FROM studio_backups GROUP BY backup_type`),
+        rawQuery(`SELECT COUNT(*) as count FROM team`),
+        rawQuery(`SELECT COUNT(*) as count FROM projects`),
+        rawQuery(`SELECT COUNT(*) as count FROM tasks`),
+        rawQuery(`SELECT COUNT(*) as count FROM expenses`),
+      ]);
+
+      res.json({
+        database: { size: dbSize.rows[0]?.size || '0 bytes', bytes: dbSize.rows[0]?.bytes || 0 },
+        tables: tableStats.rows,
+        backups: backupStats.rows,
+        counts: {
+          team: Number(teamCount.rows[0]?.count || 0),
+          projects: Number(projectCount.rows[0]?.count || 0),
+          tasks: Number(taskCount.rows[0]?.count || 0),
+          expenses: Number(expenseCount.rows[0]?.count || 0),
+        },
+        uptime: process.uptime(),
+        nodeVersion: process.version,
+        environment: process.env.NODE_ENV || 'development',
+      });
+    } catch (e) { res.status(500).json({ error: 'Server error' }); }
+  });
+
+  // ============================================================
+
   // --- Vite or Static ---
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({

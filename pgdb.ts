@@ -299,6 +299,13 @@ export async function initSchema(): Promise<void> {
       data JSONB NOT NULL,
       size_bytes INTEGER DEFAULT 0
     );
+
+    CREATE TABLE IF NOT EXISTS app_settings (
+      id SERIAL PRIMARY KEY,
+      key TEXT UNIQUE NOT NULL,
+      value JSONB NOT NULL,
+      updated_at TIMESTAMPTZ DEFAULT NOW()
+    );
   `);
 
   const managers = ['اسلام مفيد', 'احمد حسن', 'محمد مفيد'];

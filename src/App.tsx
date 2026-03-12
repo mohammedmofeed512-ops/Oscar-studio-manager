@@ -24,7 +24,9 @@ import Profile from './pages/Profile';
 import Tasbeeh from './pages/Tasbeeh';
 import CompanyStatus from './pages/CompanyStatus';
 import { AuthProvider } from './context/AuthContext';
+import { SettingsProvider } from './context/SettingsContext';
 import InstallPWA from './components/InstallPWA';
+import SuperAdmin from './pages/SuperAdmin';
 
 function AppContent() {
   const location = useLocation();
@@ -62,13 +64,16 @@ function AppContent() {
 export default function App() {
   return (
     <Router>
-      <AuthProvider>
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/*" element={<AppContent />} />
-        </Routes>
-        <InstallPWA />
-      </AuthProvider>
+      <SettingsProvider>
+        <AuthProvider>
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route path="/superadmin" element={<SuperAdmin />} />
+            <Route path="/*" element={<AppContent />} />
+          </Routes>
+          <InstallPWA />
+        </AuthProvider>
+      </SettingsProvider>
     </Router>
   );
 }
