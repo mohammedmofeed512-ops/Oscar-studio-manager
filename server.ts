@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import { createServer as createViteServer } from 'vite';
 import pool, { getAll, getOne, run, rawQuery, withTransaction, initSchema } from './pgdb.js';
 import path from 'path';
@@ -148,6 +149,7 @@ async function startServer() {
   await initSchema();
   const app = express();
   const PORT = parseInt(process.env.PORT || '5000', 10);
+  app.use(compression());
   app.use(express.json());
 
   // --- Projects ---

@@ -347,3 +347,8 @@
 [data-theme="neo-brutalism"] main { background: #fffbeb !important; }
 [data-theme="neo-brutalism"] h2,
 [data-theme="neo-brutalism"] h3 { font-weight: 900 !important; text-transform: uppercase !important; letter-spacing: -0.5px !important; }
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
