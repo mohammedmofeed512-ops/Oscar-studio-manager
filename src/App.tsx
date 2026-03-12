@@ -24,6 +24,7 @@ import Profile from './pages/Profile';
 import Tasbeeh from './pages/Tasbeeh';
 import CompanyStatus from './pages/CompanyStatus';
 import { AuthProvider } from './context/AuthContext';
+import InstallPWA from './components/InstallPWA';
 
 function AppContent() {
   const location = useLocation();
@@ -66,6 +67,7 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/*" element={<AppContent />} />
         </Routes>
+        <InstallPWA />
       </AuthProvider>
     </Router>
   );
