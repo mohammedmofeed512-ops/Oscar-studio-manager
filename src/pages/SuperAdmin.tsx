@@ -8,12 +8,66 @@ const DEFAULT_SETTINGS: AppSettings = {
   primary_color: '#4f46e5',
   logo_url: '',
   favicon_url: '',
+  theme: 'basic',
+  color_palette: 'custom',
   sections: {
     projects: true, tasks: true, management: true, team: true,
     trainees: true, partners: true, finance: true, expenses: true,
     goals: true, financial_history: true, company_status: true, tasbeeh: true,
   },
 };
+
+const THEMES = [
+  {
+    id: 'basic',
+    name: 'Basic',
+    desc: 'نظيف وعصري',
+    preview: { bg: '#f9fafb', sidebar: '#ffffff', header: '#ffffff', card: '#ffffff', text: '#111827', accent: '#4f46e5' },
+  },
+  {
+    id: 'bauhaus',
+    name: 'Bauhaus',
+    desc: 'هندسي وجريء',
+    preview: { bg: '#f5f0e8', sidebar: '#1a1a1a', header: '#e63946', card: '#ffffff', text: '#000000', accent: '#e63946' },
+  },
+  {
+    id: 'pop-art',
+    name: 'Pop Art',
+    desc: 'ملوّن وصاخب',
+    preview: { bg: '#fff9c4', sidebar: '#ff006e', header: '#ffbe0b', card: '#ffffff', text: '#000000', accent: '#ff006e' },
+  },
+  {
+    id: 'scrapbook',
+    name: 'Scrapbook',
+    desc: 'دافئ وكلاسيكي',
+    preview: { bg: '#fdf6e3', sidebar: '#fef3c7', header: '#fef9c3', card: '#fffbeb', text: '#92400e', accent: '#d97706' },
+  },
+  {
+    id: 'glassmorphism',
+    name: 'Glassmorphism',
+    desc: 'شفاف وعائم',
+    preview: { bg: 'linear-gradient(135deg,#667eea,#764ba2,#f093fb)', sidebar: 'rgba(255,255,255,0.15)', header: 'rgba(255,255,255,0.15)', card: 'rgba(255,255,255,0.18)', text: '#ffffff', accent: '#a78bfa' },
+  },
+  {
+    id: 'neo-brutalism',
+    name: 'Neo-Brutalism',
+    desc: 'صريح وقوي',
+    preview: { bg: '#fffbeb', sidebar: '#ffffff', header: '#ffffff', card: '#ffffff', text: '#000000', accent: '#fbbf24' },
+  },
+];
+
+const COLOR_PALETTES = [
+  { id: 'indigo',   name: 'Indigo Classic', color: '#4f46e5', secondary: '#818cf8', accent: '#c7d2fe', desc: 'احترافي وهادئ' },
+  { id: 'ocean',    name: 'Ocean Blue',     color: '#0ea5e9', secondary: '#38bdf8', accent: '#bae6fd', desc: 'منعش وحيوي' },
+  { id: 'forest',   name: 'Forest Green',   color: '#10b981', secondary: '#34d399', accent: '#a7f3d0', desc: 'طبيعي وناضج' },
+  { id: 'purple',   name: 'Royal Purple',   color: '#8b5cf6', secondary: '#a78bfa', accent: '#ddd6fe', desc: 'ملكي وفخم' },
+  { id: 'orange',   name: 'Sunset Orange',  color: '#f97316', secondary: '#fb923c', accent: '#fed7aa', desc: 'دافئ وطاقي' },
+  { id: 'rose',     name: 'Rose Red',       color: '#ef4444', secondary: '#f87171', accent: '#fecaca', desc: 'جريء ومؤثر' },
+  { id: 'teal',     name: 'Midnight Teal',  color: '#0d9488', secondary: '#2dd4bf', accent: '#99f6e4', desc: 'أنيق وهادئ' },
+  { id: 'gold',     name: 'Golden',         color: '#d97706', secondary: '#f59e0b', accent: '#fde68a', desc: 'ذهبي وفاخر' },
+  { id: 'slate',    name: 'Slate Dark',     color: '#475569', secondary: '#64748b', accent: '#cbd5e1', desc: 'جاد ومهني' },
+  { id: 'pink',     name: 'Vibrant Pink',   color: '#ec4899', secondary: '#f472b6', accent: '#fbcfe8', desc: 'نابض وجذاب' },
+];
 
 const SECTION_LABELS: Record<string, string> = {
   projects: 'المشاريع', tasks: 'المهام', management: 'الإدارة',
@@ -257,6 +311,100 @@ export default function SuperAdmin() {
                     />
                   ))}
                 </div>
+              </div>
+            </div>
+
+            {/* ── COLOR PALETTES ── */}
+            <div>
+              <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-indigo-500 inline-block"></span>
+                مجموعات الألوان الجاهزة
+              </h3>
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                {COLOR_PALETTES.map(p => (
+                  <button
+                    key={p.id}
+                    onClick={() => setSettings(s => ({ ...s, color_palette: p.id, primary_color: p.color }))}
+                    className={`relative flex flex-col items-center gap-1.5 p-3 rounded-xl border-2 transition-all ${
+                      settings.color_palette === p.id ? 'border-gray-900 shadow-md scale-105' : 'border-gray-200 hover:border-gray-400'
+                    }`}
+                  >
+                    <div className="flex gap-1">
+                      <div className="w-5 h-5 rounded-full" style={{ backgroundColor: p.color }} />
+                      <div className="w-5 h-5 rounded-full" style={{ backgroundColor: p.secondary }} />
+                      <div className="w-5 h-5 rounded-full" style={{ backgroundColor: p.accent }} />
+                    </div>
+                    <span className="text-xs font-medium text-gray-700 text-center leading-tight">{p.name}</span>
+                    <span className="text-xs text-gray-400 text-center">{p.desc}</span>
+                    {settings.color_palette === p.id && (
+                      <div className="absolute top-1.5 left-1.5 w-3 h-3 bg-gray-900 rounded-full flex items-center justify-center">
+                        <div className="w-1.5 h-1.5 bg-white rounded-full" />
+                      </div>
+                    )}
+                  </button>
+                ))}
+                <button
+                  onClick={() => setSettings(s => ({ ...s, color_palette: 'custom' }))}
+                  className={`flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl border-2 transition-all ${
+                    settings.color_palette === 'custom' ? 'border-gray-900' : 'border-dashed border-gray-300 hover:border-gray-400'
+                  }`}
+                >
+                  <div className="w-10 h-10 rounded-full border-2 border-dashed border-gray-400 flex items-center justify-center text-gray-400 text-lg">+</div>
+                  <span className="text-xs text-gray-500">مخصص</span>
+                </button>
+              </div>
+            </div>
+
+            {/* ── THEME PICKER ── */}
+            <div>
+              <h3 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-purple-500 inline-block"></span>
+                ستايل تصميم الواجهة
+              </h3>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {THEMES.map(t => (
+                  <button
+                    key={t.id}
+                    onClick={() => setSettings(s => ({ ...s, theme: t.id }))}
+                    className={`relative rounded-xl border-2 overflow-hidden transition-all text-right ${
+                      settings.theme === t.id ? 'border-gray-900 shadow-lg scale-[1.02]' : 'border-gray-200 hover:border-gray-400'
+                    }`}
+                  >
+                    {/* Mini preview */}
+                    <div className="h-20 flex" style={{ background: t.preview.bg }}>
+                      <div className="w-10 h-full flex-shrink-0" style={{ background: t.preview.sidebar, borderLeft: t.id === 'neo-brutalism' ? '3px solid #000' : undefined }} />
+                      <div className="flex-1 flex flex-col">
+                        <div className="h-5 flex-shrink-0" style={{ background: t.preview.header, borderBottom: t.id === 'neo-brutalism' ? '2px solid #000' : t.id === 'scrapbook' ? '1px dashed #ca8a04' : undefined }} />
+                        <div className="flex-1 p-1 gap-1 flex flex-col justify-center">
+                          <div className="h-3 rounded-sm mx-1" style={{
+                            background: t.preview.card,
+                            border: t.id === 'bauhaus' ? '1.5px solid #000' : t.id === 'pop-art' ? '2px solid #000' : t.id === 'neo-brutalism' ? '2px solid #000' : '1px solid rgba(0,0,0,0.1)',
+                            boxShadow: t.id === 'pop-art' ? '3px 3px 0 #000' : t.id === 'neo-brutalism' ? '3px 3px 0 #000' : undefined,
+                            borderRadius: t.id === 'bauhaus' || t.id === 'neo-brutalism' ? '0' : '4px',
+                          }} />
+                          <div className="h-3 rounded-sm mx-1" style={{
+                            background: t.preview.card,
+                            border: t.id === 'bauhaus' ? '1.5px solid #000' : t.id === 'pop-art' ? '2px solid #000' : t.id === 'neo-brutalism' ? '2px solid #000' : '1px solid rgba(0,0,0,0.1)',
+                            boxShadow: t.id === 'pop-art' ? '3px 3px 0 #000' : t.id === 'neo-brutalism' ? '3px 3px 0 #000' : undefined,
+                            borderRadius: t.id === 'bauhaus' || t.id === 'neo-brutalism' ? '0' : '4px',
+                          }} />
+                        </div>
+                      </div>
+                    </div>
+                    {/* Label */}
+                    <div className="p-2 bg-white border-t border-gray-100">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-bold text-gray-900">{t.name}</span>
+                        {settings.theme === t.id && (
+                          <span className="w-4 h-4 rounded-full bg-gray-900 flex items-center justify-center">
+                            <span className="w-2 h-2 bg-white rounded-full block" />
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-xs text-gray-400">{t.desc}</p>
+                    </div>
+                  </button>
+                ))}
               </div>
             </div>
 

@@ -1,1 +1,222 @@
 @import "tailwindcss";
+
+/* ═══════════════════════════════════════════════
+   THEME SYSTEM — applied via data-theme on <html>
+   ═══════════════════════════════════════════════ */
+
+/* ── BAUHAUS ── */
+[data-theme="bauhaus"] body {
+  background: #f5f0e8 !important;
+  font-family: 'Arial Black', Arial, sans-serif !important;
+}
+[data-theme="bauhaus"] aside {
+  background: #1a1a1a !important;
+  border: none !important;
+}
+[data-theme="bauhaus"] aside h1,
+[data-theme="bauhaus"] aside span,
+[data-theme="bauhaus"] aside a,
+[data-theme="bauhaus"] aside button {
+  color: #ffffff !important;
+}
+[data-theme="bauhaus"] aside a.bg-indigo-50,
+[data-theme="bauhaus"] aside a:hover {
+  background: #e63946 !important;
+  color: #fff !important;
+  border-radius: 0 !important;
+}
+[data-theme="bauhaus"] header {
+  background: #e63946 !important;
+  border: none !important;
+  box-shadow: 0 4px 0 #000 !important;
+}
+[data-theme="bauhaus"] header span,
+[data-theme="bauhaus"] header button {
+  color: #fff !important;
+}
+[data-theme="bauhaus"] .rounded-xl,
+[data-theme="bauhaus"] .rounded-lg,
+[data-theme="bauhaus"] .rounded-2xl,
+[data-theme="bauhaus"] .rounded-full {
+  border-radius: 0 !important;
+}
+[data-theme="bauhaus"] .shadow,
+[data-theme="bauhaus"] .shadow-sm,
+[data-theme="bauhaus"] .shadow-md {
+  box-shadow: none !important;
+}
+[data-theme="bauhaus"] .bg-white {
+  border: 2.5px solid #000 !important;
+}
+[data-theme="bauhaus"] main {
+  background: #f5f0e8 !important;
+}
+
+/* ── POP ART ── */
+[data-theme="pop-art"] body {
+  background: repeating-linear-gradient(
+    45deg,
+    #fff9c4 0px, #fff9c4 20px,
+    #ffe4f0 20px, #ffe4f0 40px
+  ) !important;
+  font-family: 'Impact', 'Arial Black', Arial, sans-serif !important;
+}
+[data-theme="pop-art"] aside {
+  background: #ff006e !important;
+  border: 3px solid #000 !important;
+}
+[data-theme="pop-art"] aside h1,
+[data-theme="pop-art"] aside span,
+[data-theme="pop-art"] aside a,
+[data-theme="pop-art"] aside button {
+  color: #fff !important;
+  font-weight: 900 !important;
+}
+[data-theme="pop-art"] aside a:hover,
+[data-theme="pop-art"] aside a.bg-indigo-50 {
+  background: #ffbe0b !important;
+  color: #000 !important;
+}
+[data-theme="pop-art"] header {
+  background: #ffbe0b !important;
+  border-bottom: 3px solid #000 !important;
+}
+[data-theme="pop-art"] header span { color: #000 !important; font-weight: 900 !important; }
+[data-theme="pop-art"] .bg-white {
+  border: 3px solid #000 !important;
+  box-shadow: 5px 5px 0 #000 !important;
+}
+[data-theme="pop-art"] .rounded-xl,
+[data-theme="pop-art"] .rounded-lg,
+[data-theme="pop-art"] .rounded-2xl {
+  border-radius: 4px !important;
+}
+[data-theme="pop-art"] main { background: transparent !important; }
+
+/* ── SCRAPBOOK ── */
+[data-theme="scrapbook"] body {
+  background: #fdf6e3 !important;
+  font-family: 'Georgia', 'Times New Roman', serif !important;
+}
+[data-theme="scrapbook"] aside {
+  background: #fef3c7 !important;
+  border-left: 3px dashed #d97706 !important;
+}
+[data-theme="scrapbook"] aside h1 { color: #92400e !important; font-style: italic !important; }
+[data-theme="scrapbook"] aside a,
+[data-theme="scrapbook"] aside button { color: #78350f !important; }
+[data-theme="scrapbook"] aside a:hover,
+[data-theme="scrapbook"] aside a.bg-indigo-50 {
+  background: #fde68a !important;
+  color: #92400e !important;
+}
+[data-theme="scrapbook"] header {
+  background: #fef9c3 !important;
+  border-bottom: 2px dashed #ca8a04 !important;
+}
+[data-theme="scrapbook"] header span { color: #92400e !important; }
+[data-theme="scrapbook"] .bg-white {
+  background: #fffbeb !important;
+  border: 2px solid #fbbf24 !important;
+  box-shadow: 3px 3px 8px rgba(180, 130, 0, 0.15) !important;
+}
+[data-theme="scrapbook"] .rounded-xl,
+[data-theme="scrapbook"] .rounded-2xl {
+  border-radius: 12px !important;
+}
+[data-theme="scrapbook"] main { background: #fdf6e3 !important; }
+[data-theme="scrapbook"] h2,
+[data-theme="scrapbook"] h3 { font-style: italic !important; color: #92400e !important; }
+
+/* ── GLASSMORPHISM ── */
+[data-theme="glassmorphism"] body {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 40%, #f093fb 100%) fixed !important;
+  min-height: 100vh !important;
+}
+[data-theme="glassmorphism"] aside {
+  background: rgba(255, 255, 255, 0.15) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border-left: 1px solid rgba(255,255,255,0.3) !important;
+}
+[data-theme="glassmorphism"] aside h1,
+[data-theme="glassmorphism"] aside a,
+[data-theme="glassmorphism"] aside button,
+[data-theme="glassmorphism"] aside span { color: #fff !important; }
+[data-theme="glassmorphism"] aside a:hover,
+[data-theme="glassmorphism"] aside a.bg-indigo-50 {
+  background: rgba(255,255,255,0.25) !important;
+  color: #fff !important;
+}
+[data-theme="glassmorphism"] header {
+  background: rgba(255, 255, 255, 0.15) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border-bottom: 1px solid rgba(255,255,255,0.25) !important;
+}
+[data-theme="glassmorphism"] header span { color: #fff !important; }
+[data-theme="glassmorphism"] header button { color: rgba(255,255,255,0.8) !important; }
+[data-theme="glassmorphism"] .bg-white {
+  background: rgba(255, 255, 255, 0.18) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border: 1px solid rgba(255,255,255,0.3) !important;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.12) !important;
+}
+[data-theme="glassmorphism"] .bg-white p,
+[data-theme="glassmorphism"] .bg-white span:not(.text-indigo-700):not(.text-green-700):not(.text-red-700),
+[data-theme="glassmorphism"] .bg-white h2,
+[data-theme="glassmorphism"] .bg-white h3 { color: #fff !important; }
+[data-theme="glassmorphism"] .bg-gray-50,
+[data-theme="glassmorphism"] .bg-gray-100 {
+  background: rgba(255,255,255,0.1) !important;
+}
+[data-theme="glassmorphism"] main { background: transparent !important; }
+
+/* ── NEO-BRUTALISM ── */
+[data-theme="neo-brutalism"] body {
+  background: #fffbeb !important;
+  font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif !important;
+}
+[data-theme="neo-brutalism"] aside {
+  background: #fff !important;
+  border-left: 4px solid #000 !important;
+}
+[data-theme="neo-brutalism"] aside a:hover,
+[data-theme="neo-brutalism"] aside a.bg-indigo-50 {
+  background: #fbbf24 !important;
+  color: #000 !important;
+  border-radius: 0 !important;
+  font-weight: 900 !important;
+}
+[data-theme="neo-brutalism"] header {
+  background: #fff !important;
+  border-bottom: 4px solid #000 !important;
+  box-shadow: none !important;
+}
+[data-theme="neo-brutalism"] .rounded-xl,
+[data-theme="neo-brutalism"] .rounded-lg,
+[data-theme="neo-brutalism"] .rounded-2xl,
+[data-theme="neo-brutalism"] .rounded-full {
+  border-radius: 0 !important;
+}
+[data-theme="neo-brutalism"] .shadow,
+[data-theme="neo-brutalism"] .shadow-sm,
+[data-theme="neo-brutalism"] .shadow-md {
+  box-shadow: none !important;
+}
+[data-theme="neo-brutalism"] .bg-white {
+  border: 3px solid #000 !important;
+  box-shadow: 6px 6px 0 #000 !important;
+}
+[data-theme="neo-brutalism"] button:not(.bg-transparent):not([class*="text-"]) {
+  border: 2px solid #000 !important;
+  box-shadow: 3px 3px 0 #000 !important;
+}
+[data-theme="neo-brutalism"] button:hover {
+  transform: translate(2px, 2px) !important;
+  box-shadow: 1px 1px 0 #000 !important;
+}
+[data-theme="neo-brutalism"] main { background: #fffbeb !important; }
+[data-theme="neo-brutalism"] h2,
+[data-theme="neo-brutalism"] h3 { font-weight: 900 !important; text-transform: uppercase !important; letter-spacing: -0.5px !important; }

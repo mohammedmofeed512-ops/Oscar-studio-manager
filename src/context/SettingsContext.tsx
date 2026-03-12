@@ -6,6 +6,8 @@ export interface AppSettings {
   primary_color: string;
   logo_url: string;
   favicon_url: string;
+  theme: string;
+  color_palette: string;
   sections: {
     projects: boolean;
     tasks: boolean;
@@ -28,6 +30,8 @@ const DEFAULT: AppSettings = {
   primary_color: '#4f46e5',
   logo_url: '',
   favicon_url: '',
+  theme: 'basic',
+  color_palette: 'custom',
   sections: {
     projects: true, tasks: true, management: true, team: true,
     trainees: true, partners: true, finance: true, expenses: true,
@@ -41,6 +45,8 @@ interface SettingsCtx {
 }
 
 const SettingsContext = createContext<SettingsCtx>({ settings: DEFAULT, reload: async () => {} });
+
+const VALID_THEMES = ['basic', 'bauhaus', 'pop-art', 'scrapbook', 'glassmorphism', 'neo-brutalism'];
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT);
@@ -61,11 +67,19 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     document.title = settings.app_name;
-    const root = document.documentElement;
+
+    const theme = VALID_THEMES.includes(settings.theme) ? settings.theme : 'basic';
+    if (theme === 'basic') {
+      document.documentElement.removeAttribute('data-theme');
+    } else {
+      document.documentElement.setAttribute('data-theme', theme);
+    }
+
     const hex = settings.primary_color || '#4f46e5';
-    root.style.setProperty('--color-primary', hex);
+    document.documentElement.style.setProperty('--color-primary', hex);
+
     if (settings.favicon_url) {
-      let link = document.querySelector<HTMLLinkElement>("link[rel='icon']");
+      const link = document.querySelector<HTMLLinkElement>("link[rel='icon']");
       if (link) link.href = settings.favicon_url;
     }
   }, [settings]);
