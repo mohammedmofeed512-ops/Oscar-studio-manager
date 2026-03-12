@@ -130,48 +130,175 @@
 
 /* ── GLASSMORPHISM ── */
 [data-theme="glassmorphism"] body {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 40%, #f093fb 100%) fixed !important;
+  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 35%, #a855f7 65%, #ec4899 100%) fixed !important;
   min-height: 100vh !important;
 }
+
+/* Sidebar */
 [data-theme="glassmorphism"] aside {
-  background: rgba(255, 255, 255, 0.15) !important;
-  backdrop-filter: blur(16px) !important;
-  -webkit-backdrop-filter: blur(16px) !important;
-  border-left: 1px solid rgba(255,255,255,0.3) !important;
+  background: rgba(30, 20, 80, 0.55) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  border-left: 1px solid rgba(255,255,255,0.2) !important;
 }
-[data-theme="glassmorphism"] aside h1,
-[data-theme="glassmorphism"] aside a,
-[data-theme="glassmorphism"] aside button,
-[data-theme="glassmorphism"] aside span { color: #fff !important; }
+[data-theme="glassmorphism"] aside * { color: rgba(255,255,255,0.92) !important; }
 [data-theme="glassmorphism"] aside a:hover,
 [data-theme="glassmorphism"] aside a.bg-indigo-50 {
-  background: rgba(255,255,255,0.25) !important;
+  background: rgba(255,255,255,0.2) !important;
   color: #fff !important;
 }
+[data-theme="glassmorphism"] aside .border-b { border-color: rgba(255,255,255,0.15) !important; }
+
+/* Header */
 [data-theme="glassmorphism"] header {
-  background: rgba(255, 255, 255, 0.15) !important;
+  background: rgba(30, 20, 80, 0.45) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  border-bottom: 1px solid rgba(255,255,255,0.18) !important;
+}
+[data-theme="glassmorphism"] header * { color: rgba(255,255,255,0.92) !important; }
+
+/* Main area */
+[data-theme="glassmorphism"] main { background: transparent !important; }
+[data-theme="glassmorphism"] .min-h-screen { background: transparent !important; }
+
+/* Glass cards — all bg-white elements */
+[data-theme="glassmorphism"] .bg-white {
+  background: rgba(255, 255, 255, 0.14) !important;
   backdrop-filter: blur(16px) !important;
   -webkit-backdrop-filter: blur(16px) !important;
-  border-bottom: 1px solid rgba(255,255,255,0.25) !important;
+  border: 1px solid rgba(255,255,255,0.28) !important;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.25) !important;
 }
-[data-theme="glassmorphism"] header span { color: #fff !important; }
-[data-theme="glassmorphism"] header button { color: rgba(255,255,255,0.8) !important; }
-[data-theme="glassmorphism"] .bg-white {
-  background: rgba(255, 255, 255, 0.18) !important;
-  backdrop-filter: blur(12px) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
-  border: 1px solid rgba(255,255,255,0.3) !important;
-  box-shadow: 0 8px 32px rgba(0,0,0,0.12) !important;
-}
+
+/* ALL text inside cards → white */
+[data-theme="glassmorphism"] .bg-white *,
 [data-theme="glassmorphism"] .bg-white p,
-[data-theme="glassmorphism"] .bg-white span:not(.text-indigo-700):not(.text-green-700):not(.text-red-700),
+[data-theme="glassmorphism"] .bg-white span,
+[data-theme="glassmorphism"] .bg-white div,
+[data-theme="glassmorphism"] .bg-white h1,
 [data-theme="glassmorphism"] .bg-white h2,
-[data-theme="glassmorphism"] .bg-white h3 { color: #fff !important; }
+[data-theme="glassmorphism"] .bg-white h3,
+[data-theme="glassmorphism"] .bg-white h4,
+[data-theme="glassmorphism"] .bg-white label,
+[data-theme="glassmorphism"] .bg-white td,
+[data-theme="glassmorphism"] .bg-white th,
+[data-theme="glassmorphism"] .bg-white li,
+[data-theme="glassmorphism"] .bg-white a {
+  color: rgba(255,255,255,0.95) !important;
+}
+
+/* Muted/secondary text slightly dimmer */
+[data-theme="glassmorphism"] .bg-white .text-gray-500,
+[data-theme="glassmorphism"] .bg-white .text-gray-400,
+[data-theme="glassmorphism"] .bg-white .text-gray-600 {
+  color: rgba(255,255,255,0.65) !important;
+}
+
+/* Large numbers and bold labels stay bright white */
+[data-theme="glassmorphism"] .bg-white .text-2xl,
+[data-theme="glassmorphism"] .bg-white .text-3xl,
+[data-theme="glassmorphism"] .bg-white .font-bold,
+[data-theme="glassmorphism"] .bg-white .font-semibold {
+  color: #fff !important;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.3) !important;
+}
+
+/* Icon background circles — replace light pastels with semi-transparent white */
+[data-theme="glassmorphism"] .bg-white .bg-orange-100,
+[data-theme="glassmorphism"] .bg-white .bg-blue-100,
+[data-theme="glassmorphism"] .bg-white .bg-green-100,
+[data-theme="glassmorphism"] .bg-white .bg-red-100,
+[data-theme="glassmorphism"] .bg-white .bg-purple-100,
+[data-theme="glassmorphism"] .bg-white .bg-yellow-100,
+[data-theme="glassmorphism"] .bg-white .bg-rose-100,
+[data-theme="glassmorphism"] .bg-white .bg-emerald-100,
+[data-theme="glassmorphism"] .bg-white .bg-cyan-100,
+[data-theme="glassmorphism"] .bg-white .bg-indigo-100,
+[data-theme="glassmorphism"] .bg-white .bg-amber-100,
+[data-theme="glassmorphism"] .bg-white .bg-pink-100,
+[data-theme="glassmorphism"] .bg-white .bg-teal-100,
+[data-theme="glassmorphism"] .bg-white .bg-sky-100,
+[data-theme="glassmorphism"] .bg-white .bg-lime-100 {
+  background: rgba(255,255,255,0.22) !important;
+  backdrop-filter: blur(4px) !important;
+}
+
+/* Icon colors inside those circles → white */
+[data-theme="glassmorphism"] .bg-white .bg-orange-100 *,
+[data-theme="glassmorphism"] .bg-white .bg-blue-100 *,
+[data-theme="glassmorphism"] .bg-white .bg-green-100 *,
+[data-theme="glassmorphism"] .bg-white .bg-red-100 *,
+[data-theme="glassmorphism"] .bg-white .bg-purple-100 *,
+[data-theme="glassmorphism"] .bg-white .bg-yellow-100 *,
+[data-theme="glassmorphism"] .bg-white .bg-rose-100 *,
+[data-theme="glassmorphism"] .bg-white .bg-emerald-100 *,
+[data-theme="glassmorphism"] .bg-white .bg-cyan-100 *,
+[data-theme="glassmorphism"] .bg-white .bg-indigo-100 *,
+[data-theme="glassmorphism"] .bg-white .bg-amber-100 *,
+[data-theme="glassmorphism"] .bg-white .bg-teal-100 * {
+  color: #fff !important;
+}
+
+/* Nested sub-cards (e.g. financial summary inner cards) */
+[data-theme="glassmorphism"] .bg-white .bg-rose-50,
+[data-theme="glassmorphism"] .bg-white .bg-red-50,
+[data-theme="glassmorphism"] .bg-white .bg-green-50,
+[data-theme="glassmorphism"] .bg-white .bg-blue-50,
+[data-theme="glassmorphism"] .bg-white .bg-emerald-50,
+[data-theme="glassmorphism"] .bg-white .bg-orange-50,
+[data-theme="glassmorphism"] .bg-white .bg-purple-50,
+[data-theme="glassmorphism"] .bg-white .bg-indigo-50,
+[data-theme="glassmorphism"] .bg-white .bg-yellow-50,
+[data-theme="glassmorphism"] .bg-white .bg-amber-50 {
+  background: rgba(255,255,255,0.15) !important;
+  border: 1px solid rgba(255,255,255,0.2) !important;
+}
+
+/* Gray backgrounds → glass effect */
 [data-theme="glassmorphism"] .bg-gray-50,
-[data-theme="glassmorphism"] .bg-gray-100 {
+[data-theme="glassmorphism"] .bg-gray-100,
+[data-theme="glassmorphism"] .bg-gray-200 {
   background: rgba(255,255,255,0.1) !important;
 }
-[data-theme="glassmorphism"] main { background: transparent !important; }
+[data-theme="glassmorphism"] .bg-gray-50 *,
+[data-theme="glassmorphism"] .bg-gray-100 * {
+  color: rgba(255,255,255,0.85) !important;
+}
+
+/* Dividers and borders */
+[data-theme="glassmorphism"] .border-gray-200,
+[data-theme="glassmorphism"] .border-gray-100 {
+  border-color: rgba(255,255,255,0.18) !important;
+}
+[data-theme="glassmorphism"] .divide-gray-100 > * + * {
+  border-color: rgba(255,255,255,0.12) !important;
+}
+
+/* Buttons inside cards */
+[data-theme="glassmorphism"] .bg-white button:not([class*="bg-indigo"]):not([class*="bg-green"]):not([class*="bg-red"]):not([class*="bg-emerald"]):not([class*="bg-orange"]) {
+  background: rgba(255,255,255,0.2) !important;
+  border-color: rgba(255,255,255,0.3) !important;
+  color: #fff !important;
+}
+
+/* Table rows hover */
+[data-theme="glassmorphism"] .bg-white tr:hover {
+  background: rgba(255,255,255,0.1) !important;
+}
+
+/* Input fields */
+[data-theme="glassmorphism"] input,
+[data-theme="glassmorphism"] select,
+[data-theme="glassmorphism"] textarea {
+  background: rgba(255,255,255,0.15) !important;
+  border-color: rgba(255,255,255,0.3) !important;
+  color: #fff !important;
+}
+[data-theme="glassmorphism"] input::placeholder,
+[data-theme="glassmorphism"] textarea::placeholder {
+  color: rgba(255,255,255,0.5) !important;
+}
 
 /* ── NEO-BRUTALISM ── */
 [data-theme="neo-brutalism"] body {
