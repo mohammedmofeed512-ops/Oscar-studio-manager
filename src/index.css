@@ -130,174 +130,191 @@
 
 /* ── GLASSMORPHISM ── */
 [data-theme="glassmorphism"] body {
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 35%, #a855f7 65%, #ec4899 100%) fixed !important;
+  background: linear-gradient(135deg, #1e1060 0%, #4f46e5 30%, #7c3aed 60%, #be185d 100%) fixed !important;
   min-height: 100vh !important;
 }
 
 /* Sidebar */
 [data-theme="glassmorphism"] aside {
-  background: rgba(30, 20, 80, 0.55) !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
-  border-left: 1px solid rgba(255,255,255,0.2) !important;
+  background: rgba(10, 5, 40, 0.72) !important;
+  backdrop-filter: blur(24px) !important;
+  -webkit-backdrop-filter: blur(24px) !important;
+  border-left: 1px solid rgba(255,255,255,0.15) !important;
 }
 [data-theme="glassmorphism"] aside * { color: rgba(255,255,255,0.92) !important; }
 [data-theme="glassmorphism"] aside a:hover,
 [data-theme="glassmorphism"] aside a.bg-indigo-50 {
-  background: rgba(255,255,255,0.2) !important;
+  background: rgba(255,255,255,0.18) !important;
   color: #fff !important;
 }
-[data-theme="glassmorphism"] aside .border-b { border-color: rgba(255,255,255,0.15) !important; }
+[data-theme="glassmorphism"] aside .border-b { border-color: rgba(255,255,255,0.12) !important; }
 
 /* Header */
 [data-theme="glassmorphism"] header {
-  background: rgba(30, 20, 80, 0.45) !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
-  border-bottom: 1px solid rgba(255,255,255,0.18) !important;
+  background: rgba(10, 5, 40, 0.62) !important;
+  backdrop-filter: blur(24px) !important;
+  -webkit-backdrop-filter: blur(24px) !important;
+  border-bottom: 1px solid rgba(255,255,255,0.15) !important;
 }
-[data-theme="glassmorphism"] header * { color: rgba(255,255,255,0.92) !important; }
+[data-theme="glassmorphism"] header * { color: rgba(255,255,255,0.95) !important; }
 
 /* Main area */
 [data-theme="glassmorphism"] main { background: transparent !important; }
 [data-theme="glassmorphism"] .min-h-screen { background: transparent !important; }
 
-/* Glass cards — all bg-white elements */
+/* ══════════════════════════════════════════════════════
+   GLASS CARDS — dark frosted glass (NOT white)
+   Dark background = excellent contrast for white text
+   ══════════════════════════════════════════════════════ */
 [data-theme="glassmorphism"] .bg-white {
-  background: rgba(255, 255, 255, 0.14) !important;
-  backdrop-filter: blur(16px) !important;
-  -webkit-backdrop-filter: blur(16px) !important;
-  border: 1px solid rgba(255,255,255,0.28) !important;
-  box-shadow: 0 8px 32px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.25) !important;
+  background: rgba(15, 8, 55, 0.58) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  border: 1px solid rgba(255,255,255,0.18) !important;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.12) !important;
 }
 
-/* ALL text inside cards → white */
-[data-theme="glassmorphism"] .bg-white *,
-[data-theme="glassmorphism"] .bg-white p,
-[data-theme="glassmorphism"] .bg-white span,
-[data-theme="glassmorphism"] .bg-white div,
-[data-theme="glassmorphism"] .bg-white h1,
-[data-theme="glassmorphism"] .bg-white h2,
-[data-theme="glassmorphism"] .bg-white h3,
-[data-theme="glassmorphism"] .bg-white h4,
-[data-theme="glassmorphism"] .bg-white label,
-[data-theme="glassmorphism"] .bg-white td,
-[data-theme="glassmorphism"] .bg-white th,
-[data-theme="glassmorphism"] .bg-white li,
-[data-theme="glassmorphism"] .bg-white a {
+/* Force ALL text in glassmorphism to white regardless of Tailwind utility class */
+[data-theme="glassmorphism"] .bg-white * {
   color: rgba(255,255,255,0.95) !important;
 }
 
-/* Muted/secondary text slightly dimmer */
-[data-theme="glassmorphism"] .bg-white .text-gray-500,
+/* Override every possible Tailwind text-color class inside cards */
+[data-theme="glassmorphism"] .bg-white [class*="text-gray-"],
+[data-theme="glassmorphism"] .bg-white [class*="text-slate-"],
+[data-theme="glassmorphism"] .bg-white [class*="text-zinc-"],
+[data-theme="glassmorphism"] .bg-white [class*="text-neutral-"],
+[data-theme="glassmorphism"] .bg-white [class*="text-stone-"] {
+  color: rgba(255,255,255,0.75) !important;
+}
 [data-theme="glassmorphism"] .bg-white .text-gray-400,
+[data-theme="glassmorphism"] .bg-white .text-gray-500,
 [data-theme="glassmorphism"] .bg-white .text-gray-600 {
-  color: rgba(255,255,255,0.65) !important;
+  color: rgba(255,255,255,0.60) !important;
+}
+[data-theme="glassmorphism"] .bg-white [class*="text-indigo-"],
+[data-theme="glassmorphism"] .bg-white [class*="text-purple-"],
+[data-theme="glassmorphism"] .bg-white [class*="text-violet-"],
+[data-theme="glassmorphism"] .bg-white [class*="text-blue-"],
+[data-theme="glassmorphism"] .bg-white [class*="text-green-"],
+[data-theme="glassmorphism"] .bg-white [class*="text-emerald-"],
+[data-theme="glassmorphism"] .bg-white [class*="text-teal-"],
+[data-theme="glassmorphism"] .bg-white [class*="text-cyan-"],
+[data-theme="glassmorphism"] .bg-white [class*="text-red-"],
+[data-theme="glassmorphism"] .bg-white [class*="text-rose-"],
+[data-theme="glassmorphism"] .bg-white [class*="text-orange-"],
+[data-theme="glassmorphism"] .bg-white [class*="text-amber-"],
+[data-theme="glassmorphism"] .bg-white [class*="text-yellow-"],
+[data-theme="glassmorphism"] .bg-white [class*="text-pink-"],
+[data-theme="glassmorphism"] .bg-white [class*="text-sky-"] {
+  color: rgba(255,255,255,0.88) !important;
 }
 
-/* Large numbers and bold labels stay bright white */
+/* Heading numbers — full bright white with glow */
+[data-theme="glassmorphism"] .bg-white .text-xl,
 [data-theme="glassmorphism"] .bg-white .text-2xl,
 [data-theme="glassmorphism"] .bg-white .text-3xl,
+[data-theme="glassmorphism"] .bg-white .text-4xl,
 [data-theme="glassmorphism"] .bg-white .font-bold,
 [data-theme="glassmorphism"] .bg-white .font-semibold {
-  color: #fff !important;
-  text-shadow: 0 1px 4px rgba(0,0,0,0.3) !important;
+  color: #ffffff !important;
+  text-shadow: 0 0 12px rgba(255,255,255,0.4), 0 2px 6px rgba(0,0,0,0.5) !important;
 }
 
-/* Icon background circles — replace light pastels with semi-transparent white */
-[data-theme="glassmorphism"] .bg-white .bg-orange-100,
-[data-theme="glassmorphism"] .bg-white .bg-blue-100,
-[data-theme="glassmorphism"] .bg-white .bg-green-100,
-[data-theme="glassmorphism"] .bg-white .bg-red-100,
-[data-theme="glassmorphism"] .bg-white .bg-purple-100,
-[data-theme="glassmorphism"] .bg-white .bg-yellow-100,
-[data-theme="glassmorphism"] .bg-white .bg-rose-100,
-[data-theme="glassmorphism"] .bg-white .bg-emerald-100,
-[data-theme="glassmorphism"] .bg-white .bg-cyan-100,
-[data-theme="glassmorphism"] .bg-white .bg-indigo-100,
-[data-theme="glassmorphism"] .bg-white .bg-amber-100,
-[data-theme="glassmorphism"] .bg-white .bg-pink-100,
-[data-theme="glassmorphism"] .bg-white .bg-teal-100,
-[data-theme="glassmorphism"] .bg-white .bg-sky-100,
-[data-theme="glassmorphism"] .bg-white .bg-lime-100 {
-  background: rgba(255,255,255,0.22) !important;
-  backdrop-filter: blur(4px) !important;
-}
-
-/* Icon colors inside those circles → white */
-[data-theme="glassmorphism"] .bg-white .bg-orange-100 *,
-[data-theme="glassmorphism"] .bg-white .bg-blue-100 *,
-[data-theme="glassmorphism"] .bg-white .bg-green-100 *,
-[data-theme="glassmorphism"] .bg-white .bg-red-100 *,
-[data-theme="glassmorphism"] .bg-white .bg-purple-100 *,
-[data-theme="glassmorphism"] .bg-white .bg-yellow-100 *,
-[data-theme="glassmorphism"] .bg-white .bg-rose-100 *,
-[data-theme="glassmorphism"] .bg-white .bg-emerald-100 *,
-[data-theme="glassmorphism"] .bg-white .bg-cyan-100 *,
-[data-theme="glassmorphism"] .bg-white .bg-indigo-100 *,
-[data-theme="glassmorphism"] .bg-white .bg-amber-100 *,
-[data-theme="glassmorphism"] .bg-white .bg-teal-100 * {
-  color: #fff !important;
-}
-
-/* Nested sub-cards (e.g. financial summary inner cards) */
-[data-theme="glassmorphism"] .bg-white .bg-rose-50,
-[data-theme="glassmorphism"] .bg-white .bg-red-50,
-[data-theme="glassmorphism"] .bg-white .bg-green-50,
-[data-theme="glassmorphism"] .bg-white .bg-blue-50,
-[data-theme="glassmorphism"] .bg-white .bg-emerald-50,
-[data-theme="glassmorphism"] .bg-white .bg-orange-50,
-[data-theme="glassmorphism"] .bg-white .bg-purple-50,
-[data-theme="glassmorphism"] .bg-white .bg-indigo-50,
-[data-theme="glassmorphism"] .bg-white .bg-yellow-50,
-[data-theme="glassmorphism"] .bg-white .bg-amber-50 {
-  background: rgba(255,255,255,0.15) !important;
+/* Icon circles — frosted white */
+[data-theme="glassmorphism"] .bg-white [class*="bg-"][class*="-100"],
+[data-theme="glassmorphism"] .bg-white [class*="bg-"][class*="-50"] {
+  background: rgba(255,255,255,0.18) !important;
   border: 1px solid rgba(255,255,255,0.2) !important;
 }
+[data-theme="glassmorphism"] .bg-white [class*="bg-"][class*="-100"] *,
+[data-theme="glassmorphism"] .bg-white [class*="bg-"][class*="-50"] * {
+  color: #fff !important;
+}
 
-/* Gray backgrounds → glass effect */
+/* Nested sub-cards inside main cards */
+[data-theme="glassmorphism"] .bg-white [class*="bg-rose-"],
+[data-theme="glassmorphism"] .bg-white [class*="bg-red-"],
+[data-theme="glassmorphism"] .bg-white [class*="bg-green-"],
+[data-theme="glassmorphism"] .bg-white [class*="bg-blue-"],
+[data-theme="glassmorphism"] .bg-white [class*="bg-emerald-"],
+[data-theme="glassmorphism"] .bg-white [class*="bg-orange-"],
+[data-theme="glassmorphism"] .bg-white [class*="bg-purple-"],
+[data-theme="glassmorphism"] .bg-white [class*="bg-indigo-"],
+[data-theme="glassmorphism"] .bg-white [class*="bg-yellow-"],
+[data-theme="glassmorphism"] .bg-white [class*="bg-amber-"],
+[data-theme="glassmorphism"] .bg-white [class*="bg-gray-"],
+[data-theme="glassmorphism"] .bg-white [class*="bg-slate-"] {
+  background: rgba(255,255,255,0.12) !important;
+  border-color: rgba(255,255,255,0.15) !important;
+}
+
+/* Gray background sections */
 [data-theme="glassmorphism"] .bg-gray-50,
 [data-theme="glassmorphism"] .bg-gray-100,
 [data-theme="glassmorphism"] .bg-gray-200 {
-  background: rgba(255,255,255,0.1) !important;
+  background: rgba(255,255,255,0.08) !important;
 }
 [data-theme="glassmorphism"] .bg-gray-50 *,
 [data-theme="glassmorphism"] .bg-gray-100 * {
-  color: rgba(255,255,255,0.85) !important;
+  color: rgba(255,255,255,0.88) !important;
 }
 
 /* Dividers and borders */
 [data-theme="glassmorphism"] .border-gray-200,
-[data-theme="glassmorphism"] .border-gray-100 {
-  border-color: rgba(255,255,255,0.18) !important;
+[data-theme="glassmorphism"] .border-gray-100,
+[data-theme="glassmorphism"] .border-gray-300 {
+  border-color: rgba(255,255,255,0.15) !important;
 }
-[data-theme="glassmorphism"] .divide-gray-100 > * + * {
+[data-theme="glassmorphism"] .divide-gray-100 > * + *,
+[data-theme="glassmorphism"] .divide-gray-200 > * + * {
   border-color: rgba(255,255,255,0.12) !important;
 }
 
 /* Buttons inside cards */
-[data-theme="glassmorphism"] .bg-white button:not([class*="bg-indigo"]):not([class*="bg-green"]):not([class*="bg-red"]):not([class*="bg-emerald"]):not([class*="bg-orange"]) {
-  background: rgba(255,255,255,0.2) !important;
-  border-color: rgba(255,255,255,0.3) !important;
+[data-theme="glassmorphism"] .bg-white button:not([class*="bg-indigo"]):not([class*="bg-green"]):not([class*="bg-red"]):not([class*="bg-emerald"]):not([class*="bg-orange"]):not([class*="bg-purple"]) {
+  background: rgba(255,255,255,0.18) !important;
+  border-color: rgba(255,255,255,0.25) !important;
   color: #fff !important;
 }
 
-/* Table rows hover */
+/* Table rows */
 [data-theme="glassmorphism"] .bg-white tr:hover {
+  background: rgba(255,255,255,0.08) !important;
+}
+[data-theme="glassmorphism"] .bg-white thead tr {
   background: rgba(255,255,255,0.1) !important;
 }
 
-/* Input fields */
+/* Input fields and selects */
 [data-theme="glassmorphism"] input,
 [data-theme="glassmorphism"] select,
 [data-theme="glassmorphism"] textarea {
-  background: rgba(255,255,255,0.15) !important;
-  border-color: rgba(255,255,255,0.3) !important;
+  background: rgba(15, 8, 55, 0.55) !important;
+  border-color: rgba(255,255,255,0.25) !important;
   color: #fff !important;
 }
 [data-theme="glassmorphism"] input::placeholder,
 [data-theme="glassmorphism"] textarea::placeholder {
-  color: rgba(255,255,255,0.5) !important;
+  color: rgba(255,255,255,0.45) !important;
+}
+[data-theme="glassmorphism"] select option {
+  background: #2d1b69 !important;
+  color: #fff !important;
+}
+
+/* Badge/status chips */
+[data-theme="glassmorphism"] .bg-white [class*="rounded-full"][class*="px-"],
+[data-theme="glassmorphism"] .bg-white [class*="rounded-full"][class*="py-"] {
+  background: rgba(255,255,255,0.2) !important;
+  color: #fff !important;
+  border: 1px solid rgba(255,255,255,0.2) !important;
+}
+
+/* Progress bars background */
+[data-theme="glassmorphism"] .bg-white .bg-gray-100.rounded-full,
+[data-theme="glassmorphism"] .bg-white .bg-gray-200.rounded-full {
+  background: rgba(255,255,255,0.15) !important;
 }
 
 /* ── NEO-BRUTALISM ── */
