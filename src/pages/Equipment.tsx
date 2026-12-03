@@ -75,7 +75,7 @@ export default function Equipment() {
               <th className="text-right p-3">الرمز</th><th className="text-right p-3">الاسم / النوع</th>
               {showCapacity && <th className="text-right p-3">السعة</th>}
               <th className="text-right p-3">الحالة</th>
-              <th className="text-right p-3">{tab === 'memory' ? 'وضع الكرت الآن' : 'آخر استخدام'}</th>
+              <th className="text-right p-3">{tab === 'memory' ? 'وضع الكرت الآن' : tab === 'camera' ? 'آخر استخدام' : 'الأرشيف'}</th>
               <th className="p-3"></th>
             </tr>
           </thead>
@@ -90,7 +90,9 @@ export default function Equipment() {
                 {showCapacity && <td className="p-3">{r.capacity_gb ? (r.capacity_gb >= 1000 ? `${(r.capacity_gb / 1000).toFixed(r.capacity_gb % 1000 ? 1 : 0)} TB` : `${r.capacity_gb} GB`) : '—'}</td>}
                 <td className="p-3"><span className={`text-xs px-2 py-0.5 rounded-full ${r.status === 'active' ? 'bg-green-100 text-green-700' : r.status === 'maintenance' ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-500'}`}>{EQUIPMENT_STATUS[r.status]}</span></td>
                 <td className="p-3 text-xs">
-                  {r.last_use ? (
+                  {(r.kind === 'hard' || r.kind === 'laptop') ? (
+                    <Link to="/weddings/archive" className="hover:text-indigo-600">{r.stored_grooms ? `عليه ملفات ${r.stored_grooms} عريس` : 'لا ملفات مسجلة'}</Link>
+                  ) : r.last_use ? (
                     <Link to={`/weddings/bookings/${r.last_use.booking_id}`} className="hover:text-indigo-600">
                       {tab === 'memory' && <span className={`px-2 py-0.5 rounded-full ml-1 ${CARD_STATES[r.last_use.card_state]?.color}`}>{CARD_STATES[r.last_use.card_state]?.label}</span>}
                       فرح {r.last_use.groom_name} · {r.last_use.event_date}

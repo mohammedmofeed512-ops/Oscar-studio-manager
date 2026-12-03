@@ -28,7 +28,8 @@ import {
   CalendarDays,
   Truck,
   Camera,
-  Gem
+  Gem,
+  HardDrive
 } from 'lucide-react';
 
 import Notifications from '@/components/Notifications';
@@ -102,6 +103,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { name: 'تقويم الأفراح', href: '/weddings/calendar', icon: CalendarDays },
     { name: 'الحجوزات', href: '/weddings/bookings', icon: Gem },
     { name: 'التسليمات', href: '/weddings/deliveries', icon: Truck },
+    { name: 'الأرشيف والنسخ', href: '/weddings/archive', icon: HardDrive },
   ];
   const equipmentItem: NavigationItem = { name: 'المعدات والتخزين', href: '/equipment', icon: Camera };
 

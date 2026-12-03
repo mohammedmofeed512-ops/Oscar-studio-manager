@@ -35,6 +35,7 @@ const WeddingBookings = lazy(() => import('./pages/weddings/WeddingBookings'));
 const WeddingDetail = lazy(() => import('./pages/weddings/WeddingDetail'));
 const WeddingDeliveries = lazy(() => import('./pages/weddings/WeddingDeliveries'));
 const Equipment = lazy(() => import('./pages/Equipment'));
+const WeddingArchive = lazy(() => import('./pages/weddings/WeddingArchive'));
 
 function PageLoader() {
   return (
@@ -97,6 +98,7 @@ function AppContent() {
           <Route path="/weddings/bookings/:id" element={<WeddingDetail />} />
           <Route path="/weddings/deliveries" element={<WeddingDeliveries />} />
           <Route path="/equipment" element={<Equipment />} />
+          <Route path="/weddings/archive" element={<WeddingArchive />} />
         </Routes>
       </Suspense>
     </Layout>

@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { ArrowRight, Pencil, Trash2, AlertTriangle, Users, Camera, CreditCard, Plus, X, Phone, MapPin, Clock, CalendarDays } from 'lucide-react';
+import { ArrowRight, Pencil, Trash2, AlertTriangle, Users, Camera, CreditCard, Plus, X, Phone, MapPin, Clock, CalendarDays, HardDrive, Copy, CheckCircle2, Circle } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
 import BookingForm from '@/components/weddings/BookingForm';
 import {
   STATUSES, STATUS_FLOW, SEGMENTS, CREW_ROLES, PAY_TYPES, PAYMENT_KINDS, EQUIPMENT_KINDS,
-  CARD_STATES, CARD_FLOW, DELIVERY_FLAGS, api, fmtDate, money, todayStr,
+  CARD_STATES, CARD_FLOW, DELIVERY_FLAGS, ARCHIVE_STATUS, COPY_TYPES, api, fmtDate, money, todayStr,
 } from '@/lib/weddings';
 
 export default function WeddingDetail() {
@@ -20,9 +20,11 @@ export default function WeddingDetail() {
   const [crewForm, setCrewForm] = useState({ member_id: '', role: 'photo', pay_type: 'piece', pay_amount: '' });
   const [eqPick, setEqPick] = useState('');
   const [payForm, setPayForm] = useState({ amount: '', kind: 'installment', date: todayStr(), note: '' });
+  const [arcForm, setArcForm] = useState({ copy_type: 'primary', equipment_id: '', path: '', verified: false });
+  const [folder, setFolder] = useState<string | null>(null);
 
   const load = async () => {
-    try { setB(await api(`/api/weddings/${id}`)); } catch { setB(false); }
+    try { const d: any = await api(`/api/weddings/${id}`); setB(d); setFolder(d.folder_name || d.folder_suggestion); } catch { setB(false); }
   };
   useEffect(() => {
     load();
@@ -85,6 +87,23 @@ export default function WeddingDetail() {
     } catch (e2) { err(e2); }
   };
 
+  const saveFolder = async () => {
+    try { await api(`/api/weddings/${id}/folder`, 'PUT', { folder_name: folder }); ok('حُفظ اسم المجلد'); load(); } catch (e) { err(e); }
+  };
+  const addArchive = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      if (!b.folder_name) await api(`/api/weddings/${id}/folder`, 'PUT', { folder_name: folder });
+      await api(`/api/weddings/${id}/archives`, 'POST', arcForm);
+      setArcForm({ copy_type: arcForm.copy_type === 'primary' ? 'backup' : 'primary', equipment_id: '', path: '', verified: false });
+      ok('سُجّل مكان النسخة');
+      load();
+    } catch (e2) { err(e2); }
+  };
+  const toggleVerified = async (a: any) => {
+    try { await api(`/api/wedding-archives/${a.id}`, 'PUT', { verified: !a.verified }); load(); } catch (e) { err(e); }
+  };
+
   const remove = async () => {
     if (!window.confirm(`حذف حجز فرح ${b.groom_name} نهائياً؟ سيتم حذف الدفعات والطاقم المرتبطين به.`)) return;
     await api(`/api/weddings/${id}`, 'DELETE').catch(err);
@@ -92,6 +111,8 @@ export default function WeddingDetail() {
   };
 
   const st = STATUSES[b.status] || STATUSES.tentative;
+  const storageDevices = equipment.filter((e) => ['hard', 'laptop'].includes(e.kind) && e.status !== 'retired');
+  const ast = ARCHIVE_STATUS[b.archive_status] || ARCHIVE_STATUS.none;
   const usedEq = new Set(b.equipment.map((x: any) => x.equipment_id));
   const availableEq = equipment.filter((e) => ['camera', 'memory'].includes(e.kind) && e.status === 'active' && !usedEq.has(e.id));
   const flag = b.delivery_flag ? DELIVERY_FLAGS[b.delivery_flag] : null;
@@ -240,6 +261,55 @@ export default function WeddingDetail() {
           {equipment.length === 0 && <p className="text-xs text-gray-400 mt-2">أضف معداتك أولاً من صفحة <Link to="/equipment" className="text-indigo-600 underline">المعدات والتخزين</Link></p>}
           <p className="text-xs text-gray-400 mt-2">دورة الكرت: عليه مادة ← فُرّغ ← نسخة احتياطية ← فُرمت. لا تُفرمت قبل النسخة الاحتياطية.</p>
         </div>
+      </div>
+
+
+      {/* Archive */}
+      <div className={card}>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h2 className="font-bold text-gray-900 flex items-center gap-2"><HardDrive className="w-5 h-5 text-indigo-600" />الأرشيف: أين ملفات العريس؟</h2>
+          <span className={`text-xs px-2.5 py-1 rounded-full ${ast.color}`}>{ast.label}</span>
+        </div>
+        <label className="block text-sm font-medium text-gray-700 mb-1">اسم مجلد العريس (نفس الاسم على كل الأجهزة)</label>
+        <div className="flex gap-2 mb-1">
+          <input dir="auto" className={input + ' flex-1 font-mono'} value={folder || ''} onChange={(e) => setFolder(e.target.value)} />
+          <button type="button" title="نسخ الاسم" onClick={() => { navigator.clipboard?.writeText(folder || ''); ok('نُسخ اسم المجلد'); }} className="px-3 border border-gray-300 rounded-lg hover:bg-gray-50"><Copy className="w-4 h-4" /></button>
+          {folder !== (b.folder_name || '') && <button type="button" onClick={saveFolder} className="px-3 bg-indigo-600 text-white rounded-lg text-sm">حفظ</button>}
+        </div>
+        <p className="text-xs text-gray-400 mb-4">الصيغة المقترحة: تاريخ الفرح_اسم العريس_رقم الحجز — مثل {b.folder_suggestion}. انسخه والصقه كاسم للمجلد على الهارد.</p>
+
+        <div className="space-y-2 mb-4">
+          {b.archives.length === 0 && <p className="text-sm text-gray-400">لم يُسجَّل مكان الملفات بعد</p>}
+          {b.archives.map((a: any) => (
+            <div key={a.id} className="flex items-center justify-between gap-2 bg-gray-50 rounded-lg px-3 py-2 text-sm">
+              <div className="min-w-0">
+                <div><span className={`text-[11px] px-2 py-0.5 rounded-full ml-1 ${a.copy_type === 'backup' ? 'bg-blue-100 text-blue-800' : 'bg-gray-200 text-gray-700'}`}>{a.copy_type === 'backup' ? 'احتياطية' : 'أصلية'}</span>
+                  <b className="font-mono">{a.code}</b>{a.name ? ` — ${a.name}` : ''}</div>
+                {a.path && <div className="text-xs text-gray-500 font-mono truncate" dir="ltr">{a.path}</div>}
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <button onClick={() => toggleVerified(a)} className={`flex items-center gap-1 text-xs px-2 py-1 rounded-md border ${a.verified ? 'border-green-300 text-green-700 bg-green-50' : 'border-gray-300 text-gray-500'}`}>
+                  {a.verified ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Circle className="w-3.5 h-3.5" />}{a.verified ? `تم التحقق ${a.verified_at || ''}` : 'تأكيد التحقق'}
+                </button>
+                <button onClick={async () => { if (window.confirm('حذف هذا السجل؟ (لا يحذف الملفات من الهارد)')) { await api(`/api/wedding-archives/${a.id}`, 'DELETE').catch(err); load(); } }} className="p-1 text-gray-400 hover:text-red-600"><X className="w-4 h-4" /></button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <form onSubmit={addArchive} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <select className={input} value={arcForm.copy_type} onChange={(e) => setArcForm({ ...arcForm, copy_type: e.target.value })}>
+            {Object.entries(COPY_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+          <select className={input} required value={arcForm.equipment_id} onChange={(e) => setArcForm({ ...arcForm, equipment_id: e.target.value })}>
+            <option value="">على أي هارد / جهاز؟</option>
+            {storageDevices.map((e) => <option key={e.id} value={e.id}>{e.code}{e.name ? ` — ${e.name}` : ''}</option>)}
+          </select>
+          <input dir="ltr" className={input + ' font-mono'} placeholder="المسار (اختياري) مثل Weddings/2026-12" value={arcForm.path} onChange={(e) => setArcForm({ ...arcForm, path: e.target.value })} />
+          <button className="flex items-center justify-center gap-1 bg-indigo-600 text-white rounded-lg py-2 text-sm hover:bg-indigo-700"><Plus className="w-4 h-4" />تسجيل المكان</button>
+        </form>
+        {storageDevices.length === 0 && <p className="text-xs text-gray-400 mt-2">أضف الهاردات والأجهزة أولاً من <Link to="/equipment" className="text-indigo-600 underline">المعدات والتخزين</Link></p>}
+        <p className="text-xs text-gray-400 mt-2">يُعتبر العريس محمياً فقط عند وجود نسختين مؤكدتين على جهازين مختلفين. بعدها فقط يُسمح بتسجيل كرت الميموري كـ"نسخة احتياطية مؤكدة".</p>
       </div>
 
       {/* Payments */}

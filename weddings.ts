@@ -67,6 +67,17 @@ export async function initWeddingsSchema(q: (sql: string) => Promise<any>) {
       card_state TEXT DEFAULT 'assigned',
       notes TEXT
     );
+    CREATE TABLE IF NOT EXISTS wedding_archives (
+      id SERIAL PRIMARY KEY,
+      booking_id INTEGER NOT NULL,
+      copy_type TEXT DEFAULT 'primary',
+      equipment_id INTEGER NOT NULL,
+      path TEXT,
+      verified INTEGER DEFAULT 0,
+      verified_at TEXT,
+      notes TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
     CREATE TABLE IF NOT EXISTS wedding_payments (
       id SERIAL PRIMARY KEY,
       booking_id INTEGER NOT NULL,
@@ -76,6 +87,7 @@ export async function initWeddingsSchema(q: (sql: string) => Promise<any>) {
       note TEXT
     );
   `);
+  await q(`ALTER TABLE wedding_bookings ADD COLUMN IF NOT EXISTS folder_name TEXT`);
 }
 
 const addDays = (d: string, n: number) => {
@@ -131,6 +143,29 @@ async function conflictsFor(booking: any) {
   return out;
 }
 
+// Suggested folder name: 2026-12-05_محمد-سالم_W012
+export function suggestFolder(b: any) {
+  const name = String(b.groom_name || '').trim().replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '-');
+  return `${b.event_date}_${name}_W${String(b.id).padStart(3, '0')}`;
+}
+
+// none | primary_only | unverified | complete (two verified copies on two different devices)
+export function archiveStatus(copies: any[]) {
+  if (!copies.length) return 'none';
+  const primary = copies.filter((c) => c.copy_type === 'primary');
+  const backup = copies.filter((c) => c.copy_type === 'backup');
+  if (!primary.length || !backup.length) return 'primary_only';
+  const ok = primary.some((p) => p.verified && backup.some((b) => b.verified && b.equipment_id !== p.equipment_id));
+  if (ok) return 'complete';
+  const sameDevice = primary.every((p) => backup.every((b) => b.equipment_id === p.equipment_id));
+  return sameDevice ? 'same_device' : 'unverified';
+}
+
+async function archivesFor(bookingId: number) {
+  return getAll(`SELECT a.*, e.code, e.name, e.kind FROM wedding_archives a JOIN equipment e ON e.id = a.equipment_id
+    WHERE a.booking_id = ? ORDER BY a.copy_type DESC, a.id`, [bookingId]);
+}
+
 function decorate(b: any, paid: number) {
   const due = b.delivery_due || addDays(b.event_date, DELIVERY_TARGET_DAYS);
   const max = addDays(b.event_date, DELIVERY_MAX_DAYS);
@@ -176,7 +211,9 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
         FROM wedding_equipment we JOIN wedding_bookings b ON b.id = we.booking_id
         WHERE b.status <> 'cancelled' ORDER BY we.equipment_id, b.event_date DESC`);
       const byId = new Map(cards.map((c: any) => [c.equipment_id, c]));
-      res.json(rows.map((r: any) => ({ ...r, last_use: byId.get(r.id) || null })));
+      const stored = await getAll(`SELECT equipment_id, COUNT(DISTINCT booking_id) AS n FROM wedding_archives GROUP BY equipment_id`);
+      const storedBy = new Map(stored.map((x: any) => [x.equipment_id, Number(x.n)]));
+      res.json(rows.map((r: any) => ({ ...r, last_use: byId.get(r.id) || null, stored_grooms: storedBy.get(r.id) || 0 })));
     } catch (e) { fail(req, res, e); }
   });
 
@@ -246,7 +283,9 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
         getAll(`SELECT we.*, e.kind, e.code, e.name, e.model, e.capacity_gb FROM wedding_equipment we JOIN equipment e ON e.id = we.equipment_id WHERE we.booking_id = ? ORDER BY e.kind, e.code`, [id]),
         getAll(`SELECT * FROM wedding_payments WHERE booking_id = ? ORDER BY date, id`, [id]),
       ]);
-      res.json({ ...decorate(b, await paidTotal(id)), crew, equipment, payments, conflicts: await conflictsFor(b) });
+      const archives = await archivesFor(id);
+      res.json({ ...decorate(b, await paidTotal(id)), crew, equipment, payments, conflicts: await conflictsFor(b),
+        archives, archive_status: archiveStatus(archives), folder_suggestion: suggestFolder(b) });
     } catch (e) { fail(req, res, e); }
   });
 
@@ -298,7 +337,7 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
       const id = Number(req.params.id);
       await run(`DELETE FROM expenses WHERE title LIKE ?`, [`%[فرح:${id} %`]);
       await run(`DELETE FROM expenses WHERE title LIKE ?`, [`%[فرح:${id}]%`]);
-      for (const t of ['wedding_crew', 'wedding_equipment', 'wedding_payments']) await run(`DELETE FROM ${t} WHERE booking_id = ?`, [id]);
+      for (const t of ['wedding_crew', 'wedding_equipment', 'wedding_payments', 'wedding_archives']) await run(`DELETE FROM ${t} WHERE booking_id = ?`, [id]);
       await run('DELETE FROM wedding_bookings WHERE id = ?', [id]);
       res.json({ success: true });
     } catch (e) { fail(req, res, e); }
@@ -360,6 +399,10 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
       if (card_state && !CARD_STATES.includes(card_state)) return res.status(400).json({ error: 'حالة غير صالحة' });
       const row = await getOne('SELECT * FROM wedding_equipment WHERE id = ?', [Number(req.params.id)]);
       if (!row) return res.status(404).json({ error: 'غير موجود' });
+      if (card_state === 'backed_up' && !force) {
+        const st = archiveStatus(await archivesFor(row.booking_id));
+        if (st !== 'complete') return res.status(409).json({ error: 'لم تُسجَّل نسختان مؤكدتان على جهازين مختلفين في قسم الأرشيف بعد', needs_force: true });
+      }
       if (card_state === 'formatted' && row.card_state !== 'backed_up' && !force) {
         return res.status(409).json({ error: 'لا تُفرمت الكرت قبل تأكيد النسخة الاحتياطية على جهاز ثانٍ', needs_force: true });
       }
@@ -399,6 +442,72 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
     } catch (e) { fail(req, res, e); }
   });
 
+  // ---------------- Archive (where each groom's files live) ----------------
+  app.put('/api/weddings/:id/folder', async (req, res) => {
+    try {
+      const name = String(req.body.folder_name || '').trim();
+      await run('UPDATE wedding_bookings SET folder_name = ? WHERE id = ?', [name || null, Number(req.params.id)]);
+      res.json({ success: true });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  app.post('/api/weddings/:id/archives', async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const { copy_type, equipment_id, path, verified, notes } = req.body;
+      if (!equipment_id) return res.status(400).json({ error: 'اختر الهارد أو الجهاز' });
+      const eq = await getOne('SELECT kind FROM equipment WHERE id = ?', [Number(equipment_id)]);
+      if (!eq || !['hard', 'laptop'].includes(eq.kind)) return res.status(400).json({ error: 'الأرشفة تكون على هارد أو جهاز فقط' });
+      const b = await getOne('SELECT * FROM wedding_bookings WHERE id = ?', [id]);
+      if (b && !b.folder_name) await run('UPDATE wedding_bookings SET folder_name = ? WHERE id = ?', [suggestFolder(b), id]);
+      const r = await run(`INSERT INTO wedding_archives (booking_id, copy_type, equipment_id, path, verified, verified_at, notes) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [id, copy_type === 'backup' ? 'backup' : 'primary', Number(equipment_id), path || null, verified ? 1 : 0, verified ? today() : null, notes || null]);
+      const copies = await archivesFor(id);
+      res.json({ id: r.id, archive_status: archiveStatus(copies) });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  app.put('/api/wedding-archives/:id', async (req, res) => {
+    try {
+      const a = await getOne('SELECT * FROM wedding_archives WHERE id = ?', [Number(req.params.id)]);
+      if (!a) return res.status(404).json({ error: 'غير موجود' });
+      const verified = req.body.verified === undefined ? a.verified : (req.body.verified ? 1 : 0);
+      await run('UPDATE wedding_archives SET path = ?, equipment_id = ?, copy_type = ?, verified = ?, verified_at = ?, notes = ? WHERE id = ?', [
+        req.body.path ?? a.path, Number(req.body.equipment_id ?? a.equipment_id), req.body.copy_type ?? a.copy_type,
+        verified, verified ? (a.verified ? a.verified_at : today()) : null, req.body.notes ?? a.notes, a.id]);
+      res.json({ success: true });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  app.delete('/api/wedding-archives/:id', async (req, res) => {
+    try { await run('DELETE FROM wedding_archives WHERE id = ?', [Number(req.params.id)]); res.json({ success: true }); }
+    catch (e) { fail(req, res, e); }
+  });
+
+  app.get('/api/archive-overview', async (req, res) => {
+    try {
+      const bookings = await getAll(`SELECT * FROM wedding_bookings WHERE status <> 'cancelled' AND (event_date <= ? OR status IN ('shot','editing','ready','delivered'))
+        ORDER BY event_date DESC`, [today()]);
+      const all = await getAll(`SELECT a.*, e.code, e.name, e.kind FROM wedding_archives a JOIN equipment e ON e.id = a.equipment_id ORDER BY a.id`);
+      const byBooking = new Map<number, any[]>();
+      for (const a of all) { if (!byBooking.has(a.booking_id)) byBooking.set(a.booking_id, []); byBooking.get(a.booking_id)!.push(a); }
+      const rows = bookings.map((b: any) => {
+        const copies = byBooking.get(b.id) || [];
+        return { id: b.id, groom_name: b.groom_name, event_date: b.event_date, status: b.status,
+          folder_name: b.folder_name || suggestFolder(b), folder_saved: !!b.folder_name, copies, archive_status: archiveStatus(copies) };
+      });
+      const devices = await getAll(`SELECT e.id, e.code, e.name, e.kind, e.capacity_gb,
+          COUNT(a.id) AS copies, COUNT(DISTINCT a.booking_id) AS grooms
+        FROM equipment e LEFT JOIN wedding_archives a ON a.equipment_id = e.id
+        WHERE e.kind IN ('hard','laptop') GROUP BY e.id ORDER BY e.kind, e.code`);
+      res.json({ rows, devices: devices.map((d: any) => ({ ...d, copies: Number(d.copies), grooms: Number(d.grooms),
+        list: all.filter((a: any) => a.equipment_id === d.id).map((a: any) => {
+          const b = bookings.find((x: any) => x.id === a.booking_id);
+          return { booking_id: a.booking_id, groom_name: b?.groom_name, event_date: b?.event_date, copy_type: a.copy_type, verified: a.verified, path: a.path };
+        }) })) });
+    } catch (e) { fail(req, res, e); }
+  });
+
   // ---------------- Dashboard overview ----------------
   app.get('/api/weddings-overview', async (req, res) => {
     try {
@@ -422,7 +531,10 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
         SELECT b.id, b.groom_name, b.event_date, b.total_price, COALESCE(SUM(p.amount),0) AS paid
         FROM wedding_bookings b LEFT JOIN wedding_payments p ON p.booking_id = b.id
         WHERE b.${ACTIVE} AND b.status <> 'delivered' GROUP BY b.id HAVING b.total_price - COALESCE(SUM(p.amount),0) > 0 ORDER BY b.event_date`);
-      res.json({ today: t, week: weekFull, deliveries, cards, unpaid: unpaid.map((u: any) => ({ ...u, remaining: Number(u.total_price) - Number(u.paid) })) });
+      const shotRows = await getAll(`SELECT id FROM wedding_bookings WHERE status IN ('shot','editing','ready','delivered')`);
+      let noBackup = 0;
+      for (const r of shotRows) if (archiveStatus(await archivesFor(r.id)) !== 'complete') noBackup++;
+      res.json({ today: t, week: weekFull, deliveries, cards, no_backup: noBackup, unpaid: unpaid.map((u: any) => ({ ...u, remaining: Number(u.total_price) - Number(u.paid) })) });
     } catch (e) { fail(req, res, e); }
   });
 }

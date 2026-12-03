@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CalendarDays, AlertTriangle, Truck, MemoryStick, Wallet, Plus, Users, Camera } from 'lucide-react';
+import { CalendarDays, AlertTriangle, Truck, MemoryStick, Wallet, Plus, Users, Camera, HardDrive } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import BookingForm from '@/components/weddings/BookingForm';
 import { STATUSES, SEGMENTS, CREW_ROLES, CARD_STATES, DELIVERY_FLAGS, api, fmtDate, money, daysBetween } from '@/lib/weddings';
@@ -26,12 +26,13 @@ export default function WeddingsDashboard() {
         <button onClick={() => setAdding(true)} className="flex items-center gap-2 bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700"><Plus className="w-4 h-4" />حجز جديد</button>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         {[
           { icon: CalendarDays, label: 'أفراح هذا الأسبوع', value: d.week.length, to: '/weddings/calendar' },
           { icon: Truck, label: 'بانتظار التسليم', value: d.deliveries.length, to: '/weddings/deliveries' },
           { icon: AlertTriangle, label: 'تسليم متأخر', value: late.length, to: '/weddings/deliveries', danger: late.length > 0 },
           { icon: MemoryStick, label: 'كروت عليها مادة', value: d.cards.length, to: '/equipment', danger: d.cards.some((c: any) => c.card_state === 'used') },
+          { icon: HardDrive, label: 'بدون نسخة احتياطية', value: d.no_backup || 0, to: '/weddings/archive', danger: (d.no_backup || 0) > 0 },
         ].map((s) => (
           <Link key={s.label} to={s.to} className={`${card} !p-4 hover:shadow-md transition-shadow`}>
             <div className="flex items-center justify-between">
