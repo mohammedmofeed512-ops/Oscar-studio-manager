@@ -14,7 +14,7 @@ if ! command -v node >/dev/null 2>&1; then
   exit 1
 fi
 
-if [ ! -d node_modules ]; then
+if [ ! -f node_modules/.package-lock.json ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
   echo "تثبيت المكتبات لأول مرة (يحتاج إنترنت مرة واحدة)..."
   npm install --no-audit --no-fund || { read -r -p "فشل التثبيت. اضغط Enter"; exit 1; }
 fi
