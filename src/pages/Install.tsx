@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import QRCode from 'qrcode';
-import { Monitor, Laptop, Smartphone, Download, Copy, Check, Wifi } from 'lucide-react';
+import { Monitor, Laptop, Smartphone, Download, Copy, Check, Wifi, Globe, KeyRound } from 'lucide-react';
 
 // Public page: links + launchers for Mac, Windows, iPhone and Android
 export default function Install() {
@@ -9,6 +9,18 @@ export default function Install() {
   const [url, setUrl] = useState('');
   const [qr, setQr] = useState('');
   const [copied, setCopied] = useState(false);
+  const [remote, setRemote] = useState<any>(null);
+  const [pw, setPw] = useState({ current: '', password: '' });
+  const [pwMsg, setPwMsg] = useState('');
+  const loadRemote = () => fetch('/api/remote/status').then((r) => r.json()).then(setRemote).catch(() => {});
+  useEffect(() => { loadRemote(); const t = setInterval(loadRemote, 10000); return () => clearInterval(t); }, []);
+  const savePw = async () => {
+    setPwMsg('');
+    const r = await fetch('/api/remote/password', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(pw) });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok) { setPwMsg('✓ تم حفظ كلمة السر'); setPw({ current: '', password: '' }); loadRemote(); } else setPwMsg(d.error || 'خطأ');
+  };
+  const stateLabel: Record<string, string> = { off: 'متوقف', downloading: 'جاري تجهيز أداة الاتصال…', starting: 'جاري الاتصال…', online: 'متصل ✓', error: 'غير متصل' };
 
   useEffect(() => {
     fetch('/api/network-info').then((r) => r.json()).then((d) => {
@@ -54,6 +66,29 @@ export default function Install() {
             <p className="text-xs text-gray-500">امسح الرمز بكاميرا الجوال وأنت على نفس شبكة الواي فاي في الاستوديو.</p>
           </div>
         </div>
+
+        {remote?.fixedLink && (
+          <div className={`${card} space-y-3`}>
+            <div className="flex items-center gap-2 text-gray-700 font-bold"><Globe className="w-5 h-5 text-indigo-600" />الرابط من أي مكان (داخل الاستوديو وخارجه)
+              <span className={`text-xs font-normal mr-2 ${remote.state === 'online' ? 'text-green-600' : 'text-amber-600'}`}>{stateLabel[remote.state] || remote.state}{remote.error && remote.state !== 'online' ? ` — ${remote.error}` : ''}</span></div>
+            <div className="flex gap-2">
+              <input dir="ltr" readOnly value={remote.fixedLink} className="flex-1 border border-gray-300 rounded-lg px-3 py-2 font-mono text-xs" />
+              <button onClick={() => setUrl(remote.fixedLink)} className="border border-gray-300 rounded-lg px-3 text-sm">QR</button>
+              <button onClick={() => navigator.clipboard?.writeText(remote.fixedLink)} className="border border-gray-300 rounded-lg px-3"><Copy className="w-4 h-4" /></button>
+            </div>
+            <p className="text-xs text-gray-500">هذا الرابط ثابت لا يتغير. ابعثه للفريق مرة واحدة، ويعمل طالما ماك الاستوديو شغّال ومتصل بالإنترنت. من خارج الاستوديو يُطلب «كلمة سر الفريق» مرة على كل جهاز (وبعد كل إعادة تشغيل للماك).</p>
+            <div className="border-t pt-3">
+              <div className="flex items-center gap-2 text-sm font-bold text-gray-700 mb-2"><KeyRound className="w-4 h-4" />كلمة سر الفريق {remote.passwordSet ? <span className="text-green-600 font-normal">(محددة)</span> : <span className="text-red-600 font-normal">(غير محددة — الرابط الخارجي مقفل حتى تحددها)</span>}</div>
+              <div className="flex flex-wrap gap-2">
+                {remote.passwordSet && <input type="password" placeholder="كلمة السر الحالية" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} className="border border-gray-300 rounded-lg px-3 py-2 text-sm" />}
+                <input type="password" placeholder="كلمة سر جديدة (6 أحرف على الأقل)" value={pw.password} onChange={(e) => setPw({ ...pw, password: e.target.value })} className="border border-gray-300 rounded-lg px-3 py-2 text-sm" />
+                <button onClick={savePw} className="bg-indigo-600 text-white rounded-lg px-4 py-2 text-sm">حفظ</button>
+                {pwMsg && <span className="text-sm self-center">{pwMsg}</span>}
+              </div>
+              <p className="text-[11px] text-gray-400 mt-1">تُغيَّر من داخل الاستوديو فقط. تغييرها يطلب الدخول من جديد على كل الأجهزة الخارجية.</p>
+            </div>
+          </div>
+        )}
 
         <div className="grid sm:grid-cols-2 gap-4">
           <div className={`${card} ${device === 'mac' ? 'ring-2 ring-indigo-400' : ''}`}>
@@ -109,10 +144,9 @@ export default function Install() {
 
         <div className={`${card} text-sm text-gray-600 space-y-1`}>
           <div className="font-bold text-gray-800">ملاحظات</div>
-          <p>• كل النسخ تحتاج أن يكون ماك الاستوديو شغّالاً وعليه start-oscar، وأن يكون الجهاز على نفس شبكة الواي فاي.</p>
+          <p>• كل النسخ تحتاج أن يكون ماك الاستوديو شغّالاً وعليه start-oscar. داخل الاستوديو استعمل رابط الواي فاي (يعمل حتى لو انقطع الإنترنت)، ومن الخارج استعمل الرابط الثابت.</p>
           <p>• البيانات واحدة للجميع؛ أي تعديل من الجوال يظهر فوراً على الماك والويندوز.</p>
-          <p>• للدخول من خارج الاستوديو (من البيت مثلاً) نحتاج نفقاً آمناً مثل Cloudflare Tunnel، ونقدر نضيفه لاحقاً.</p>
-        </div>
+                  </div>
       </div>
     </div>
   );

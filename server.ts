@@ -9,6 +9,7 @@ import { registerAcademyRoutes, initAcademySchema } from './academy.js';
 import { registerProductionRoutes, initProductionSchema } from './production.js';
 import { registerFinanceRoutes, initFinanceSchema, DEPT_SQL } from './finance.js';
 import { registerInstallRoutes } from './install.js';
+import { registerRemoteAccess, startTunnel, stopTunnel } from './remote.js';
 import { cloudStatus, syncNow, listCloudSnapshots, restoreFromCloud, startCloudSync } from './cloudSync.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -179,6 +180,7 @@ async function startServer() {
   const app = express();
   const PORT = parseInt(process.env.PORT || '5000', 10);
   app.use(compression());
+  registerRemoteAccess(app);
   app.use(express.json());
 
   // --- Projects ---
@@ -1586,17 +1588,20 @@ async function startServer() {
     }
     setupBackupSchedule();
     startCloudSync();
+    startTunnel(PORT);
     createBackup('daily', 'نسخة تلقائية عند الإقلاع').catch(() => {});
   });
 
   const shutdown = () => {
     console.log('Shutting down gracefully...');
+    stopTunnel();
     server.close();
     closeDb().catch(() => {}).finally(() => { console.log('Server closed.'); process.exit(0); });
     setTimeout(() => process.exit(0), 8000);
   };
   process.on('SIGTERM', shutdown);
   process.on('SIGINT', shutdown);
+  process.on('SIGHUP', shutdown);
 }
 
 startServer();
