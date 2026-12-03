@@ -31,7 +31,8 @@ import {
   Gem,
   HardDrive,
   BookOpen,
-  PlayCircle
+  PlayCircle,
+  BarChart3
 } from 'lucide-react';
 
 import Notifications from '@/components/Notifications';
@@ -45,7 +46,7 @@ type NavigationItem = {
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [openMenus, setOpenMenus] = useState<string[]>(['الإنتاج', 'الكادر', 'النمو', 'أوسكار الأفراح', 'أوسكار أكاديمي']); // Default open
+  const [openMenus, setOpenMenus] = useState<string[]>(['الإنتاج', 'الكادر', 'النمو', 'أوسكار الأفراح', 'أوسكار أكاديمي', 'أوسكار الإنتاج', 'المشاريع والمهام']); // Default open
   const location = useLocation();
   const { user, role, logout, avatar, avatarIcon } = useAuth();
   const { settings } = useSettings();
@@ -59,7 +60,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const switchDept = (d: string) => {
     setDepartment(d);
     setDept(d);
-    navigate(d === 'weddings' ? '/weddings' : d === 'academy' ? '/academy' : '/');
+    navigate(d === 'weddings' ? '/weddings' : d === 'academy' ? '/academy' : d === 'production' ? '/production' : '/');
   };
 
   const toggleMenu = (name: string) => {
@@ -93,7 +94,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   const adminNavigation: NavigationItem[] = [
     { name: 'لوحة التحكم', href: '/', icon: LayoutDashboard },
-    ...(productionChildren.length > 0 ? [{ name: 'الإنتاج', icon: Briefcase, children: productionChildren }] : []),
+    ...(productionChildren.length > 0 ? [{ name: 'المشاريع والمهام', icon: Briefcase, children: productionChildren }] : []),
     ...(staffChildren.length > 0 ? [{ name: 'الكادر', icon: Users, children: staffChildren }] : []),
     ...(growthChildren.length > 0 ? [{ name: 'النمو', icon: TrendingUp, children: growthChildren }] : []),
     ...(sec.tasbeeh ? [{ name: 'المسبحة', href: '/tasbeeh', icon: Heart }] : []),
@@ -131,10 +132,24 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { name: 'الملف الشخصي', href: '/profile', icon: User },
   ];
 
+  const productionDeptChildren: NavigationItem[] = [
+    { name: 'حساباتنا على السوشيال', href: '/production', icon: BarChart3 },
+    { name: 'العملاء والخدمات', href: '/production/clients', icon: Handshake },
+  ];
+  const productionNavigation: NavigationItem[] = [
+    ...productionDeptChildren,
+    ...(productionChildren.length > 0 ? [{ name: 'المشاريع والمهام', icon: Briefcase, children: productionChildren }] : []),
+    ...(sec.team ? [{ name: 'الفريق', href: '/team', icon: Users }] : []),
+    ...(sec.partners ? [{ name: 'الشركاء', href: '/partners', icon: Handshake }] : []),
+    ...(growthChildren.length > 0 ? [{ name: 'النمو', icon: TrendingUp, children: growthChildren }] : []),
+    { name: 'الملف الشخصي', href: '/profile', icon: User },
+  ];
+
   const allNavigation: NavigationItem[] = [
     adminNavigation[0],
     { name: 'أوسكار الأفراح', icon: Gem, children: weddingChildren },
     { name: 'أوسكار أكاديمي', icon: BookOpen, children: academyChildren },
+    { name: 'أوسكار الإنتاج', icon: BarChart3, children: productionDeptChildren },
     equipmentItem,
     ...adminNavigation.slice(1),
   ];
@@ -155,7 +170,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { name: 'بوابة الشركاء', href: '/partner-dashboard', icon: LayoutDashboard },
   ];
 
-  const navigation = role === 'admin' ? (dept === 'weddings' ? weddingsNavigation : dept === 'academy' ? academyNavigation : allNavigation) : (role === 'trainee' ? traineeNavigation : (role === 'partner' ? partnerNavigation : teamNavigation));
+  const navigation = role === 'admin' ? (dept === 'weddings' ? weddingsNavigation : dept === 'academy' ? academyNavigation : dept === 'production' ? productionNavigation : allNavigation) : (role === 'trainee' ? traineeNavigation : (role === 'partner' ? partnerNavigation : teamNavigation));
 
   const renderNavItem = (item: NavigationItem) => {
     if (item.children) {
@@ -262,9 +277,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                 </button>
               ))}
             </div>
-            {dept === 'production' && (
-              <p className="text-[11px] text-amber-600 mt-1.5">واجهة الإنتاج الخاصة قيد التجهيز — تظهر الآن القائمة العامة.</p>
-            )}
+
           </div>
         )}
         <nav className="p-4 space-y-1">

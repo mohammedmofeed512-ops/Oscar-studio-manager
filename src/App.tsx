@@ -42,6 +42,9 @@ const CourseDetail = lazy(() => import('./pages/academy/CourseDetail'));
 const RecordedCourses = lazy(() => import('./pages/academy/RecordedCourses'));
 const RecordedDetail = lazy(() => import('./pages/academy/RecordedDetail'));
 const AcademyStudents = lazy(() => import('./pages/academy/AcademyStudents'));
+const ProductionDashboard = lazy(() => import('./pages/production/ProductionDashboard'));
+const AccountHistory = lazy(() => import('./pages/production/AccountHistory'));
+const ProductionClients = lazy(() => import('./pages/production/ProductionClients'));
 
 function PageLoader() {
   return (
@@ -111,6 +114,9 @@ function AppContent() {
           <Route path="/academy/recorded" element={<RecordedCourses />} />
           <Route path="/academy/recorded/:id" element={<RecordedDetail />} />
           <Route path="/academy/students" element={<AcademyStudents />} />
+          <Route path="/production" element={<ProductionDashboard />} />
+          <Route path="/production/accounts/:id" element={<AccountHistory />} />
+          <Route path="/production/clients" element={<ProductionClients />} />
         </Routes>
       </Suspense>
     </Layout>

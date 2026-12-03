@@ -18,6 +18,7 @@ export const CLOUD_TABLES = [
   'equipment', 'wedding_bookings', 'wedding_crew', 'wedding_equipment', 'wedding_payments', 'wedding_archives', 'wedding_archive_items', 'wedding_archive_checks',
   'academy_courses', 'academy_sections', 'academy_students', 'academy_payments', 'academy_costs',
   'academy_addons', 'academy_student_addons', 'recorded_courses', 'recorded_sales', 'recorded_marketing',
+  'social_accounts', 'social_stats', 'prod_clients', 'prod_jobs', 'prod_job_payments',
 ];
 
 const URL_ = (process.env.SUPABASE_URL || '').replace(/\/$/, '');

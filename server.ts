@@ -6,6 +6,7 @@ import { getAll, getOne, run, rawQuery, withTransaction, initSchema, closeDb, db
 import os from 'os';
 import { registerWeddingRoutes, initWeddingsSchema } from './weddings.js';
 import { registerAcademyRoutes, initAcademySchema } from './academy.js';
+import { registerProductionRoutes, initProductionSchema } from './production.js';
 import { cloudStatus, syncNow, listCloudSnapshots, restoreFromCloud, startCloudSync } from './cloudSync.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -48,7 +49,8 @@ const TABLES_FOR_BACKUP = [
   'admin_evaluations', 'company_feedback',
   'equipment', 'wedding_bookings', 'wedding_crew', 'wedding_equipment', 'wedding_payments', 'wedding_archives', 'wedding_archive_items', 'wedding_archive_checks',
   'academy_courses', 'academy_sections', 'academy_students', 'academy_payments', 'academy_costs',
-  'academy_addons', 'academy_student_addons', 'recorded_courses', 'recorded_sales', 'recorded_marketing'
+  'academy_addons', 'academy_student_addons', 'recorded_courses', 'recorded_sales', 'recorded_marketing',
+  'social_accounts', 'social_stats', 'prod_clients', 'prod_jobs', 'prod_job_payments'
 ];
 
 async function createBackup(type: string, label?: string) {
@@ -170,6 +172,7 @@ async function startServer() {
   await initSchema();
   await initWeddingsSchema((sql) => rawQuery(sql));
   await initAcademySchema((sql) => rawQuery(sql));
+  await initProductionSchema((sql) => rawQuery(sql));
   const app = express();
   const PORT = parseInt(process.env.PORT || '5000', 10);
   app.use(compression());
@@ -1311,7 +1314,8 @@ async function startServer() {
         'admin_evaluations', 'company_feedback',
   'equipment', 'wedding_bookings', 'wedding_crew', 'wedding_equipment', 'wedding_payments', 'wedding_archives', 'wedding_archive_items', 'wedding_archive_checks',
   'academy_courses', 'academy_sections', 'academy_students', 'academy_payments', 'academy_costs',
-  'academy_addons', 'academy_student_addons', 'recorded_courses', 'recorded_sales', 'recorded_marketing'
+  'academy_addons', 'academy_student_addons', 'recorded_courses', 'recorded_sales', 'recorded_marketing',
+  'social_accounts', 'social_stats', 'prod_clients', 'prod_jobs', 'prod_job_payments'
       ];
       await withTransaction(async (client) => {
         for (const table of [...tableOrder].reverse()) {
@@ -1376,7 +1380,8 @@ async function startServer() {
         'admin_evaluations', 'company_feedback',
   'equipment', 'wedding_bookings', 'wedding_crew', 'wedding_equipment', 'wedding_payments', 'wedding_archives', 'wedding_archive_items', 'wedding_archive_checks',
   'academy_courses', 'academy_sections', 'academy_students', 'academy_payments', 'academy_costs',
-  'academy_addons', 'academy_student_addons', 'recorded_courses', 'recorded_sales', 'recorded_marketing'
+  'academy_addons', 'academy_student_addons', 'recorded_courses', 'recorded_sales', 'recorded_marketing',
+  'social_accounts', 'social_stats', 'prod_clients', 'prod_jobs', 'prod_job_payments'
       ];
       await withTransaction(async (client) => {
         for (const table of [...tableOrder].reverse()) {
@@ -1511,6 +1516,7 @@ async function startServer() {
 
   registerWeddingRoutes(app, logError);
   registerAcademyRoutes(app, logError);
+  registerProductionRoutes(app, logError);
 
   // --- Personal appearance (design style per user) ---
   app.get('/api/team/:id/appearance', async (req, res) => {
