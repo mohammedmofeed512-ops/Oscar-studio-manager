@@ -3,6 +3,15 @@
 # Double-click this file to start the app. Keep the window open while the team is working.
 cd "$(dirname "$0")"
 
+# If background auto-start is installed, just restart the service (no Terminal needed)
+if [ -f "$HOME/Library/LaunchAgents/com.oscar.teammanager.plist" ]; then
+  echo "أوسكار يعمل بالخلفية — إعادة تشغيله بآخر نسخة..."
+  launchctl kickstart -k gui/$(id -u)/com.oscar.teammanager
+  for i in $(seq 1 60); do curl -s -o /dev/null "http://localhost:5050/api/remote/status" && break; sleep 2; done
+  open "http://localhost:5050"
+  exit 0
+fi
+
 if ! command -v node >/dev/null 2>&1; then
   for p in /opt/homebrew/bin /usr/local/bin "$HOME/.nvm/versions/node/"*/bin; do
     [ -x "$p/node" ] && export PATH="$p:$PATH"

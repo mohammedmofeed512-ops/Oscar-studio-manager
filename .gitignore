@@ -9,3 +9,4 @@ coverage/
 data/
 studio.db*
 bin/
+oscar.log
