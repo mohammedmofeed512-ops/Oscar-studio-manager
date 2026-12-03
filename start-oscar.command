@@ -26,6 +26,14 @@ fi
 
 PORT="${PORT:-5050}"  # 5000 is used by AirPlay on macOS
 export PORT
+# If an older copy of the app is still running, stop it so the new version can start
+OLD_PIDS=$(lsof -ti tcp:"$PORT" -sTCP:LISTEN 2>/dev/null)
+if [ -n "$OLD_PIDS" ]; then
+  echo "إيقاف النسخة القديمة التي ما زالت تعمل..."
+  kill $OLD_PIDS 2>/dev/null; sleep 2
+  OLD_PIDS=$(lsof -ti tcp:"$PORT" -sTCP:LISTEN 2>/dev/null)
+  [ -n "$OLD_PIDS" ] && kill -9 $OLD_PIDS 2>/dev/null && sleep 1
+fi
 (sleep 4 && open "http://localhost:$PORT") &
 echo "=============================================="
 echo " Oscar Team Manager يعمل الآن"
