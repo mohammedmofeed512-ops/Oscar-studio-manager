@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import { SEGMENTS, STATUSES, api } from '@/lib/weddings';
+import { SEGMENTS, STATUSES, api, estRange } from '@/lib/weddings';
 
 type Props = {
   initial?: any;
@@ -25,6 +25,10 @@ export default function BookingForm({ initial, defaultDate, onClose, onSaved }: 
     status: initial?.status || 'tentative',
   });
   const [saving, setSaving] = useState(false);
+  const [est, setEst] = useState<Record<string, [number, number]>>({});
+  useEffect(() => { api('/api/wedding-estimates').then((r: any) => setEst(r.estimates || {})).catch(() => {}); }, []);
+  const estMin = f.segments.reduce((n, sg) => n + Number(est[sg]?.[0] || 0), 0);
+  const estMax = f.segments.reduce((n, sg) => n + Number(est[sg]?.[1] || 0), 0);
   const [error, setError] = useState('');
   const set = (k: string, v: any) => setF((p) => ({ ...p, [k]: v }));
   const toggleSeg = (s: string) => set('segments', f.segments.includes(s) ? f.segments.filter((x) => x !== s) : [...f.segments, s]);
@@ -85,10 +89,11 @@ export default function BookingForm({ initial, defaultDate, onClose, onSaved }: 
               {Object.entries(SEGMENTS).map(([k, v]) => (
                 <button type="button" key={k} onClick={() => toggleSeg(k)}
                   className={`px-3 py-1.5 rounded-full border text-sm transition-colors ${f.segments.includes(k) ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-700 border-gray-300 hover:border-indigo-400'}`}>
-                  {v}
+                  {v}{est[k] ? <span className="opacity-60 text-[11px] mr-1">({est[k][0] === est[k][1] ? est[k][1] : `${est[k][0]}–${est[k][1]}`}GB)</span> : null}
                 </button>
               ))}
             </div>
+            {f.segments.length > 0 && <p className="text-xs text-gray-500 mt-2">المساحة المتوقعة للمادة الخام: <b>{estRange(estMin, estMax)}</b> — جهّز كروت وهارد بهذا الحجم.</p>}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

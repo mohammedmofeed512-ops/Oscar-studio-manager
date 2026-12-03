@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { CalendarDays, AlertTriangle, Truck, MemoryStick, Wallet, Plus, Users, Camera, HardDrive } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import BookingForm from '@/components/weddings/BookingForm';
-import { STATUSES, SEGMENTS, CREW_ROLES, CARD_STATES, DELIVERY_FLAGS, api, fmtDate, money, daysBetween } from '@/lib/weddings';
+import { STATUSES, SEGMENTS, CREW_ROLES, CARD_STATES, DELIVERY_FLAGS, api, fmtDate, money, daysBetween, gb, estRange } from '@/lib/weddings';
 
 export default function WeddingsDashboard() {
   const navigate = useNavigate();
@@ -46,7 +46,13 @@ export default function WeddingsDashboard() {
 
       {/* This week */}
       <div className={card}>
-        <h2 className="font-bold text-gray-900 mb-4 flex items-center gap-2"><CalendarDays className="w-5 h-5 text-indigo-600" />هذا الأسبوع: من يغطي وبأي معدات</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 className="font-bold text-gray-900 flex items-center gap-2"><CalendarDays className="w-5 h-5 text-indigo-600" />هذا الأسبوع: من يغطي وبأي معدات</h2>
+          {d.week_est_max_gb > 0 && <span className="text-sm text-gray-600">💾 خام متوقع هذا الأسبوع حتى <b>{gb(d.week_est_max_gb)}</b></span>}
+        </div>
+        {(d.storage || []).filter((x: any) => x.pct >= 85).length > 0 && (
+          <div className="wd-alert rounded-lg px-3 py-2 text-xs mb-3">هاردات قاربت على الامتلاء: {(d.storage || []).filter((x: any) => x.pct >= 85).map((x: any) => `${x.code} (فارغ ${gb(x.free_gb)})`).join('، ')}</div>
+        )}
         {d.week.length === 0 && <p className="text-sm text-gray-400">لا توجد أفراح خلال الأيام السبعة القادمة</p>}
         <div className="space-y-3">
           {d.week.map((b: any) => (
@@ -57,7 +63,10 @@ export default function WeddingsDashboard() {
                 </button>
                 <span className={`text-xs px-2 py-0.5 rounded-full border ${STATUSES[b.status]?.color}`}>{STATUSES[b.status]?.label}</span>
               </div>
-              <div className="text-xs text-gray-500 mt-1">{b.segments.map((s: string) => SEGMENTS[s]).join('، ')}</div>
+              <div className="text-xs text-gray-500 mt-1">{b.segments.map((s: string) => SEGMENTS[s]).join('، ')}{b.est_max_gb > 0 && ` · 💾 ${estRange(b.est_min_gb, b.est_max_gb)}`}</div>
+              {b.est_max_gb > 0 && b.equipment.some((e: any) => e.kind === 'memory') && b.cards_capacity_gb < b.est_max_gb && (
+                <div className="text-xs text-red-600 mt-1">⚠ سعة الكروت {gb(b.cards_capacity_gb)} أقل من المتوقع {gb(b.est_max_gb)}</div>
+              )}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2 text-sm">
                 <div className="flex items-start gap-2"><Users className="w-4 h-4 mt-0.5 text-gray-400" />
                   {b.crew.length ? b.crew.map((c: any) => `${c.name} (${CREW_ROLES[c.role]})`).join('، ') : <span className="text-red-500">لم يُحدد الطاقم!</span>}

@@ -7,7 +7,7 @@ import BookingForm from '@/components/weddings/BookingForm';
 import ArchiveGroup from '@/components/weddings/ArchiveGroup';
 import {
   STATUSES, STATUS_FLOW, SEGMENTS, CREW_ROLES, PAY_TYPES, PAYMENT_KINDS, EQUIPMENT_KINDS,
-  CARD_STATES, CARD_FLOW, DELIVERY_FLAGS, ARCHIVE_STATUS, COPY_TYPES, api, fmtDate, money, todayStr,
+  CARD_STATES, CARD_FLOW, DELIVERY_FLAGS, ARCHIVE_STATUS, COPY_TYPES, api, fmtDate, money, todayStr, gb, estRange,
 } from '@/lib/weddings';
 
 export default function WeddingDetail() {
@@ -136,6 +136,7 @@ export default function WeddingDetail() {
               {b.segments.length === 0 && <span className="text-xs text-gray-400">لم تُحدد التغطية</span>}
               {b.segments.map((s: string) => <span key={s} className="text-xs bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full">{SEGMENTS[s]}</span>)}
             </div>
+            {b.est_max_gb > 0 && <div className="text-sm text-gray-600 mt-2">💾 المساحة المتوقعة للخام: <b>{estRange(b.est_min_gb, b.est_max_gb)}</b></div>}
           </div>
           <div className="flex gap-2">
             <button onClick={() => setEditing(true)} className="flex items-center gap-1 px-3 py-2 border border-gray-300 rounded-lg text-sm hover:bg-gray-50"><Pencil className="w-4 h-4" />تعديل</button>
@@ -238,6 +239,15 @@ export default function WeddingDetail() {
               </div>
             ))}
           </div>
+          {b.est_max_gb > 0 && (() => {
+            const enough = b.cards_capacity_gb >= b.est_max_gb;
+            return (
+              <div className={`${enough ? 'bg-green-50 text-green-800 border-green-200' : 'wd-alert'} border rounded-lg px-3 py-2 text-xs mb-3`}>
+                سعة الكروت المحجوزة: <b>{gb(b.cards_capacity_gb)}</b> — المتوقع حتى <b>{gb(b.est_max_gb)}</b>
+                {enough ? ' ✓ كافية' : ` — ينقص ${gb(b.est_max_gb - b.cards_capacity_gb)} على الأقل، أضف كرتاً آخر`}
+              </div>
+            );
+          })()}
           <select className={input + ' w-full'} value={eqPick} onChange={(e) => addEquipment(e.target.value)}>
             <option value="">+ إضافة كاميرا أو كرت ميموري...</option>
             {['camera', 'memory'].map((k) => (
@@ -271,12 +281,12 @@ export default function WeddingDetail() {
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
           <ArchiveGroup bookingId={id!} group="raw" title="① المادة الخام"
             hint="ما صُوّر كما هو من الكروت. يُشترط اكتماله في نسختين قبل فرمتة الكرت."
-            status={b.archive_status_raw} items={b.archive_items.filter((i: any) => i.category === 'raw')}
+            status={b.archive_status_raw} estimate={b.est_max_gb} items={b.archive_items.filter((i: any) => i.category === 'raw')}
             copies={b.archives.filter((a: any) => a.content === 'raw' || a.content === 'all')}
             devices={storageDevices} onChange={load} onError={err} ensureFolder={ensureFolder} />
           <ArchiveGroup bookingId={id!} group="final" title="② الجاهز للتسليم"
             hint="المونتاج النهائي وكل ما يُسلَّم للعريس."
-            status={b.archive_status_final} items={b.archive_items.filter((i: any) => i.category !== 'raw')}
+            status={b.archive_status_final} estimate={0} items={b.archive_items.filter((i: any) => i.category !== 'raw')}
             copies={b.archives.filter((a: any) => a.content === 'final' || a.content === 'all')}
             devices={storageDevices} onChange={load} onError={err} ensureFolder={ensureFolder} />
         </div>

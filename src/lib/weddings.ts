@@ -26,8 +26,15 @@ export const STATUSES: Record<string, { label: string; color: string; dot: strin
 export const STATUS_FLOW = ['tentative', 'confirmed', 'shot', 'editing', 'ready', 'delivered'];
 
 export const SEGMENTS: Record<string, string> = {
-  zaffa: 'زفة', hafla: 'حفلة', hall: 'صالة', outdoor: 'جلسة تصوير خارجية',
+  zaffa: 'زفة / غداء', hafla: 'حفلة', hall: 'صالة', outdoor: 'جلسة تصوير خارجية', short: 'تصوير قصير / محتوى',
 };
+
+export const gb = (n: any) => {
+  const v = Number(n || 0);
+  // \u2066…\u2069 keeps "51–67 GB" in left-to-right order inside Arabic text
+  return '\u2066' + (v >= 1000 ? `${(v / 1000).toFixed(v % 1000 ? 1 : 0)} TB` : `${Math.round(v)} GB`) + '\u2069';
+};
+export const estRange = (min: number, max: number) => (!max ? '—' : min === max ? gb(max) : `\u2066${min}–${max} GB\u2069`);
 
 export const CREW_ROLES: Record<string, string> = {
   photo: 'مصور فوتو', video: 'مصور فيديو', assistant: 'مساعد', editor: 'مونتير', other: 'أخرى',

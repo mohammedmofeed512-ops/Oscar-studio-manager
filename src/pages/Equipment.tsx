@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom';
 import { Plus, Pencil, Trash2, X, Camera, MemoryStick, HardDrive, Laptop } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
-import { EQUIPMENT_KINDS, EQUIPMENT_STATUS, CARD_STATES, api } from '@/lib/weddings';
+import { EQUIPMENT_KINDS, EQUIPMENT_STATUS, CARD_STATES, api, gb } from '@/lib/weddings';
 
 const ICONS: Record<string, any> = { camera: Camera, memory: MemoryStick, hard: HardDrive, laptop: Laptop };
-const EMPTY = { kind: 'camera', code: '', name: '', model: '', capacity_gb: '', status: 'active', notes: '' };
+const EMPTY = { kind: 'camera', code: '', name: '', model: '', capacity_gb: '', reserved_gb: '', status: 'active', notes: '' };
 
 export default function Equipment() {
   const [rows, setRows] = useState<any[] | null>(null);
@@ -91,7 +91,15 @@ export default function Equipment() {
                 <td className="p-3"><span className={`text-xs px-2 py-0.5 rounded-full ${r.status === 'active' ? 'bg-green-100 text-green-700' : r.status === 'maintenance' ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-500'}`}>{EQUIPMENT_STATUS[r.status]}</span></td>
                 <td className="p-3 text-xs">
                   {(r.kind === 'hard' || r.kind === 'laptop') ? (
-                    <Link to="/weddings/archive" className="hover:text-indigo-600">{r.stored_grooms ? `عليه ملفات ${r.stored_grooms} عريس` : 'لا ملفات مسجلة'}</Link>
+                    <Link to="/weddings/archive" className="hover:text-indigo-600 block min-w-[160px]">
+                      {r.stored_grooms ? `عليه ملفات ${r.stored_grooms} عريس` : 'لا ملفات مسجلة'}
+                      {r.usage?.capacity_gb ? (
+                        <>
+                          <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden mt-1"><div className="wd-chip h-full" style={{ width: `${r.usage.pct}%`, ['--chip' as any]: r.usage.pct >= 85 ? '#ef4444' : r.usage.pct >= 65 ? '#f59e0b' : '#22c55e' }} /></div>
+                          <div className={r.usage.pct >= 85 ? 'text-red-600 font-bold' : 'text-gray-500'}>فارغ {gb(r.usage.free_gb)} ({100 - r.usage.pct}%)</div>
+                        </>
+                      ) : null}
+                    </Link>
                   ) : r.last_use ? (
                     <Link to={`/weddings/bookings/${r.last_use.booking_id}`} className="hover:text-indigo-600">
                       {tab === 'memory' && <span className={`px-2 py-0.5 rounded-full ml-1 ${CARD_STATES[r.last_use.card_state]?.color}`}>{CARD_STATES[r.last_use.card_state]?.label}</span>}
@@ -100,7 +108,7 @@ export default function Equipment() {
                   ) : <span className="text-gray-400">{tab === 'memory' ? 'فارغ' : '—'}</span>}
                 </td>
                 <td className="p-3 whitespace-nowrap text-left">
-                  <button onClick={() => setForm({ ...r, capacity_gb: r.capacity_gb ?? '' })} className="p-1.5 text-gray-400 hover:text-indigo-600"><Pencil className="w-4 h-4" /></button>
+                  <button onClick={() => setForm({ ...r, capacity_gb: r.capacity_gb ?? '', reserved_gb: r.reserved_gb ?? '' })} className="p-1.5 text-gray-400 hover:text-indigo-600"><Pencil className="w-4 h-4" /></button>
                   <button onClick={() => remove(r)} className="p-1.5 text-gray-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
                 </td>
               </tr>
@@ -140,6 +148,12 @@ export default function Equipment() {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">السعة (GB)</label>
                   <input type="number" min="0" className={input} value={form.capacity_gb} onChange={(e) => setForm({ ...form, capacity_gb: e.target.value })} placeholder="مثال: 128 — أو 2000 لهارد 2 تيرا" />
+                </div>
+              )}
+              {(form.kind === 'hard' || form.kind === 'laptop') && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">مساحة مشغولة بملفات أخرى (GB)</label>
+                  <input type="number" min="0" className={input} value={form.reserved_gb ?? ''} onChange={(e) => setForm({ ...form, reserved_gb: e.target.value })} placeholder="مثال: 300 — برامج وملفات ليست لعرسان" />
                 </div>
               )}
               <div>

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Plus, X } from 'lucide-react';
-import { ARCHIVE_STATUS, COPY_TYPES, api } from '@/lib/weddings';
+import { ARCHIVE_STATUS, COPY_TYPES, api, gb } from '@/lib/weddings';
 
 type Props = {
   bookingId: string | number;
@@ -8,6 +8,7 @@ type Props = {
   title: string;
   hint: string;
   status: string;
+  estimate: number;
   items: any[];
   copies: any[];
   devices: any[];
@@ -19,8 +20,8 @@ type Props = {
 const input = 'border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none';
 
 // One independent archive block: either the raw footage or the files ready for delivery
-export default function ArchiveGroup({ bookingId, group, title, hint, status, items, copies, devices, onChange, onError, ensureFolder }: Props) {
-  const [form, setForm] = useState({ copy_type: 'primary', equipment_id: '', path: '' });
+export default function ArchiveGroup({ bookingId, group, title, hint, status, estimate, items, copies, devices, onChange, onError, ensureFolder }: Props) {
+  const [form, setForm] = useState({ copy_type: 'primary', equipment_id: '', path: '', size_gb: estimate ? String(estimate) : '' });
   const st = ARCHIVE_STATUS[status] || ARCHIVE_STATUS.none;
 
   const add = async (e: React.FormEvent) => {
@@ -28,9 +29,22 @@ export default function ArchiveGroup({ bookingId, group, title, hint, status, it
     try {
       await ensureFolder();
       await api(`/api/weddings/${bookingId}/archives`, 'POST', { ...form, content: group });
-      setForm({ copy_type: form.copy_type === 'primary' ? 'backup' : 'primary', equipment_id: '', path: '' });
+      setForm({ copy_type: form.copy_type === 'primary' ? 'backup' : 'primary', equipment_id: '', path: '', size_gb: form.size_gb });
       onChange();
     } catch (err) { onError(err); }
+  };
+  const setRemoved = async (a: any, removed: boolean) => {
+    if (removed && !window.confirm(`تسجيل أن هذه الملفات حُذفت من ${a.code} لتفريغ المساحة؟`)) return;
+    try { await api(`/api/wedding-archives/${a.id}/removed`, 'PUT', { removed }); onChange(); }
+    catch (e: any) {
+      if (e.data?.needs_force && window.confirm(`${e.message}\n\nهل أنت متأكد؟`)) { await api(`/api/wedding-archives/${a.id}/removed`, 'PUT', { removed, force: true }).catch(onError); onChange(); }
+      else if (!e.data?.needs_force) onError(e);
+    }
+  };
+  const setSize = async (a: any) => {
+    const v = window.prompt(`الحجم الفعلي لهذه الملفات على ${a.code} (GB):`, a.size_gb ?? '');
+    if (v === null) return;
+    try { await api(`/api/wedding-archives/${a.id}`, 'PUT', { size_gb: v.trim() }); onChange(); } catch (e) { onError(e); }
   };
   const check = async (archiveId: number, itemId: number | 'all', done: boolean) => {
     try { await api(`/api/wedding-archives/${archiveId}/check`, 'PUT', { item_id: itemId, done }); onChange(); } catch (e) { onError(e); }
@@ -60,15 +74,18 @@ export default function ArchiveGroup({ bookingId, group, title, hint, status, it
       <div className="space-y-3 mb-3">
         {copies.length === 0 && <p className="text-sm text-gray-400">لم يُسجَّل مكان {group === 'raw' ? 'الخام' : 'الملفات الجاهزة'} بعد</p>}
         {copies.map((a) => (
-          <div key={a.id} className="bg-gray-50 rounded-lg px-3 py-2.5 text-sm">
+          <div key={a.id} className={`bg-gray-50 rounded-lg px-3 py-2.5 text-sm ${a.removed_at ? 'opacity-50' : ''}`}>
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <span className={`text-[11px] px-2 py-0.5 rounded-full ml-1 ${a.copy_type === 'backup' ? 'bg-blue-100 text-blue-800' : 'bg-gray-200 text-gray-700'}`}>{a.copy_type === 'backup' ? 'احتياطية' : 'أصلية'}</span>
                 <b className="font-mono">{a.code}</b>{a.name ? ` — ${a.name}` : ''}
                 {a.path && <span className="text-xs text-gray-500 font-mono mr-2" dir="ltr">{a.path}</span>}
+                <button onClick={() => setSize(a)} className="text-xs text-gray-500 hover:text-indigo-600 mr-2 underline decoration-dotted">{a.size_gb != null ? gb(a.size_gb) : 'الحجم؟'}</button>
+                {a.removed_at && <div className="text-xs text-red-600">حُذفت من هذا الجهاز {a.removed_at}</div>}
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <span className={`text-xs font-bold ${a.verified ? 'text-green-700' : a.items_done ? 'text-amber-600' : 'text-gray-500'}`}>{a.items_done}/{a.items_total} {a.verified ? '✓ مكتمل' : ''}</span>
+                <button onClick={() => setRemoved(a, !a.removed_at)} className="text-[11px] border border-gray-300 rounded-md px-1.5 py-0.5 text-gray-600 hover:border-red-300 hover:text-red-600">{a.removed_at ? 'تراجع' : 'حُذفت من الجهاز'}</button>
                 <button onClick={async () => { if (window.confirm('حذف هذا السجل؟ (لا يحذف الملفات من الهارد)')) { await api(`/api/wedding-archives/${a.id}`, 'DELETE').catch(onError); onChange(); } }} className="p-1 text-gray-400 hover:text-red-600"><X className="w-4 h-4" /></button>
               </div>
             </div>
@@ -99,7 +116,10 @@ export default function ArchiveGroup({ bookingId, group, title, hint, status, it
           <option value="">على أي هارد / جهاز؟</option>
           {devices.map((e) => <option key={e.id} value={e.id}>{e.code}{e.name ? ` — ${e.name}` : ''}</option>)}
         </select>
-        <input dir="ltr" className={input + ' font-mono'} placeholder="المسار (اختياري)" value={form.path} onChange={(e) => setForm({ ...form, path: e.target.value })} />
+        <div className="flex gap-1">
+          <input dir="ltr" className={input + ' font-mono flex-1 min-w-0'} placeholder="المسار (اختياري)" value={form.path} onChange={(e) => setForm({ ...form, path: e.target.value })} />
+          <input type="number" min="0" className={input + ' w-20'} placeholder="GB" title="الحجم بالجيجا" value={form.size_gb} onChange={(e) => setForm({ ...form, size_gb: e.target.value })} />
+        </div>
         <button className="flex items-center justify-center gap-1 bg-indigo-600 text-white rounded-lg py-2 text-sm hover:bg-indigo-700"><Plus className="w-4 h-4" />تسجيل المكان</button>
       </form>
     </div>

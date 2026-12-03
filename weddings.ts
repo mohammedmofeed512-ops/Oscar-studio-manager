@@ -8,8 +8,25 @@ export const DELIVERY_TARGET_DAYS = 5;
 export const DELIVERY_MAX_DAYS = 7;
 
 export const SEGMENTS: Record<string, string> = {
-  zaffa: 'زفة', hafla: 'حفلة', hall: 'صالة', outdoor: 'جلسة تصوير خارجية',
+  zaffa: 'زفة / غداء', hafla: 'حفلة', hall: 'صالة', outdoor: 'جلسة تصوير خارجية', short: 'تصوير قصير / محتوى',
 };
+// Expected footage size (GB) per covered part — editable from the archive page
+export const DEFAULT_ESTIMATES: Record<string, [number, number]> = {
+  zaffa: [15, 20], hafla: [35, 45], hall: [35, 45], outdoor: [3, 4], short: [10, 10],
+};
+async function getEstimates(): Promise<Record<string, [number, number]>> {
+  try {
+    const r = await getOne(`SELECT value FROM app_settings WHERE key = 'wedding_estimates'`);
+    return { ...DEFAULT_ESTIMATES, ...(r?.value || {}) };
+  } catch { return { ...DEFAULT_ESTIMATES }; }
+}
+function estimateFor(segmentsJson: any, est: Record<string, [number, number]>) {
+  let segs: string[] = [];
+  try { segs = Array.isArray(segmentsJson) ? segmentsJson : JSON.parse(segmentsJson || '[]'); } catch {}
+  let min = 0, max = 0;
+  for (const sg of segs) { const e = est[sg]; if (e) { min += Number(e[0]) || 0; max += Number(e[1]) || 0; } }
+  return { est_min_gb: min, est_max_gb: max };
+}
 export const EQUIPMENT_KINDS: Record<string, { label: string; prefix: string }> = {
   camera: { label: 'كاميرا', prefix: 'CAM' },
   memory: { label: 'كرت ميموري', prefix: 'MC' },
@@ -107,6 +124,9 @@ export async function initWeddingsSchema(q: (sql: string) => Promise<any>) {
   await q(`ALTER TABLE wedding_archive_items ADD COLUMN IF NOT EXISTS category TEXT`);
   await q(`UPDATE wedding_archive_items SET category = CASE WHEN item_key LIKE '%_raw' THEN 'raw' ELSE 'final' END WHERE category IS NULL`);
   await q(`ALTER TABLE wedding_archives ADD COLUMN IF NOT EXISTS content TEXT DEFAULT 'all'`);
+  await q(`ALTER TABLE wedding_archives ADD COLUMN IF NOT EXISTS size_gb REAL`);
+  await q(`ALTER TABLE wedding_archives ADD COLUMN IF NOT EXISTS removed_at TEXT`);
+  await q(`ALTER TABLE equipment ADD COLUMN IF NOT EXISTS reserved_gb REAL DEFAULT 0`);
 }
 
 const addDays = (d: string, n: number) => {
@@ -169,7 +189,8 @@ export function suggestFolder(b: any) {
 }
 
 // none | primary_only | unverified | complete (two verified copies on two different devices)
-export function archiveStatus(copies: any[]) {
+export function archiveStatus(allCopies: any[]) {
+  const copies = allCopies.filter((c) => !c.removed_at);
   if (!copies.length) return 'none';
   const primary = copies.filter((c) => c.copy_type === 'primary');
   const backup = copies.filter((c) => c.copy_type === 'backup');
@@ -238,7 +259,7 @@ async function syncVerified(archiveId: number) {
   await run('UPDATE wedding_archives SET verified = ?, verified_at = ? WHERE id = ?', [v, v ? (a.verified_at || today()) : null, archiveId]);
 }
 
-function decorate(b: any, paid: number) {
+function decorate(b: any, paid: number, est: Record<string, [number, number]> = DEFAULT_ESTIMATES) {
   const due = b.delivery_due || addDays(b.event_date, DELIVERY_TARGET_DAYS);
   const max = addDays(b.event_date, DELIVERY_MAX_DAYS);
   const t = today();
@@ -251,6 +272,7 @@ function decorate(b: any, paid: number) {
     paid,
     remaining: Math.max(0, Number(b.total_price || 0) - paid),
     delivery_flag: !open ? null : t > max ? 'overdue' : t > due ? 'late' : 'ok',
+    ...estimateFor(b.segments, est),
   };
 }
 
@@ -270,6 +292,26 @@ async function syncCrewCost(bookingId: number) {
   }
 }
 
+// How full each hard drive / laptop is: other files + every wedding copy still on it
+// (actual size when entered, otherwise the estimate for raw footage)
+export async function storageUsage() {
+  const est = await getEstimates();
+  const devices = await getAll(`SELECT * FROM equipment WHERE kind IN ('hard','laptop') ORDER BY kind, code`);
+  const copies = await getAll(`SELECT a.*, b.segments, b.groom_name, b.event_date FROM wedding_archives a
+    JOIN wedding_bookings b ON b.id = a.booking_id WHERE a.removed_at IS NULL`);
+  return devices.map((d: any) => {
+    let used = Number(d.reserved_gb || 0), estimated = 0;
+    for (const c of copies.filter((x: any) => x.equipment_id === d.id)) {
+      if (c.size_gb != null) used += Number(c.size_gb);
+      else if (c.content !== 'final') { const e = estimateFor(c.segments, est).est_max_gb; used += e; estimated += e; }
+    }
+    const cap = Number(d.capacity_gb || 0);
+    return { id: d.id, code: d.code, name: d.name, kind: d.kind, capacity_gb: cap, reserved_gb: Number(d.reserved_gb || 0),
+      used_gb: Math.round(used), estimated_part_gb: Math.round(estimated),
+      free_gb: cap ? Math.max(0, Math.round(cap - used)) : null, pct: cap ? Math.min(100, Math.round((used / cap) * 100)) : null };
+  });
+}
+
 export function registerWeddingRoutes(app: Express, logError: (m: string, p: string, e: any) => void) {
   const fail = (req: any, res: any, e: any) => { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); };
 
@@ -283,9 +325,10 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
         FROM wedding_equipment we JOIN wedding_bookings b ON b.id = we.booking_id
         WHERE b.status <> 'cancelled' ORDER BY we.equipment_id, b.event_date DESC`);
       const byId = new Map(cards.map((c: any) => [c.equipment_id, c]));
-      const stored = await getAll(`SELECT equipment_id, COUNT(DISTINCT booking_id) AS n FROM wedding_archives GROUP BY equipment_id`);
+      const stored = await getAll(`SELECT equipment_id, COUNT(DISTINCT booking_id) AS n FROM wedding_archives WHERE removed_at IS NULL GROUP BY equipment_id`);
       const storedBy = new Map(stored.map((x: any) => [x.equipment_id, Number(x.n)]));
-      res.json(rows.map((r: any) => ({ ...r, last_use: byId.get(r.id) || null, stored_grooms: storedBy.get(r.id) || 0 })));
+      const usage = new Map((await storageUsage()).map((u: any) => [u.id, u]));
+      res.json(rows.map((r: any) => ({ ...r, last_use: byId.get(r.id) || null, stored_grooms: storedBy.get(r.id) || 0, usage: usage.get(r.id) || null })));
     } catch (e) { fail(req, res, e); }
   });
 
@@ -301,23 +344,23 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
 
   app.post('/api/equipment', async (req, res) => {
     try {
-      const { kind, code, name, model, capacity_gb, status, notes } = req.body;
+      const { kind, code, name, model, capacity_gb, status, notes, reserved_gb } = req.body;
       if (!EQUIPMENT_KINDS[kind] || !code) return res.status(400).json({ error: 'النوع والرمز مطلوبان' });
       const exists = await getOne('SELECT id FROM equipment WHERE code = ?', [code.trim()]);
       if (exists) return res.status(409).json({ error: 'هذا الرمز مستخدم لقطعة أخرى' });
-      const r = await run('INSERT INTO equipment (kind, code, name, model, capacity_gb, status, notes) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [kind, code.trim(), name || null, model || null, capacity_gb || null, status || 'active', notes || null]);
+      const r = await run('INSERT INTO equipment (kind, code, name, model, capacity_gb, status, notes, reserved_gb) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [kind, code.trim(), name || null, model || null, capacity_gb || null, status || 'active', notes || null, Number(reserved_gb) || 0]);
       res.json({ id: r.id });
     } catch (e) { fail(req, res, e); }
   });
 
   app.put('/api/equipment/:id', async (req, res) => {
     try {
-      const { kind, code, name, model, capacity_gb, status, notes } = req.body;
+      const { kind, code, name, model, capacity_gb, status, notes, reserved_gb } = req.body;
       const dup = await getOne('SELECT id FROM equipment WHERE code = ? AND id <> ?', [code?.trim(), Number(req.params.id)]);
       if (dup) return res.status(409).json({ error: 'هذا الرمز مستخدم لقطعة أخرى' });
-      await run('UPDATE equipment SET kind = ?, code = ?, name = ?, model = ?, capacity_gb = ?, status = ?, notes = ? WHERE id = ?',
-        [kind, code?.trim(), name || null, model || null, capacity_gb || null, status || 'active', notes || null, Number(req.params.id)]);
+      await run('UPDATE equipment SET kind = ?, code = ?, name = ?, model = ?, capacity_gb = ?, status = ?, notes = ?, reserved_gb = ? WHERE id = ?',
+        [kind, code?.trim(), name || null, model || null, capacity_gb || null, status || 'active', notes || null, Number(reserved_gb) || 0, Number(req.params.id)]);
       res.json({ success: true });
     } catch (e) { fail(req, res, e); }
   });
@@ -341,7 +384,8 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
          FROM wedding_bookings b WHERE (? = '' OR b.event_date >= ?) AND (? = '' OR b.event_date <= ?)
          ORDER BY b.event_date, b.start_time NULLS LAST`,
         [from || '', from || '', to || '', to || '']);
-      res.json(rows.map((b: any) => decorate(b, Number(b.paid_sum))));
+      const est = await getEstimates();
+      res.json(rows.map((b: any) => decorate(b, Number(b.paid_sum), est)));
     } catch (e) { fail(req, res, e); }
   });
 
@@ -357,7 +401,9 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
       ]);
       await ensureArchiveItems(id);
       const archives = await archivesFor(id);
-      res.json({ ...decorate(b, await paidTotal(id)), crew, equipment, payments, conflicts: await conflictsFor(b),
+      const est = await getEstimates();
+      const cardCap = equipment.filter((e: any) => e.kind === 'memory').reduce((n: number, e: any) => n + Number(e.capacity_gb || 0), 0);
+      res.json({ ...decorate(b, await paidTotal(id), est), cards_capacity_gb: cardCap, crew, equipment, payments, conflicts: await conflictsFor(b),
         archives, ...archiveStatuses(archives), folder_suggestion: suggestFolder(b), archive_items: await archiveItems(id) });
     } catch (e) { fail(req, res, e); }
   });
@@ -537,8 +583,9 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
       if (b && !b.folder_name) await run('UPDATE wedding_bookings SET folder_name = ? WHERE id = ?', [suggestFolder(b), id]);
       await ensureArchiveItems(id);
       const content = req.body.content === 'raw' ? 'raw' : 'final';
-      const r = await run(`INSERT INTO wedding_archives (booking_id, copy_type, equipment_id, path, verified, verified_at, notes, content) VALUES (?, ?, ?, ?, 0, NULL, ?, ?)`,
-        [id, copy_type === 'backup' ? 'backup' : 'primary', Number(equipment_id), path || null, notes || null, content]);
+      const size = req.body.size_gb === '' || req.body.size_gb == null ? null : Number(req.body.size_gb);
+      const r = await run(`INSERT INTO wedding_archives (booking_id, copy_type, equipment_id, path, verified, verified_at, notes, content, size_gb) VALUES (?, ?, ?, ?, 0, NULL, ?, ?, ?)`,
+        [id, copy_type === 'backup' ? 'backup' : 'primary', Number(equipment_id), path || null, notes || null, content, size]);
       if (verified) {
         for (const it of (await archiveItems(id)).filter((x: any) => x.category === content)) await run('INSERT INTO wedding_archive_checks (archive_id, item_id, checked_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING', [r.id, it.id, today()]);
         await syncVerified(r.id);
@@ -552,8 +599,9 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
     try {
       const a = await getOne('SELECT * FROM wedding_archives WHERE id = ?', [Number(req.params.id)]);
       if (!a) return res.status(404).json({ error: 'غير موجود' });
-      await run('UPDATE wedding_archives SET path = ?, equipment_id = ?, copy_type = ?, notes = ? WHERE id = ?', [
-        req.body.path ?? a.path, Number(req.body.equipment_id ?? a.equipment_id), req.body.copy_type ?? a.copy_type, req.body.notes ?? a.notes, a.id]);
+      const size = req.body.size_gb === undefined ? a.size_gb : (req.body.size_gb === '' || req.body.size_gb === null ? null : Number(req.body.size_gb));
+      await run('UPDATE wedding_archives SET path = ?, equipment_id = ?, copy_type = ?, notes = ?, size_gb = ? WHERE id = ?', [
+        req.body.path ?? a.path, Number(req.body.equipment_id ?? a.equipment_id), req.body.copy_type ?? a.copy_type, req.body.notes ?? a.notes, size, a.id]);
       res.json({ success: true });
     } catch (e) { fail(req, res, e); }
   });
@@ -622,15 +670,54 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
         rows.push({ id: b.id, groom_name: b.groom_name, event_date: b.event_date, status: b.status,
           folder_name: b.folder_name || suggestFolder(b), folder_saved: !!b.folder_name, copies, ...archiveStatuses(copies) });
       }
-      const devices = await getAll(`SELECT e.id, e.code, e.name, e.kind, e.capacity_gb,
-          COUNT(a.id) AS copies, COUNT(DISTINCT a.booking_id) AS grooms
-        FROM equipment e LEFT JOIN wedding_archives a ON a.equipment_id = e.id
-        WHERE e.kind IN ('hard','laptop') GROUP BY e.id ORDER BY e.kind, e.code`);
-      res.json({ rows, devices: devices.map((d: any) => ({ ...d, copies: Number(d.copies), grooms: Number(d.grooms),
-        list: all.filter((a: any) => a.equipment_id === d.id).map((a: any) => {
-          const b = bookings.find((x: any) => x.id === a.booking_id);
-          return { booking_id: a.booking_id, groom_name: b?.groom_name, event_date: b?.event_date, copy_type: a.copy_type, content: a.content, verified: a.verified, path: a.path, items_done: a.items_done, items_total: a.items_total };
-        }) })) });
+      const est = await getEstimates();
+      const usage = await storageUsage();
+      const upcoming = await getAll(`SELECT * FROM wedding_bookings WHERE status NOT IN ('cancelled') AND event_date > ? AND event_date <= ? ORDER BY event_date`, [today(), addDays(today(), 7)]);
+      const upcomingRows = upcoming.map((b: any) => ({ id: b.id, groom_name: b.groom_name, event_date: b.event_date, ...estimateFor(b.segments, est) }));
+      for (const r of rows as any[]) Object.assign(r, estimateFor(bookings.find((b: any) => b.id === r.id)?.segments, est));
+      res.json({ rows, upcoming: upcomingRows, estimates: est, segments: SEGMENTS,
+        devices: usage.map((d: any) => {
+          const list = all.filter((a: any) => a.equipment_id === d.id).map((a: any) => {
+            const b = bookings.find((x: any) => x.id === a.booking_id);
+            return { id: a.id, booking_id: a.booking_id, groom_name: b?.groom_name, event_date: b?.event_date, copy_type: a.copy_type, content: a.content,
+              verified: a.verified, path: a.path, items_done: a.items_done, items_total: a.items_total, size_gb: a.size_gb, removed_at: a.removed_at };
+          });
+          return { ...d, grooms: new Set(list.filter((x: any) => !x.removed_at).map((x: any) => x.booking_id)).size, list };
+        }) });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  // Files deleted from a device (e.g. working drive cleared after delivery) — frees its space
+  app.put('/api/wedding-archives/:id/removed', async (req, res) => {
+    try {
+      const a = await getOne('SELECT * FROM wedding_archives WHERE id = ?', [Number(req.params.id)]);
+      if (!a) return res.status(404).json({ error: 'غير موجود' });
+      if (req.body.removed) {
+        const copies = await archivesFor(a.booking_id);
+        const others = copies.filter((c: any) => c.id !== a.id && !c.removed_at && c.verified &&
+          ((c.content || 'all') === 'all' || (a.content || 'all') === 'all' || c.content === a.content));
+        if (!others.length && !req.body.force) {
+          return res.status(409).json({ error: 'لا توجد نسخة أخرى مكتملة لهذه الملفات — الحذف سيُفقدها نهائياً', needs_force: true });
+        }
+      }
+      await run('UPDATE wedding_archives SET removed_at = ? WHERE id = ?', [req.body.removed ? today() : null, a.id]);
+      res.json({ success: true });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  app.get('/api/wedding-estimates', async (req, res) => {
+    try { res.json({ estimates: await getEstimates(), labels: SEGMENTS }); } catch (e) { fail(req, res, e); }
+  });
+  app.put('/api/wedding-estimates', async (req, res) => {
+    try {
+      const clean: Record<string, [number, number]> = {};
+      for (const k of Object.keys(SEGMENTS)) {
+        const v = req.body?.[k];
+        if (Array.isArray(v)) clean[k] = [Math.max(0, Number(v[0]) || 0), Math.max(0, Number(v[1]) || 0)];
+      }
+      await rawQuery(`INSERT INTO app_settings (key, value, updated_at) VALUES ('wedding_estimates', $1, NOW())
+        ON CONFLICT (key) DO UPDATE SET value = $1, updated_at = NOW()`, [JSON.stringify(clean)]);
+      res.json({ success: true });
     } catch (e) { fail(req, res, e); }
   });
 
@@ -639,16 +726,18 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
     try {
       const t = today();
       const weekEnd = addDays(t, 7);
+      const est = await getEstimates();
       const week = await getAll(`SELECT * FROM wedding_bookings WHERE event_date >= ? AND event_date <= ? AND ${ACTIVE} ORDER BY event_date, start_time NULLS LAST`, [t, weekEnd]);
       const weekFull = [];
       for (const b of week) {
         const crew = await getAll(`SELECT c.role, t.name FROM wedding_crew c JOIN team t ON t.id = c.member_id WHERE c.booking_id = ?`, [b.id]);
         const equipment = await getAll(`SELECT e.kind, e.code, e.capacity_gb FROM wedding_equipment we JOIN equipment e ON e.id = we.equipment_id WHERE we.booking_id = ? ORDER BY e.kind, e.code`, [b.id]);
-        weekFull.push({ ...decorate(b, await paidTotal(b.id)), crew, equipment, conflicts: await conflictsFor(b) });
+        const cardCap = equipment.filter((e: any) => e.kind === 'memory').reduce((n: number, e: any) => n + Number(e.capacity_gb || 0), 0);
+        weekFull.push({ ...decorate(b, await paidTotal(b.id), est), cards_capacity_gb: cardCap, crew, equipment, conflicts: await conflictsFor(b) });
       }
       const open = await getAll(`SELECT * FROM wedding_bookings WHERE status IN ('confirmed','shot','editing','ready') AND event_date <= ? ORDER BY event_date`, [t]);
       const deliveries = [];
-      for (const b of open) deliveries.push(decorate(b, await paidTotal(b.id)));
+      for (const b of open) deliveries.push(decorate(b, await paidTotal(b.id), est));
       const cards = await getAll(`
         SELECT we.id, we.card_state, e.code, e.capacity_gb, b.groom_name, b.event_date, b.id AS booking_id
         FROM wedding_equipment we JOIN equipment e ON e.id = we.equipment_id JOIN wedding_bookings b ON b.id = we.booking_id
@@ -660,7 +749,9 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
       const shotRows = await getAll(`SELECT id FROM wedding_bookings WHERE status IN ('shot','editing','ready','delivered')`);
       let noBackup = 0;
       for (const r of shotRows) if (archiveStatuses(await archivesFor(r.id)).archive_status !== 'complete') noBackup++;
-      res.json({ today: t, week: weekFull, deliveries, cards, no_backup: noBackup, unpaid: unpaid.map((u: any) => ({ ...u, remaining: Number(u.total_price) - Number(u.paid) })) });
+      const storage = await storageUsage();
+      res.json({ today: t, week: weekFull, deliveries, cards, no_backup: noBackup, storage,
+        week_est_max_gb: weekFull.reduce((n: number, w: any) => n + w.est_max_gb, 0), unpaid: unpaid.map((u: any) => ({ ...u, remaining: Number(u.total_price) - Number(u.paid) })) });
     } catch (e) { fail(req, res, e); }
   });
 }
