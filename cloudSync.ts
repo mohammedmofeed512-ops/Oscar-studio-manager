@@ -16,6 +16,7 @@ export const CLOUD_TABLES = [
   'login_streaks', 'user_badges', 'user_selected_badges',
   'admin_evaluations', 'company_feedback', 'app_settings',
   'equipment', 'wedding_bookings', 'wedding_crew', 'wedding_equipment', 'wedding_payments', 'wedding_archives', 'wedding_archive_items', 'wedding_archive_checks',
+  'academy_courses', 'academy_sections', 'academy_students', 'academy_payments', 'academy_costs',
 ];
 
 const URL_ = (process.env.SUPABASE_URL || '').replace(/\/$/, '');

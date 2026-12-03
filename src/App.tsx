@@ -36,6 +36,9 @@ const WeddingDetail = lazy(() => import('./pages/weddings/WeddingDetail'));
 const WeddingDeliveries = lazy(() => import('./pages/weddings/WeddingDeliveries'));
 const Equipment = lazy(() => import('./pages/Equipment'));
 const WeddingArchive = lazy(() => import('./pages/weddings/WeddingArchive'));
+const AcademyDashboard = lazy(() => import('./pages/academy/AcademyDashboard'));
+const AcademyCourses = lazy(() => import('./pages/academy/AcademyCourses'));
+const CourseDetail = lazy(() => import('./pages/academy/CourseDetail'));
 
 function PageLoader() {
   return (
@@ -99,6 +102,9 @@ function AppContent() {
           <Route path="/weddings/deliveries" element={<WeddingDeliveries />} />
           <Route path="/equipment" element={<Equipment />} />
           <Route path="/weddings/archive" element={<WeddingArchive />} />
+          <Route path="/academy" element={<AcademyDashboard />} />
+          <Route path="/academy/courses" element={<AcademyCourses />} />
+          <Route path="/academy/courses/:id" element={<CourseDetail />} />
         </Routes>
       </Suspense>
     </Layout>
