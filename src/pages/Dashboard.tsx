@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Briefcase, CheckCircle, Clock, DollarSign, Users, TrendingUp, MessageSquare, Target, Flame, Star, Crown, Trophy, ShieldCheck, Footprints, Zap, Heart, Sparkles, Sun, Coins, Gem, Rocket, Download, Upload, Database, RotateCcw, Trash2, Plus, X } from 'lucide-react';
+import { Briefcase, CheckCircle, Clock, DollarSign, Users, TrendingUp, MessageSquare, Target, Flame, Star, Crown, Trophy, ShieldCheck, Footprints, Zap, Heart, Sparkles, Sun, Coins, Gem, Rocket, Download, Upload, Database, RotateCcw, Trash2, Plus, X, Cloud, CloudOff, RefreshCw } from 'lucide-react';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useAuth } from '../context/AuthContext';
 import { getBadgeById } from '../lib/badges';
@@ -29,6 +29,9 @@ export default function Dashboard() {
   const [backups, setBackups] = useState<any[]>([]);
   const [backupsLoading, setBackupsLoading] = useState(false);
   const [backupLabel, setBackupLabel] = useState('');
+  const [cloud, setCloud] = useState<any>(null);
+  const [cloudSnaps, setCloudSnaps] = useState<any[]>([]);
+  const [cloudBusy, setCloudBusy] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -190,7 +193,37 @@ export default function Dashboard() {
     } catch { setToast({ message: 'حدث خطأ أثناء الحذف', type: 'error' }); }
   };
 
-  const openBackups = () => { setShowBackups(true); fetchBackups(); };
+  const fetchCloud = async () => {
+    try { setCloud(await (await fetch('/api/cloud/status')).json()); } catch { setCloud(null); }
+    try {
+      const r = await fetch('/api/cloud/snapshots');
+      const d = await r.json();
+      setCloudSnaps(Array.isArray(d) ? d : []);
+    } catch { setCloudSnaps([]); }
+  };
+
+  const handleCloudSync = async () => {
+    setCloudBusy(true);
+    try {
+      const r = await (await fetch('/api/cloud/sync-now', { method: 'POST' })).json();
+      setToast(r.ok ? { message: 'تم رفع البيانات إلى السحابة', type: 'success' } : { message: 'لا يوجد اتصال بالإنترنت، سيتم الرفع تلقائياً عند توفره', type: 'error' });
+      await fetchCloud();
+    } finally { setCloudBusy(false); }
+  };
+
+  const handleCloudRestore = async (id: number) => {
+    if (!window.confirm('تحذير: سيتم استبدال جميع البيانات الحالية بهذه النسخة من السحابة (تُحفظ نسخة محلية قبلها). هل أنت متأكد؟')) return;
+    setCloudBusy(true);
+    try {
+      const res = await fetch(`/api/cloud/restore/${id}`, { method: 'POST' });
+      if (!res.ok) throw new Error();
+      setToast({ message: 'تم الاسترداد من السحابة! سيتم تحديث الصفحة...', type: 'success' });
+      setTimeout(() => window.location.reload(), 2000);
+    } catch { setToast({ message: 'فشل الاسترداد من السحابة', type: 'error' }); }
+    finally { setCloudBusy(false); }
+  };
+
+  const openBackups = () => { setShowBackups(true); fetchBackups(); fetchCloud(); };
 
   const backupTypeLabel: Record<string, string> = {
     daily: 'يومية', weekly: 'أسبوعية', monthly: 'شهرية', yearly: 'سنوية', manual: 'يدوية'
@@ -240,6 +273,40 @@ export default function Dashboard() {
                   إنشاء نسخة الآن
                 </button>
               </div>
+            </div>
+            <div className="p-4 border-b">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  {cloud?.enabled && cloud?.online ? <Cloud className="w-5 h-5 text-green-600" /> : <CloudOff className="w-5 h-5 text-gray-400" />}
+                  <div>
+                    <div className="text-sm font-bold text-gray-900">النسخ السحابي (Supabase)</div>
+                    <div className="text-xs text-gray-500">
+                      {!cloud?.enabled ? 'غير مفعّل على هذا الجهاز'
+                        : cloud?.online ? `متصل — آخر رفع: ${cloud?.lastSyncAt ? new Date(cloud.lastSyncAt).toLocaleString('ar') : 'لا تغييرات جديدة'}`
+                        : 'لا يوجد إنترنت الآن — البيانات محفوظة محلياً وسترفع تلقائياً عند الاتصال'}
+                    </div>
+                  </div>
+                </div>
+                {cloud?.enabled && (
+                  <button onClick={handleCloudSync} disabled={cloudBusy} className="flex items-center gap-2 px-3 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-sm disabled:opacity-50">
+                    <RefreshCw className={`w-4 h-4 ${cloudBusy ? 'animate-spin' : ''}`} />
+                    رفع الآن
+                  </button>
+                )}
+              </div>
+              {cloudSnaps.length > 0 && (
+                <details className="mt-3">
+                  <summary className="text-xs text-indigo-700 cursor-pointer">النسخ المحفوظة في السحابة ({cloudSnaps.length})</summary>
+                  <div className="mt-2 space-y-1 max-h-40 overflow-y-auto">
+                    {cloudSnaps.map((c) => (
+                      <div key={c.id} className="flex items-center justify-between text-xs bg-gray-50 rounded px-2 py-1">
+                        <span>{new Date(c.created_at).toLocaleString('ar')} — {c.device} — {Math.round((c.size_bytes || 0) / 1024)}KB</span>
+                        <button onClick={() => handleCloudRestore(c.id)} disabled={cloudBusy} className="text-orange-600 hover:underline">استرداد</button>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
             </div>
             <div className="flex-1 overflow-y-auto p-4">
               {backupsLoading ? (

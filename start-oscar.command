@@ -1,0 +1,35 @@
+#!/bin/bash
+# Oscar Team Manager - local server launcher (macOS)
+# Double-click this file to start the app. Keep the window open while the team is working.
+cd "$(dirname "$0")"
+
+if ! command -v node >/dev/null 2>&1; then
+  for p in /opt/homebrew/bin /usr/local/bin "$HOME/.nvm/versions/node/"*/bin; do
+    [ -x "$p/node" ] && export PATH="$p:$PATH"
+  done
+fi
+if ! command -v node >/dev/null 2>&1; then
+  echo "Node.js غير مثبت. ثبّته من https://nodejs.org ثم أعد التشغيل."
+  read -r -p "اضغط Enter للإغلاق"
+  exit 1
+fi
+
+if [ ! -d node_modules ]; then
+  echo "تثبيت المكتبات لأول مرة (يحتاج إنترنت مرة واحدة)..."
+  npm install --no-audit --no-fund || { read -r -p "فشل التثبيت. اضغط Enter"; exit 1; }
+fi
+
+if [ ! -f dist/index.html ] || [ -n "$(find src index.html -newer dist/index.html 2>/dev/null | head -1)" ]; then
+  echo "تجهيز الواجهة..."
+  npm run build || { read -r -p "فشل التجهيز. اضغط Enter"; exit 1; }
+fi
+
+PORT="${PORT:-5050}"  # 5000 is used by AirPlay on macOS
+export PORT
+(sleep 4 && open "http://localhost:$PORT") &
+echo "=============================================="
+echo " Oscar Team Manager يعمل الآن"
+echo " على هذا الجهاز:  http://localhost:$PORT"
+echo " لا تغلق هذه النافذة أثناء العمل"
+echo "=============================================="
+npm start

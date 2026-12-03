@@ -1,12 +1,14 @@
+import 'dotenv/config';
 import express from 'express';
 import compression from 'compression';
 import { createServer as createViteServer } from 'vite';
-import pool, { getAll, getOne, run, rawQuery, withTransaction, initSchema } from './pgdb.js';
+import { getAll, getOne, run, rawQuery, withTransaction, initSchema, closeDb, dbKind } from './pgdb.js';
+import os from 'os';
+import { cloudStatus, syncNow, listCloudSnapshots, restoreFromCloud, startCloudSync } from './cloudSync.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import twilio from 'twilio';
 import cron from 'node-cron';
-import 'dotenv/config';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -87,10 +89,10 @@ async function cleanOldBackups(type: string) {
 }
 
 function setupBackupSchedule() {
-  cron.schedule('0 2 * * *', () => createBackup('daily'), { timezone: 'Africa/Cairo' });
-  cron.schedule('0 3 * * 0', () => createBackup('weekly'), { timezone: 'Africa/Cairo' });
-  cron.schedule('0 4 1 * *', () => createBackup('monthly'), { timezone: 'Africa/Cairo' });
-  cron.schedule('0 5 1 1 *', () => createBackup('yearly'), { timezone: 'Africa/Cairo' });
+  cron.schedule('0 2 * * *', () => createBackup('daily'), { timezone: process.env.TZ || 'Asia/Gaza' });
+  cron.schedule('0 3 * * 0', () => createBackup('weekly'), { timezone: process.env.TZ || 'Asia/Gaza' });
+  cron.schedule('0 4 1 * *', () => createBackup('monthly'), { timezone: process.env.TZ || 'Asia/Gaza' });
+  cron.schedule('0 5 1 1 *', () => createBackup('yearly'), { timezone: process.env.TZ || 'Asia/Gaza' });
   console.log('[Backup] Scheduled: daily 2AM, weekly Sun 3AM, monthly 1st 4AM, yearly Jan1 5AM');
 }
 
@@ -1492,6 +1494,22 @@ async function startServer() {
 
   // ============================================================
 
+  // --- Cloud backup (Supabase) ---
+  app.get('/api/cloud/status', (_req, res) => res.json(cloudStatus));
+  app.post('/api/cloud/sync-now', async (_req, res) => res.json(await syncNow()));
+  app.get('/api/cloud/snapshots', async (_req, res) => {
+    try { res.json(await listCloudSnapshots()); }
+    catch (e: any) { res.status(503).json({ error: 'لا يوجد اتصال بالسحابة', detail: e?.message }); }
+  });
+  app.post('/api/cloud/restore/:id', async (req, res) => {
+    try {
+      const id = req.params.id === 'latest' ? null : Number(req.params.id);
+      await createBackup('manual', 'قبل الاسترداد من السحابة');
+      await restoreFromCloud(id);
+      res.json({ success: true });
+    } catch (e: any) { logError(req.method, req.path, e); res.status(500).json({ error: 'فشل الاسترداد من السحابة', detail: e?.message }); }
+  });
+
   // --- Vite or Static ---
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
@@ -1508,15 +1526,22 @@ async function startServer() {
   }
 
   const server = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server running on http://localhost:${PORT}`);
+    console.log(`Server running on http://localhost:${PORT}  (database: ${dbKind})`);
+    for (const addrs of Object.values(os.networkInterfaces())) {
+      for (const a of addrs || []) {
+        if (a.family === 'IPv4' && !a.internal) console.log(`  Team link (same Wi-Fi): http://${a.address}:${PORT}`);
+      }
+    }
     setupBackupSchedule();
+    startCloudSync();
     createBackup('daily', 'نسخة تلقائية عند الإقلاع').catch(() => {});
   });
 
   const shutdown = () => {
     console.log('Shutting down gracefully...');
-    server.close(() => { console.log('Server closed.'); process.exit(0); });
-    setTimeout(() => process.exit(0), 5000);
+    server.close();
+    closeDb().catch(() => {}).finally(() => { console.log('Server closed.'); process.exit(0); });
+    setTimeout(() => process.exit(0), 8000);
   };
   process.on('SIGTERM', shutdown);
   process.on('SIGINT', shutdown);
