@@ -24,7 +24,10 @@ const initialForm = {
   category: 'general',
   date: new Date().toISOString().split('T')[0],
   project_id: '',
+  department: 'general',
 };
+
+const DEPARTMENT_LABELS: Record<string, string> = { general: 'عام / مشترك', weddings: 'الأفراح', academy: 'الأكاديمي', production: 'الإنتاج' };
 
 export default function Expenses() {
   const { user } = useAuth();
@@ -79,6 +82,7 @@ export default function Expenses() {
       category: expense.category || 'general',
       date: expense.date || new Date().toISOString().split('T')[0],
       project_id: expense.project_id ? String(expense.project_id) : '',
+      department: expense.department || expense.dept_effective || 'general',
     });
     setShowModal(true);
   };
@@ -93,6 +97,7 @@ export default function Expenses() {
         date: formData.date,
         project_id: formData.project_id ? parseInt(formData.project_id) : null,
         created_by: user || 'Admin',
+        department: formData.department,
       };
 
       if (editingId) {
@@ -128,7 +133,8 @@ export default function Expenses() {
     }
   };
 
-  const actualExpenses = expenses.filter(e => !INCOME_CATEGORIES.includes(e.category));
+  // reward payouts are cash movements of rewards already counted as expenses
+  const actualExpenses = expenses.filter(e => !INCOME_CATEGORIES.includes(e.category) && e.category !== 'مكافآت_مصروفة');
 
   const filteredExpenses = actualExpenses.filter(expense => {
     const matchesSearch = (expense.title || '').toLowerCase().includes(searchQuery.toLowerCase());
@@ -332,6 +338,19 @@ export default function Expenses() {
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">النشاط (لأي قسم يُحسب)</label>
+                <select
+                  value={(formData as any).department}
+                  onChange={(e) => setFormData({...formData, department: e.target.value} as any)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500"
+                >
+                  {Object.entries(DEPARTMENT_LABELS).map(([key, label]) => (
+                    <option key={key} value={key}>{label}</option>
+                  ))}
+                </select>
               </div>
 
               <div>

@@ -299,6 +299,7 @@ export default function Login() {
             {isLoading ? 'جاري التحقق...' : 'دخول'}
           </button>
         </form>
+        <a href="/install" className="block text-center text-sm text-indigo-600 underline mt-4">تثبيت البرنامج على الماك / الويندوز / الجوال</a>
       </div>
     </div>
   );

@@ -1,0 +1,109 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import QRCode from 'qrcode';
+import { Monitor, Laptop, Smartphone, Download, Copy, Check, Wifi } from 'lucide-react';
+
+// Public page: links + launchers for Mac, Windows, iPhone and Android
+export default function Install() {
+  const [info, setInfo] = useState<any>(null);
+  const [url, setUrl] = useState('');
+  const [qr, setQr] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    fetch('/api/network-info').then((r) => r.json()).then((d) => {
+      setInfo(d);
+      // if opened from another device, the address it used is already the right one
+      const here = window.location.origin;
+      const isLocal = /localhost|127\.0\.0\.1/.test(here);
+      setUrl(isLocal ? d.primary : here);
+    }).catch(() => setUrl(window.location.origin));
+  }, []);
+
+  useEffect(() => { if (url) QRCode.toDataURL(url, { width: 220, margin: 1 }).then(setQr).catch(() => setQr('')); }, [url]);
+
+  const copy = async () => { try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* ignore */ } };
+  const q = encodeURIComponent(url);
+  const card = 'bg-white rounded-xl border border-gray-200 shadow-sm p-5';
+  const ua = navigator.userAgent;
+  const device = /iPhone|iPad|iPod/.test(ua) ? 'ios' : /Android/.test(ua) ? 'android' : /Windows/.test(ua) ? 'windows' : /Mac/.test(ua) ? 'mac' : '';
+
+  return (
+    <div className="min-h-screen bg-gray-50 p-4 sm:p-8" dir="rtl">
+      <div className="max-w-4xl mx-auto space-y-5">
+        <div className="flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900">تثبيت برنامج أوسكار</h1>
+            <p className="text-sm text-gray-500">نسخة للماك، للويندوز، وللجوال. كلها تعمل على نفس البيانات من جهاز الاستوديو.</p>
+          </div>
+          <Link to="/" className="text-sm text-indigo-600 underline">دخول البرنامج</Link>
+        </div>
+
+        <div className={`${card} flex flex-col sm:flex-row gap-5 items-center`}>
+          {qr && <img src={qr} alt="QR" className="w-44 h-44 rounded-lg border border-gray-200 bg-white" />}
+          <div className="flex-1 space-y-3 w-full">
+            <div className="flex items-center gap-2 text-gray-700 font-bold"><Wifi className="w-5 h-5 text-indigo-600" />رابط البرنامج للفريق</div>
+            <div className="flex gap-2">
+              <input dir="ltr" value={url} onChange={(e) => setUrl(e.target.value)} className="flex-1 border border-gray-300 rounded-lg px-3 py-2 font-mono text-sm" />
+              <button onClick={copy} className="border border-gray-300 rounded-lg px-3">{copied ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}</button>
+            </div>
+            {info && info.urls.length > 1 && (
+              <div className="flex flex-wrap gap-2 text-xs">{info.urls.map((u: string) => <button key={u} dir="ltr" onClick={() => setUrl(u)} className={`px-2 py-1 rounded border ${u === url ? 'border-indigo-500 text-indigo-700' : 'border-gray-300 text-gray-600'}`}>{u}</button>)}</div>
+            )}
+            {info?.bonjour && <p className="text-xs text-gray-500">رابط بديل لا يتغير إذا تغيّر عنوان الماك: <span dir="ltr" className="font-mono">{info.bonjour}</span> (يعمل على الماك والآيفون، وغالباً على ويندوز 10/11)</p>}
+            <p className="text-xs text-gray-500">امسح الرمز بكاميرا الجوال وأنت على نفس شبكة الواي فاي في الاستوديو.</p>
+          </div>
+        </div>
+
+        <div className="grid sm:grid-cols-2 gap-4">
+          <div className={`${card} ${device === 'mac' ? 'ring-2 ring-indigo-400' : ''}`}>
+            <h2 className="font-bold text-gray-900 flex items-center gap-2 mb-2"><Laptop className="w-5 h-5" />نسخة الماك</h2>
+            <a href={`/download/oscar-mac.command?url=${q}`} className="inline-flex items-center gap-2 bg-indigo-600 text-white rounded-lg px-4 py-2 text-sm"><Download className="w-4 h-4" />تحميل Oscar-Mac</a>
+            <ol className="text-sm text-gray-600 mt-3 space-y-1 list-decimal pr-5">
+              <li>انقل الملف إلى سطح المكتب أو مجلد التطبيقات.</li>
+              <li>أول مرة فقط: افتح Terminal واكتب <code dir="ltr" className="bg-gray-100 px-1 rounded">chmod +x ~/Downloads/Oscar-Mac.command</code> ثم كليك يمين على الملف ← فتح.</li>
+              <li>بعدها يكفي دبل كليك، ويفتح البرنامج بنافذة مستقلة.</li>
+            </ol>
+            <p className="text-xs text-gray-400 mt-2">أو من Chrome: القائمة ⋮ ← حفظ ومشاركة ← تثبيت الصفحة كتطبيق.</p>
+          </div>
+
+          <div className={`${card} ${device === 'windows' ? 'ring-2 ring-indigo-400' : ''}`}>
+            <h2 className="font-bold text-gray-900 flex items-center gap-2 mb-2"><Monitor className="w-5 h-5" />نسخة الويندوز</h2>
+            <a href={`/download/oscar-windows.cmd?url=${q}`} className="inline-flex items-center gap-2 bg-indigo-600 text-white rounded-lg px-4 py-2 text-sm"><Download className="w-4 h-4" />تحميل Oscar-Windows</a>
+            <ol className="text-sm text-gray-600 mt-3 space-y-1 list-decimal pr-5">
+              <li>انقل الملف إلى سطح المكتب.</li>
+              <li>دبل كليك عليه. إذا ظهرت رسالة Windows protected your PC اضغط More info ← Run anyway (مرة واحدة).</li>
+              <li>يفتح البرنامج بنافذة مستقلة عبر Edge.</li>
+            </ol>
+            <p className="text-xs text-gray-400 mt-2">أو من Edge: القائمة … ← التطبيقات ← تثبيت هذا الموقع كتطبيق.</p>
+          </div>
+
+          <div className={`${card} ${device === 'ios' ? 'ring-2 ring-indigo-400' : ''}`}>
+            <h2 className="font-bold text-gray-900 flex items-center gap-2 mb-2"><Smartphone className="w-5 h-5" />آيفون / آيباد</h2>
+            <ol className="text-sm text-gray-600 space-y-1 list-decimal pr-5">
+              <li>افتح الرابط في Safari (امسح رمز QR بالكاميرا).</li>
+              <li>اضغط زر المشاركة ⬆︎ ثم «إضافة إلى الشاشة الرئيسية».</li>
+              <li>تظهر أيقونة أوسكار وتفتح كتطبيق بملء الشاشة.</li>
+            </ol>
+          </div>
+
+          <div className={`${card} ${device === 'android' ? 'ring-2 ring-indigo-400' : ''}`}>
+            <h2 className="font-bold text-gray-900 flex items-center gap-2 mb-2"><Smartphone className="w-5 h-5" />أندرويد</h2>
+            <ol className="text-sm text-gray-600 space-y-1 list-decimal pr-5">
+              <li>افتح الرابط في Chrome.</li>
+              <li>القائمة ⋮ ← «إضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق».</li>
+              <li>تظهر أيقونة أوسكار بين تطبيقاتك.</li>
+            </ol>
+          </div>
+        </div>
+
+        <div className={`${card} text-sm text-gray-600 space-y-1`}>
+          <div className="font-bold text-gray-800">ملاحظات</div>
+          <p>• كل النسخ تحتاج أن يكون ماك الاستوديو شغّالاً وعليه start-oscar، وأن يكون الجهاز على نفس شبكة الواي فاي.</p>
+          <p>• البيانات واحدة للجميع؛ أي تعديل من الجوال يظهر فوراً على الماك والويندوز.</p>
+          <p>• للدخول من خارج الاستوديو (من البيت مثلاً) نحتاج نفقاً آمناً مثل Cloudflare Tunnel، ونقدر نضيفه لاحقاً.</p>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -5,6 +5,7 @@ import LoadingSpinner from '@/components/LoadingSpinner';
 import { AccountForm, StatsForm, useProductionMeta } from '@/components/production/AccountForms';
 import { api, money } from '@/lib/weddings';
 import { ACCOUNT_STATUS, fmtNum, thisMonth, shiftMonth, monthLabel } from '@/lib/production';
+import DepartmentFinance from '@/components/DepartmentFinance';
 
 const RESULT_KEYS = ['reach', 'views', 'engagement', 'contacts', 'followers_gain'];
 const CONTENT_KEYS = ['posts', 'reels', 'ads'];
@@ -41,6 +42,7 @@ export default function ProductionDashboard() {
     <div className="space-y-5" dir="rtl">
       {statsFor && <StatsForm account={statsFor} month={month} onClose={() => setStatsFor(null)} onSaved={() => { setStatsFor(null); load(); }} />}
       {accForm && <AccountForm initial={accForm} onClose={() => setAccForm(null)} onSaved={() => { setAccForm(null); load(); }} />}
+      <DepartmentFinance dept="production" />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>

@@ -2,12 +2,14 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Briefcase, CheckCircle, Clock, DollarSign, Users, TrendingUp, MessageSquare, Target, Flame, Star, Crown, Trophy, ShieldCheck, Footprints, Zap, Heart, Sparkles, Sun, Coins, Gem, Rocket, Download, Upload, Database, RotateCcw, Trash2, Plus, X, Cloud, CloudOff, RefreshCw } from 'lucide-react';
 import LoadingSpinner from '../components/LoadingSpinner';
+import DepartmentFinance from '../components/DepartmentFinance';
 import { useAuth } from '../context/AuthContext';
 import { getBadgeById } from '../lib/badges';
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { userId } = useAuth();
+  const { userId, role } = useAuth();
+  const isAdmin = role === 'admin' || role === 'partner';
   const [loading, setLoading] = useState(true);
   const [streakData, setStreakData] = useState<{ streak_count: number; history: any[] }>({ streak_count: 0, history: [] });
   const [stats, setStats] = useState({
@@ -244,6 +246,7 @@ export default function Dashboard() {
           <button className="mr-3 font-bold" onClick={() => setToast(null)}>×</button>
         </div>
       )}
+      {isAdmin && <DepartmentFinance />}
 
       {showBackups && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={(e) => { if (e.target === e.currentTarget) setShowBackups(false); }}>
@@ -398,7 +401,7 @@ export default function Dashboard() {
           color="green"
         />
         <StatCard
-          title="إجمالي الإيرادات"
+          title="قيمة عقود المشاريع"
           value={`${stats.totalRevenue.toLocaleString()} ₪`}
           icon={DollarSign}
           color="indigo"

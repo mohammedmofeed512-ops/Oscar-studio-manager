@@ -32,7 +32,8 @@ import {
   HardDrive,
   BookOpen,
   PlayCircle,
-  BarChart3
+  BarChart3,
+  Download,
 } from 'lucide-react';
 
 import Notifications from '@/components/Notifications';
@@ -99,6 +100,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     ...(growthChildren.length > 0 ? [{ name: 'النمو', icon: TrendingUp, children: growthChildren }] : []),
     ...(sec.tasbeeh ? [{ name: 'المسبحة', href: '/tasbeeh', icon: Heart }] : []),
     { name: 'الملف الشخصي', href: '/profile', icon: User },
+    { name: 'تثبيت البرنامج', href: '/install', icon: Download },
   ];
 
   const weddingChildren: NavigationItem[] = [
@@ -116,6 +118,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     ...(sec.team ? [{ name: 'الفريق', href: '/team', icon: Users }] : []),
     ...(growthChildren.length > 0 ? [{ name: 'النمو', icon: TrendingUp, children: growthChildren }] : []),
     { name: 'الملف الشخصي', href: '/profile', icon: User },
+    { name: 'تثبيت البرنامج', href: '/install', icon: Download },
   ];
 
   const academyChildren: NavigationItem[] = [
@@ -130,6 +133,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     ...(sec.team ? [{ name: 'الفريق', href: '/team', icon: Users }] : []),
     ...(growthChildren.length > 0 ? [{ name: 'النمو', icon: TrendingUp, children: growthChildren }] : []),
     { name: 'الملف الشخصي', href: '/profile', icon: User },
+    { name: 'تثبيت البرنامج', href: '/install', icon: Download },
   ];
 
   const productionDeptChildren: NavigationItem[] = [
@@ -143,6 +147,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     ...(sec.partners ? [{ name: 'الشركاء', href: '/partners', icon: Handshake }] : []),
     ...(growthChildren.length > 0 ? [{ name: 'النمو', icon: TrendingUp, children: growthChildren }] : []),
     { name: 'الملف الشخصي', href: '/profile', icon: User },
+    { name: 'تثبيت البرنامج', href: '/install', icon: Download },
   ];
 
   const allNavigation: NavigationItem[] = [
@@ -158,12 +163,14 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { name: 'لوحتي', href: '/team-dashboard', icon: LayoutDashboard },
     { name: 'المسبحة', href: '/tasbeeh', icon: Heart },
     { name: 'الملف الشخصي', href: '/profile', icon: User },
+    { name: 'تثبيت البرنامج', href: '/install', icon: Download },
   ];
 
   const traineeNavigation = [
     { name: 'الواجهة', href: '/team-dashboard', icon: LayoutDashboard },
     { name: 'المسبحة', href: '/tasbeeh', icon: Heart },
     { name: 'الملف الشخصي', href: '/profile', icon: User },
+    { name: 'تثبيت البرنامج', href: '/install', icon: Download },
   ];
 
   const partnerNavigation = [

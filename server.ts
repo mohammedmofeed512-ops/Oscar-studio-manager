@@ -7,6 +7,8 @@ import os from 'os';
 import { registerWeddingRoutes, initWeddingsSchema } from './weddings.js';
 import { registerAcademyRoutes, initAcademySchema } from './academy.js';
 import { registerProductionRoutes, initProductionSchema } from './production.js';
+import { registerFinanceRoutes, initFinanceSchema, DEPT_SQL } from './finance.js';
+import { registerInstallRoutes } from './install.js';
 import { cloudStatus, syncNow, listCloudSnapshots, restoreFromCloud, startCloudSync } from './cloudSync.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -173,6 +175,7 @@ async function startServer() {
   await initWeddingsSchema((sql) => rawQuery(sql));
   await initAcademySchema((sql) => rawQuery(sql));
   await initProductionSchema((sql) => rawQuery(sql));
+  await initFinanceSchema((sql) => rawQuery(sql));
   const app = express();
   const PORT = parseInt(process.env.PORT || '5000', 10);
   app.use(compression());
@@ -953,6 +956,10 @@ async function startServer() {
         await client.query('UPDATE sponsored_ads SET assigned_to = NULL WHERE assigned_to = $1', [id]);
         await client.query('UPDATE sponsored_ads SET supervisor_id = NULL WHERE supervisor_id = $1', [id]);
         await client.query('DELETE FROM notifications WHERE source_id = $1', [id]);
+        // weddings / production links to this member
+        await client.query(`DELETE FROM expenses WHERE created_by = 'نظام الأفراح' AND title ~ ('طاقم:(' || (SELECT COALESCE(string_agg(id::text, '|'), '0') FROM wedding_crew WHERE member_id = $1) || ')\\]')`, [id]);
+        await client.query('DELETE FROM wedding_crew WHERE member_id = $1', [id]);
+        await client.query('UPDATE prod_jobs SET assignee_id = NULL WHERE assignee_id = $1', [id]);
         const result = await client.query('DELETE FROM team WHERE id = $1', [id]);
         if (result.rowCount === 0) throw new Error('Member not found');
       });
@@ -966,7 +973,7 @@ async function startServer() {
   // --- Expenses ---
   app.get('/api/expenses', async (req, res) => {
     try {
-      const expenses = await getAll('SELECT * FROM expenses ORDER BY date DESC');
+      const expenses = await getAll(`SELECT e.*, ${DEPT_SQL} AS dept_effective FROM expenses e ORDER BY e.date DESC`);
       res.json(expenses);
     } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
@@ -1010,18 +1017,18 @@ async function startServer() {
 
   app.post('/api/expenses', async (req, res) => {
     try {
-      const { title, amount, category, date, project_id, created_by } = req.body;
-      const result = await run('INSERT INTO expenses (title, amount, category, date, project_id, created_by) VALUES (?, ?, ?, ?, ?, ?)',
-        [title, amount, category, date, project_id || null, created_by]);
+      const { title, amount, category, date, project_id, created_by, department } = req.body;
+      const result = await run('INSERT INTO expenses (title, amount, category, date, project_id, created_by, department) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [title, amount, category, date, project_id || null, created_by, department || null]);
       res.json({ id: result.id });
     } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
   app.put('/api/expenses/:id', async (req, res) => {
     try {
-      const { title, amount, category, date, project_id } = req.body;
-      await run('UPDATE expenses SET title = ?, amount = ?, category = ?, date = ?, project_id = ? WHERE id = ?',
-        [title, amount, category, date, project_id || null, req.params.id]);
+      const { title, amount, category, date, project_id, department } = req.body;
+      await run('UPDATE expenses SET title = ?, amount = ?, category = ?, date = ?, project_id = ?, department = COALESCE(?, department) WHERE id = ?',
+        [title, amount, category, date, project_id || null, department || null, req.params.id]);
       res.json({ success: true });
     } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
@@ -1059,7 +1066,8 @@ async function startServer() {
       const pieceworkPaidRevenue = pieceworkRow?.total || 0;
       const dynamicRevenue = fixedRevenue + pieceworkPaidRevenue;
       const revenue = Math.max(Number(incomeFromRecords), Number(dynamicRevenue));
-      const expensesRow = await getOne("SELECT SUM(amount) as total FROM expenses WHERE date LIKE ? AND category NOT IN ('إيرادات_مشروع', 'إيرادات_مهمة')", [`${month}%`]);
+      // 'مكافآت_مصروفة' is the payout of a reward already booked as 'مكافآت' — not a second expense
+      const expensesRow = await getOne("SELECT SUM(amount) as total FROM expenses WHERE date LIKE ? AND category NOT IN ('إيرادات_مشروع', 'إيرادات_مهمة', 'مكافآت_مصروفة')", [`${month}%`]);
       const expenses = expensesRow?.total || 0;
       res.json({ revenue, expenses, profit: revenue - Number(expenses) });
     } catch (e) { res.status(500).json({ error: 'Failed to fetch stats' }); }
@@ -1076,7 +1084,7 @@ async function startServer() {
     try {
       const allExpenses = await getAll('SELECT * FROM expenses WHERE date LIKE ? ORDER BY date ASC', [`${month}%`]);
       const incomeRecords = allExpenses.filter((e: any) => e.category === 'إيرادات_مشروع' || e.category === 'إيرادات_مهمة');
-      const expenseRecords = allExpenses.filter((e: any) => e.category !== 'إيرادات_مشروع' && e.category !== 'إيرادات_مهمة');
+      const expenseRecords = allExpenses.filter((e: any) => e.category !== 'إيرادات_مشروع' && e.category !== 'إيرادات_مهمة' && e.category !== 'مكافآت_مصروفة');
       const categoryLabels: Record<string, string> = {
         general: 'نثريات عامة', equipment: 'معدات', rent: 'إيجار', salaries: 'رواتب',
         marketing: 'تسويق', maintenance: 'صيانة', hospitality: 'ضيافة',
@@ -1517,6 +1525,8 @@ async function startServer() {
   registerWeddingRoutes(app, logError);
   registerAcademyRoutes(app, logError);
   registerProductionRoutes(app, logError);
+  registerFinanceRoutes(app, logError);
+  registerInstallRoutes(app, PORT);
 
   // --- Personal appearance (design style per user) ---
   app.get('/api/team/:id/appearance', async (req, res) => {

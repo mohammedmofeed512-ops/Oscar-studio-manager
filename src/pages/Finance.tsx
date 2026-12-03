@@ -44,7 +44,7 @@ export default function Finance() {
       const allExpenses = await expensesRes.json();
       const monthExpenses = allExpenses.filter((e: any) => e.date && e.date.startsWith(month));
       setIncomeRecords(monthExpenses.filter((e: any) => e.category === 'إيرادات_مشروع' || e.category === 'إيرادات_مهمة'));
-      setExpenseRecords(monthExpenses.filter((e: any) => e.category !== 'إيرادات_مشروع' && e.category !== 'إيرادات_مهمة'));
+      setExpenseRecords(monthExpenses.filter((e: any) => e.category !== 'إيرادات_مشروع' && e.category !== 'إيرادات_مهمة' && e.category !== 'مكافآت_مصروفة'));
     } catch (error) {
       console.error('Error fetching stats:', error);
       setToast({ message: 'حدث خطأ في تحميل البيانات المالية', type: 'error' });

@@ -4,6 +4,7 @@ import { CalendarDays, AlertTriangle, Truck, MemoryStick, Wallet, Plus, Users, C
 import LoadingSpinner from '@/components/LoadingSpinner';
 import BookingForm from '@/components/weddings/BookingForm';
 import { STATUSES, SEGMENTS, CREW_ROLES, CARD_STATES, DELIVERY_FLAGS, api, fmtDate, money, daysBetween, gb, estRange } from '@/lib/weddings';
+import DepartmentFinance from '@/components/DepartmentFinance';
 
 export default function WeddingsDashboard() {
   const navigate = useNavigate();
@@ -18,6 +19,7 @@ export default function WeddingsDashboard() {
   return (
     <div className="space-y-5" dir="rtl">
       {adding && <BookingForm onClose={() => setAdding(false)} onSaved={(id) => navigate(`/weddings/bookings/${id}`)} />}
+      <DepartmentFinance dept="weddings" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">أوسكار الأفراح</h1>

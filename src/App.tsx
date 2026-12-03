@@ -19,6 +19,7 @@ const Trainees = lazy(() => import('./pages/Trainees'));
 const Management = lazy(() => import('./pages/Management'));
 const Finance = lazy(() => import('./pages/Finance'));
 const ProjectDetails = lazy(() => import('./pages/ProjectDetails'));
+const Install = lazy(() => import('./pages/Install'));
 const Login = lazy(() => import('./pages/Login'));
 const FinancialGoal = lazy(() => import('./pages/FinancialGoal'));
 const FinancialHistory = lazy(() => import('./pages/FinancialHistory'));
@@ -71,6 +72,9 @@ function PageLoader() {
 function AppContent() {
   const location = useLocation();
   const isLoginPage = location.pathname === '/login';
+  if (location.pathname === '/install') {
+    return (<Suspense fallback={<PageLoader />}><Install /></Suspense>);
+  }
 
   if (isLoginPage) {
     return (
