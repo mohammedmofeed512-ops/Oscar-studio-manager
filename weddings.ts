@@ -1,0 +1,428 @@
+// Oscar Weddings department (أوسكار الأفراح) + shared equipment & storage
+// Bookings, coverage crew, equipment/memory-card assignment with conflict checks,
+// payments (linked to finance) and delivery deadlines (5 days target, 7 days max).
+import type { Express } from 'express';
+import { getAll, getOne, run, rawQuery } from './pgdb.js';
+
+export const DELIVERY_TARGET_DAYS = 5;
+export const DELIVERY_MAX_DAYS = 7;
+
+export const SEGMENTS: Record<string, string> = {
+  zaffa: 'زفة', hafla: 'حفلة', hall: 'صالة', outdoor: 'جلسة تصوير خارجية',
+};
+export const EQUIPMENT_KINDS: Record<string, { label: string; prefix: string }> = {
+  camera: { label: 'كاميرا', prefix: 'CAM' },
+  memory: { label: 'كرت ميموري', prefix: 'MC' },
+  hard: { label: 'هارد', prefix: 'HDD' },
+  laptop: { label: 'لابتوب / جهاز', prefix: 'LAP' },
+};
+// Memory card cycle inside one booking
+export const CARD_STATES = ['assigned', 'used', 'offloaded', 'backed_up', 'formatted'];
+const ACTIVE = `status NOT IN ('cancelled')`;
+
+export async function initWeddingsSchema(q: (sql: string) => Promise<any>) {
+  await q(`ALTER TABLE team ADD COLUMN IF NOT EXISTS department TEXT DEFAULT 'general'`);
+  await q(`
+    CREATE TABLE IF NOT EXISTS equipment (
+      id SERIAL PRIMARY KEY,
+      kind TEXT NOT NULL,
+      code TEXT NOT NULL UNIQUE,
+      name TEXT,
+      model TEXT,
+      capacity_gb INTEGER,
+      status TEXT DEFAULT 'active',
+      notes TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE IF NOT EXISTS wedding_bookings (
+      id SERIAL PRIMARY KEY,
+      groom_name TEXT NOT NULL,
+      phone TEXT,
+      event_date TEXT NOT NULL,
+      start_time TEXT,
+      end_time TEXT,
+      venue TEXT,
+      segments TEXT DEFAULT '[]',
+      package_notes TEXT,
+      total_price REAL DEFAULT 0,
+      status TEXT DEFAULT 'tentative',
+      delivery_due TEXT,
+      delivered_at TEXT,
+      notes TEXT,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE IF NOT EXISTS wedding_crew (
+      id SERIAL PRIMARY KEY,
+      booking_id INTEGER NOT NULL,
+      member_id INTEGER NOT NULL,
+      role TEXT DEFAULT 'photo',
+      pay_type TEXT DEFAULT 'piece',
+      pay_amount REAL DEFAULT 0,
+      notes TEXT
+    );
+    CREATE TABLE IF NOT EXISTS wedding_equipment (
+      id SERIAL PRIMARY KEY,
+      booking_id INTEGER NOT NULL,
+      equipment_id INTEGER NOT NULL,
+      card_state TEXT DEFAULT 'assigned',
+      notes TEXT
+    );
+    CREATE TABLE IF NOT EXISTS wedding_payments (
+      id SERIAL PRIMARY KEY,
+      booking_id INTEGER NOT NULL,
+      amount REAL NOT NULL,
+      kind TEXT DEFAULT 'installment',
+      date TEXT NOT NULL,
+      note TEXT
+    );
+  `);
+}
+
+const addDays = (d: string, n: number) => {
+  const t = new Date(d + 'T12:00:00Z');
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
+};
+const today = () => new Date().toLocaleDateString('en-CA'); // local YYYY-MM-DD
+
+function overlaps(a: any, b: any) {
+  if (a.event_date !== b.event_date) return false;
+  if (!a.start_time || !a.end_time || !b.start_time || !b.end_time) return true; // same day, no times -> treat as clash
+  return a.start_time < b.end_time && b.start_time < a.end_time;
+}
+
+async function paidTotal(bookingId: number) {
+  const r = await getOne('SELECT COALESCE(SUM(amount),0) AS s FROM wedding_payments WHERE booking_id = ?', [bookingId]);
+  return Number(r?.s || 0);
+}
+
+// Clashes for one booking: same crew member / same equipment on an overlapping booking,
+// and memory cards still holding another wedding's footage (not formatted yet).
+async function conflictsFor(booking: any) {
+  const others = await getAll(`SELECT * FROM wedding_bookings WHERE id <> ? AND event_date = ? AND ${ACTIVE}`, [booking.id, booking.event_date]);
+  const clashing = others.filter((o: any) => overlaps(booking, o));
+  const out: any[] = [];
+  if (clashing.length) {
+    const ids = clashing.map((o: any) => o.id);
+    const crew = await getAll(`
+      SELECT c.member_id, c.booking_id, t.name FROM wedding_crew c JOIN team t ON t.id = c.member_id
+      WHERE c.booking_id = ANY(?::int[]) AND c.member_id IN (SELECT member_id FROM wedding_crew WHERE booking_id = ?)`, [ids, booking.id]);
+    for (const c of crew) {
+      const o = clashing.find((x: any) => x.id === c.booking_id);
+      out.push({ type: 'crew', member_id: c.member_id, message: `${c.name} محجوز أيضاً في فرح ${o.groom_name} بنفس الوقت` });
+    }
+    const eq = await getAll(`
+      SELECT we.equipment_id, we.booking_id, e.code FROM wedding_equipment we JOIN equipment e ON e.id = we.equipment_id
+      WHERE we.booking_id = ANY(?::int[]) AND we.equipment_id IN (SELECT equipment_id FROM wedding_equipment WHERE booking_id = ?)`, [ids, booking.id]);
+    for (const e of eq) {
+      const o = clashing.find((x: any) => x.id === e.booking_id);
+      out.push({ type: 'equipment', equipment_id: e.equipment_id, message: `${e.code} محجوز أيضاً في فرح ${o.groom_name} بنفس الوقت` });
+    }
+  }
+  const cards = await getAll(`
+    SELECT we.equipment_id, e.code, b.groom_name, we.card_state FROM wedding_equipment we
+    JOIN equipment e ON e.id = we.equipment_id JOIN wedding_bookings b ON b.id = we.booking_id
+    WHERE e.kind = 'memory' AND we.booking_id <> ? AND we.card_state <> 'formatted' AND b.${ACTIVE}
+      AND b.event_date < ? AND we.equipment_id IN (SELECT equipment_id FROM wedding_equipment WHERE booking_id = ?)`,
+    [booking.id, booking.event_date, booking.id]);
+  for (const c of cards) {
+    out.push({ type: 'card', equipment_id: c.equipment_id, message: `الكرت ${c.code} ما زال يحمل مادة فرح ${c.groom_name} ولم يُفرمت بعد` });
+  }
+  return out;
+}
+
+function decorate(b: any, paid: number) {
+  const due = b.delivery_due || addDays(b.event_date, DELIVERY_TARGET_DAYS);
+  const max = addDays(b.event_date, DELIVERY_MAX_DAYS);
+  const t = today();
+  const open = !['delivered', 'cancelled', 'tentative'].includes(b.status) && b.event_date <= t;
+  return {
+    ...b,
+    segments: (() => { try { return JSON.parse(b.segments || '[]'); } catch { return []; } })(),
+    delivery_due: due,
+    delivery_max: max,
+    paid,
+    remaining: Math.max(0, Number(b.total_price || 0) - paid),
+    delivery_flag: !open ? null : t > max ? 'overdue' : t > due ? 'late' : 'ok',
+  };
+}
+
+async function syncCrewCost(bookingId: number) {
+  // Piece-work crew pay is booked as an expense once the wedding has been shot
+  const b = await getOne('SELECT * FROM wedding_bookings WHERE id = ?', [bookingId]);
+  if (!b) return;
+  const shot = ['shot', 'editing', 'ready', 'delivered'].includes(b.status);
+  const crew = await getAll(`SELECT c.*, t.name FROM wedding_crew c JOIN team t ON t.id = c.member_id WHERE c.booking_id = ?`, [bookingId]);
+  for (const c of crew) {
+    const tag = `[فرح:${bookingId} طاقم:${c.id}]`;
+    await run(`DELETE FROM expenses WHERE title LIKE ?`, [`%${tag}`]);
+    if (shot && c.pay_type === 'piece' && Number(c.pay_amount) > 0) {
+      await run('INSERT INTO expenses (title, amount, category, date, created_by) VALUES (?, ?, ?, ?, ?)',
+        [`تغطية فرح ${b.groom_name} — ${c.name} ${tag}`, c.pay_amount, 'تكلفة_مهمة', b.event_date, 'نظام الأفراح']);
+    }
+  }
+}
+
+export function registerWeddingRoutes(app: Express, logError: (m: string, p: string, e: any) => void) {
+  const fail = (req: any, res: any, e: any) => { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); };
+
+  // ---------------- Equipment & storage ----------------
+  app.get('/api/equipment', async (req, res) => {
+    try {
+      const rows = await getAll(`SELECT * FROM equipment ORDER BY kind, code`);
+      // where each memory card currently is (latest booking not formatted)
+      const cards = await getAll(`
+        SELECT DISTINCT ON (we.equipment_id) we.equipment_id, we.card_state, b.id AS booking_id, b.groom_name, b.event_date
+        FROM wedding_equipment we JOIN wedding_bookings b ON b.id = we.booking_id
+        WHERE b.status <> 'cancelled' ORDER BY we.equipment_id, b.event_date DESC`);
+      const byId = new Map(cards.map((c: any) => [c.equipment_id, c]));
+      res.json(rows.map((r: any) => ({ ...r, last_use: byId.get(r.id) || null })));
+    } catch (e) { fail(req, res, e); }
+  });
+
+  app.get('/api/equipment/next-code/:kind', async (req, res) => {
+    try {
+      const k = EQUIPMENT_KINDS[req.params.kind];
+      if (!k) return res.status(400).json({ error: 'نوع غير معروف' });
+      const rows = await getAll(`SELECT code FROM equipment WHERE code LIKE ?`, [`${k.prefix}-%`]);
+      const max = rows.reduce((m: number, r: any) => Math.max(m, parseInt(String(r.code).split('-')[1]) || 0), 0);
+      res.json({ code: `${k.prefix}-${String(max + 1).padStart(2, '0')}` });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  app.post('/api/equipment', async (req, res) => {
+    try {
+      const { kind, code, name, model, capacity_gb, status, notes } = req.body;
+      if (!EQUIPMENT_KINDS[kind] || !code) return res.status(400).json({ error: 'النوع والرمز مطلوبان' });
+      const exists = await getOne('SELECT id FROM equipment WHERE code = ?', [code.trim()]);
+      if (exists) return res.status(409).json({ error: 'هذا الرمز مستخدم لقطعة أخرى' });
+      const r = await run('INSERT INTO equipment (kind, code, name, model, capacity_gb, status, notes) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [kind, code.trim(), name || null, model || null, capacity_gb || null, status || 'active', notes || null]);
+      res.json({ id: r.id });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  app.put('/api/equipment/:id', async (req, res) => {
+    try {
+      const { kind, code, name, model, capacity_gb, status, notes } = req.body;
+      const dup = await getOne('SELECT id FROM equipment WHERE code = ? AND id <> ?', [code?.trim(), Number(req.params.id)]);
+      if (dup) return res.status(409).json({ error: 'هذا الرمز مستخدم لقطعة أخرى' });
+      await run('UPDATE equipment SET kind = ?, code = ?, name = ?, model = ?, capacity_gb = ?, status = ?, notes = ? WHERE id = ?',
+        [kind, code?.trim(), name || null, model || null, capacity_gb || null, status || 'active', notes || null, Number(req.params.id)]);
+      res.json({ success: true });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  app.delete('/api/equipment/:id', async (req, res) => {
+    try {
+      const used = await getOne('SELECT COUNT(*) AS n FROM wedding_equipment WHERE equipment_id = ?', [Number(req.params.id)]);
+      if (Number(used?.n) > 0) return res.status(409).json({ error: 'القطعة مستخدمة في حجوزات سابقة — غيّر حالتها إلى "خارج الخدمة" بدل الحذف' });
+      await run('DELETE FROM equipment WHERE id = ?', [Number(req.params.id)]);
+      res.json({ success: true });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  // ---------------- Bookings ----------------
+  app.get('/api/weddings', async (req, res) => {
+    try {
+      const { from, to } = req.query as any;
+      const rows = await getAll(
+        `SELECT b.*, (SELECT COALESCE(SUM(amount),0) FROM wedding_payments p WHERE p.booking_id = b.id) AS paid_sum,
+           (SELECT COUNT(*) FROM wedding_crew c WHERE c.booking_id = b.id) AS crew_count
+         FROM wedding_bookings b WHERE (? = '' OR b.event_date >= ?) AND (? = '' OR b.event_date <= ?)
+         ORDER BY b.event_date, b.start_time NULLS LAST`,
+        [from || '', from || '', to || '', to || '']);
+      res.json(rows.map((b: any) => decorate(b, Number(b.paid_sum))));
+    } catch (e) { fail(req, res, e); }
+  });
+
+  app.get('/api/weddings/:id', async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const b = await getOne('SELECT * FROM wedding_bookings WHERE id = ?', [id]);
+      if (!b) return res.status(404).json({ error: 'غير موجود' });
+      const [crew, equipment, payments] = await Promise.all([
+        getAll(`SELECT c.*, t.name, t.contract_type, t.department FROM wedding_crew c JOIN team t ON t.id = c.member_id WHERE c.booking_id = ? ORDER BY c.id`, [id]),
+        getAll(`SELECT we.*, e.kind, e.code, e.name, e.model, e.capacity_gb FROM wedding_equipment we JOIN equipment e ON e.id = we.equipment_id WHERE we.booking_id = ? ORDER BY e.kind, e.code`, [id]),
+        getAll(`SELECT * FROM wedding_payments WHERE booking_id = ? ORDER BY date, id`, [id]),
+      ]);
+      res.json({ ...decorate(b, await paidTotal(id)), crew, equipment, payments, conflicts: await conflictsFor(b) });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  const bookingFields = (body: any) => [
+    body.groom_name, body.phone || null, body.event_date, body.start_time || null, body.end_time || null,
+    body.venue || null, JSON.stringify(Array.isArray(body.segments) ? body.segments.filter((s: string) => SEGMENTS[s]) : []),
+    body.package_notes || null, Number(body.total_price) || 0, body.delivery_due || null, body.notes || null,
+  ];
+
+  app.post('/api/weddings', async (req, res) => {
+    try {
+      if (!req.body.groom_name || !req.body.event_date) return res.status(400).json({ error: 'اسم العريس وتاريخ الفرح مطلوبان' });
+      const r = await run(`INSERT INTO wedding_bookings (groom_name, phone, event_date, start_time, end_time, venue, segments, package_notes, total_price, delivery_due, notes, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [...bookingFields(req.body), req.body.status || 'tentative']);
+      res.json({ id: r.id });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  app.put('/api/weddings/:id', async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      await run(`UPDATE wedding_bookings SET groom_name = ?, phone = ?, event_date = ?, start_time = ?, end_time = ?, venue = ?, segments = ?,
+        package_notes = ?, total_price = ?, delivery_due = ?, notes = ? WHERE id = ?`, [...bookingFields(req.body), id]);
+      await syncCrewCost(id);
+      res.json({ success: true });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  app.put('/api/weddings/:id/status', async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const { status } = req.body;
+      const allowed = ['tentative', 'confirmed', 'shot', 'editing', 'ready', 'delivered', 'cancelled'];
+      if (!allowed.includes(status)) return res.status(400).json({ error: 'حالة غير صالحة' });
+      const b = await getOne('SELECT * FROM wedding_bookings WHERE id = ?', [id]);
+      if (!b) return res.status(404).json({ error: 'غير موجود' });
+      if (status === 'delivered') {
+        const remaining = Number(b.total_price || 0) - (await paidTotal(id));
+        if (remaining > 0.001) return res.status(409).json({ error: `لا يمكن التسليم قبل سداد كامل المبلغ — المتبقي ${remaining}` });
+      }
+      await run('UPDATE wedding_bookings SET status = ?, delivered_at = ? WHERE id = ?', [status, status === 'delivered' ? today() : null, id]);
+      await syncCrewCost(id);
+      res.json({ success: true });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  app.delete('/api/weddings/:id', async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      await run(`DELETE FROM expenses WHERE title LIKE ?`, [`%[فرح:${id} %`]);
+      await run(`DELETE FROM expenses WHERE title LIKE ?`, [`%[فرح:${id}]%`]);
+      for (const t of ['wedding_crew', 'wedding_equipment', 'wedding_payments']) await run(`DELETE FROM ${t} WHERE booking_id = ?`, [id]);
+      await run('DELETE FROM wedding_bookings WHERE id = ?', [id]);
+      res.json({ success: true });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  // ---------------- Crew ----------------
+  app.post('/api/weddings/:id/crew', async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const { member_id, role, pay_type, pay_amount, notes } = req.body;
+      if (!member_id) return res.status(400).json({ error: 'اختر عضو الفريق' });
+      const r = await run('INSERT INTO wedding_crew (booking_id, member_id, role, pay_type, pay_amount, notes) VALUES (?, ?, ?, ?, ?, ?)',
+        [id, Number(member_id), role || 'photo', pay_type || 'piece', Number(pay_amount) || 0, notes || null]);
+      await syncCrewCost(id);
+      const b = await getOne('SELECT * FROM wedding_bookings WHERE id = ?', [id]);
+      res.json({ id: r.id, conflicts: (await conflictsFor(b)).filter((c: any) => c.member_id === Number(member_id)) });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  app.put('/api/wedding-crew/:id', async (req, res) => {
+    try {
+      const c = await getOne('SELECT * FROM wedding_crew WHERE id = ?', [Number(req.params.id)]);
+      if (!c) return res.status(404).json({ error: 'غير موجود' });
+      const { role, pay_type, pay_amount, notes } = req.body;
+      await run('UPDATE wedding_crew SET role = ?, pay_type = ?, pay_amount = ?, notes = ? WHERE id = ?',
+        [role || c.role, pay_type || c.pay_type, Number(pay_amount) || 0, notes ?? c.notes, c.id]);
+      await syncCrewCost(c.booking_id);
+      res.json({ success: true });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  app.delete('/api/wedding-crew/:id', async (req, res) => {
+    try {
+      const c = await getOne('SELECT * FROM wedding_crew WHERE id = ?', [Number(req.params.id)]);
+      if (c) {
+        await run(`DELETE FROM expenses WHERE title LIKE ?`, [`%[فرح:${c.booking_id} طاقم:${c.id}]`]);
+        await run('DELETE FROM wedding_crew WHERE id = ?', [c.id]);
+      }
+      res.json({ success: true });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  // ---------------- Equipment on a booking ----------------
+  app.post('/api/weddings/:id/equipment', async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const eqId = Number(req.body.equipment_id);
+      const dup = await getOne('SELECT id FROM wedding_equipment WHERE booking_id = ? AND equipment_id = ?', [id, eqId]);
+      if (dup) return res.status(409).json({ error: 'القطعة مضافة لهذا الفرح مسبقاً' });
+      const r = await run('INSERT INTO wedding_equipment (booking_id, equipment_id) VALUES (?, ?)', [id, eqId]);
+      const b = await getOne('SELECT * FROM wedding_bookings WHERE id = ?', [id]);
+      res.json({ id: r.id, conflicts: (await conflictsFor(b)).filter((c: any) => c.equipment_id === eqId) });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  app.put('/api/wedding-equipment/:id', async (req, res) => {
+    try {
+      const { card_state, notes, force } = req.body;
+      if (card_state && !CARD_STATES.includes(card_state)) return res.status(400).json({ error: 'حالة غير صالحة' });
+      const row = await getOne('SELECT * FROM wedding_equipment WHERE id = ?', [Number(req.params.id)]);
+      if (!row) return res.status(404).json({ error: 'غير موجود' });
+      if (card_state === 'formatted' && row.card_state !== 'backed_up' && !force) {
+        return res.status(409).json({ error: 'لا تُفرمت الكرت قبل تأكيد النسخة الاحتياطية على جهاز ثانٍ', needs_force: true });
+      }
+      await run('UPDATE wedding_equipment SET card_state = ?, notes = ? WHERE id = ?', [card_state || row.card_state, notes ?? row.notes, row.id]);
+      res.json({ success: true });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  app.delete('/api/wedding-equipment/:id', async (req, res) => {
+    try { await run('DELETE FROM wedding_equipment WHERE id = ?', [Number(req.params.id)]); res.json({ success: true }); }
+    catch (e) { fail(req, res, e); }
+  });
+
+  // ---------------- Payments (linked to finance as income) ----------------
+  app.post('/api/weddings/:id/payments', async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const { amount, kind, date, note } = req.body;
+      if (!(Number(amount) > 0)) return res.status(400).json({ error: 'أدخل مبلغاً صحيحاً' });
+      const b = await getOne('SELECT * FROM wedding_bookings WHERE id = ?', [id]);
+      if (!b) return res.status(404).json({ error: 'غير موجود' });
+      const d = date || today();
+      const r = await run('INSERT INTO wedding_payments (booking_id, amount, kind, date, note) VALUES (?, ?, ?, ?, ?)', [id, Number(amount), kind || 'installment', d, note || null]);
+      const label = kind === 'deposit' ? 'عربون' : kind === 'final' ? 'دفعة نهائية' : 'دفعة';
+      await run('INSERT INTO expenses (title, amount, category, date, created_by) VALUES (?, ?, ?, ?, ?)',
+        [`${label} فرح ${b.groom_name} [فرح:${id}] [دفعة:${r.id}]`, Number(amount), 'إيرادات_مشروع', d, 'نظام الأفراح']);
+      res.json({ id: r.id });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  app.delete('/api/wedding-payments/:id', async (req, res) => {
+    try {
+      const pid = Number(req.params.id);
+      await run(`DELETE FROM expenses WHERE title LIKE ?`, [`%[دفعة:${pid}]`]);
+      await run('DELETE FROM wedding_payments WHERE id = ?', [pid]);
+      res.json({ success: true });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  // ---------------- Dashboard overview ----------------
+  app.get('/api/weddings-overview', async (req, res) => {
+    try {
+      const t = today();
+      const weekEnd = addDays(t, 7);
+      const week = await getAll(`SELECT * FROM wedding_bookings WHERE event_date >= ? AND event_date <= ? AND ${ACTIVE} ORDER BY event_date, start_time NULLS LAST`, [t, weekEnd]);
+      const weekFull = [];
+      for (const b of week) {
+        const crew = await getAll(`SELECT c.role, t.name FROM wedding_crew c JOIN team t ON t.id = c.member_id WHERE c.booking_id = ?`, [b.id]);
+        const equipment = await getAll(`SELECT e.kind, e.code, e.capacity_gb FROM wedding_equipment we JOIN equipment e ON e.id = we.equipment_id WHERE we.booking_id = ? ORDER BY e.kind, e.code`, [b.id]);
+        weekFull.push({ ...decorate(b, await paidTotal(b.id)), crew, equipment, conflicts: await conflictsFor(b) });
+      }
+      const open = await getAll(`SELECT * FROM wedding_bookings WHERE status IN ('confirmed','shot','editing','ready') AND event_date <= ? ORDER BY event_date`, [t]);
+      const deliveries = [];
+      for (const b of open) deliveries.push(decorate(b, await paidTotal(b.id)));
+      const cards = await getAll(`
+        SELECT we.id, we.card_state, e.code, e.capacity_gb, b.groom_name, b.event_date, b.id AS booking_id
+        FROM wedding_equipment we JOIN equipment e ON e.id = we.equipment_id JOIN wedding_bookings b ON b.id = we.booking_id
+        WHERE e.kind = 'memory' AND we.card_state IN ('used','offloaded') AND b.${ACTIVE} ORDER BY b.event_date`);
+      const unpaid = await getAll(`
+        SELECT b.id, b.groom_name, b.event_date, b.total_price, COALESCE(SUM(p.amount),0) AS paid
+        FROM wedding_bookings b LEFT JOIN wedding_payments p ON p.booking_id = b.id
+        WHERE b.${ACTIVE} AND b.status <> 'delivered' GROUP BY b.id HAVING b.total_price - COALESCE(SUM(p.amount),0) > 0 ORDER BY b.event_date`);
+      res.json({ today: t, week: weekFull, deliveries, cards, unpaid: unpaid.map((u: any) => ({ ...u, remaining: Number(u.total_price) - Number(u.paid) })) });
+    } catch (e) { fail(req, res, e); }
+  });
+}

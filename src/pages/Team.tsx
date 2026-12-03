@@ -1,3 +1,4 @@
+import { TEAM_DEPARTMENTS } from '@/lib/weddings';
 import React, { useState, useEffect } from 'react';
 import { Plus, Trash2, Edit2, BarChart2, List, ClipboardCheck, Star, Gift, Banknote, X } from 'lucide-react';
 import ConfirmationModal from '@/components/ConfirmationModal';
@@ -43,6 +44,7 @@ export default function Team() {
     role: '',
     phone: '',
     type: 'member',
+    department: 'general',
     contract_type: 'piecework',
     salary: '',
     piece_name: '',
@@ -97,6 +99,7 @@ export default function Team() {
         role: member.role,
         phone: member.phone,
         type: member.type || 'member',
+        department: member.department || 'general',
         contract_type: member.contract_type || 'piecework',
         salary: member.salary || '',
         piece_name: member.piece_name || '',
@@ -108,7 +111,7 @@ export default function Team() {
       });
     } else {
       setEditingMember(null);
-      setFormData({ name: '', email: '', role: '', phone: '', type: 'member', contract_type: 'piecework', salary: '', piece_name: '', piece_price: '', services: [], password: '', reward: '', description: '' });
+      setFormData({ name: '', email: '', role: '', phone: '', type: 'member', department: 'general', contract_type: 'piecework', salary: '', piece_name: '', piece_price: '', services: [], password: '', reward: '', description: '' });
     }
     setIsModalOpen(true);
   };
@@ -141,7 +144,7 @@ export default function Team() {
         type: 'success' 
       });
       setIsModalOpen(false);
-      setFormData({ name: '', email: '', role: '', phone: '', type: 'member', contract_type: 'piecework', salary: '', piece_name: '', piece_price: '', services: [], password: '', reward: '', description: '' });
+      setFormData({ name: '', email: '', role: '', phone: '', type: 'member', department: 'general', contract_type: 'piecework', salary: '', piece_name: '', piece_price: '', services: [], password: '', reward: '', description: '' });
       setEditingMember(null);
       fetchData();
     } catch (error) {
@@ -692,6 +695,17 @@ export default function Team() {
                   value={formData.phone}
                   onChange={e => setFormData({...formData, phone: e.target.value})}
                 />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">يعمل الآن ضمن إدارة</label>
+                <select
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none"
+                  value={(formData as any).department || 'general'}
+                  onChange={e => setFormData({...formData, department: e.target.value} as any)}
+                >
+                  {Object.entries(TEAM_DEPARTMENTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
               </div>
 
               <div>

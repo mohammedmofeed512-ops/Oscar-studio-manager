@@ -4,6 +4,7 @@ import compression from 'compression';
 import { createServer as createViteServer } from 'vite';
 import { getAll, getOne, run, rawQuery, withTransaction, initSchema, closeDb, dbKind } from './pgdb.js';
 import os from 'os';
+import { registerWeddingRoutes, initWeddingsSchema } from './weddings.js';
 import { cloudStatus, syncNow, listCloudSnapshots, restoreFromCloud, startCloudSync } from './cloudSync.js';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -43,7 +44,8 @@ const TABLES_FOR_BACKUP = [
   'project_updates', 'project_items', 'marketing_strategies',
   'sponsored_ads', 'reels_schedule', 'tasbeeh_records',
   'login_streaks', 'user_badges', 'user_selected_badges',
-  'admin_evaluations', 'company_feedback'
+  'admin_evaluations', 'company_feedback',
+  'equipment', 'wedding_bookings', 'wedding_crew', 'wedding_equipment', 'wedding_payments'
 ];
 
 async function createBackup(type: string, label?: string) {
@@ -163,6 +165,7 @@ function logError(method: string, path: string, err: any) {
 
 async function startServer() {
   await initSchema();
+  await initWeddingsSchema((sql) => rawQuery(sql));
   const app = express();
   const PORT = parseInt(process.env.PORT || '5000', 10);
   app.use(compression());
@@ -660,6 +663,7 @@ async function startServer() {
         'INSERT INTO team (name, role, phone, type, password, description, avatar, avatar_icon, contract_type, salary, piece_name, piece_price, services, reward) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [name, role, phone, type || 'member', password || '123456', description, avatar, avatar_icon, contract_type || 'piecework', salary || null, piece_name || null, piece_price || null, services ? JSON.stringify(services) : null, reward || 0]
       );
+      if (req.body.department) await run('UPDATE team SET department = ? WHERE id = ?', [req.body.department, result.id]);
       res.json({ id: result.id });
     } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
@@ -747,6 +751,7 @@ async function startServer() {
           b.piece_price ?? currentMember.piece_price, servicesVal,
           b.reward ?? currentMember.reward ?? 0, req.params.id]
       );
+      if (b.department !== undefined) await run('UPDATE team SET department = ? WHERE id = ?', [b.department || 'general', req.params.id]);
       res.json({ success: true });
     } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
@@ -1299,7 +1304,8 @@ async function startServer() {
         'project_updates', 'project_items', 'marketing_strategies',
         'sponsored_ads', 'reels_schedule', 'tasbeeh_records',
         'login_streaks', 'user_badges', 'user_selected_badges',
-        'admin_evaluations', 'company_feedback'
+        'admin_evaluations', 'company_feedback',
+  'equipment', 'wedding_bookings', 'wedding_crew', 'wedding_equipment', 'wedding_payments'
       ];
       await withTransaction(async (client) => {
         for (const table of [...tableOrder].reverse()) {
@@ -1361,7 +1367,8 @@ async function startServer() {
         'project_updates', 'project_items', 'marketing_strategies',
         'sponsored_ads', 'reels_schedule', 'tasbeeh_records',
         'login_streaks', 'user_badges', 'user_selected_badges',
-        'admin_evaluations', 'company_feedback'
+        'admin_evaluations', 'company_feedback',
+  'equipment', 'wedding_bookings', 'wedding_crew', 'wedding_equipment', 'wedding_payments'
       ];
       await withTransaction(async (client) => {
         for (const table of [...tableOrder].reverse()) {
@@ -1493,6 +1500,8 @@ async function startServer() {
   });
 
   // ============================================================
+
+  registerWeddingRoutes(app, logError);
 
   // --- Personal appearance (design style per user) ---
   app.get('/api/team/:id/appearance', async (req, res) => {

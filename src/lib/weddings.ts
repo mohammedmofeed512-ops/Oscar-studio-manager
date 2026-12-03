@@ -1,0 +1,94 @@
+// Labels, colours and small helpers for the Weddings department (أوسكار الأفراح)
+
+export const DEPARTMENTS = [
+  { id: 'all', label: 'الكل' },
+  { id: 'weddings', label: 'الأفراح' },
+  { id: 'academy', label: 'الأكاديمي' },
+  { id: 'production', label: 'الإنتاج' },
+] as const;
+
+export const TEAM_DEPARTMENTS: Record<string, string> = {
+  general: 'عام',
+  weddings: 'أوسكار الأفراح',
+  academy: 'أوسكار أكاديمي',
+  production: 'أوسكار الإنتاج',
+};
+
+export const STATUSES: Record<string, { label: string; color: string; dot: string }> = {
+  tentative: { label: 'حجز مبدئي', color: 'bg-gray-100 text-gray-700 border-gray-300', dot: '#9ca3af' },
+  confirmed: { label: 'مؤكد', color: 'bg-blue-100 text-blue-800 border-blue-300', dot: '#3b82f6' },
+  shot: { label: 'تم التصوير', color: 'bg-amber-100 text-amber-800 border-amber-300', dot: '#f59e0b' },
+  editing: { label: 'قيد المونتاج', color: 'bg-purple-100 text-purple-800 border-purple-300', dot: '#8b5cf6' },
+  ready: { label: 'جاهز للتسليم', color: 'bg-teal-100 text-teal-800 border-teal-300', dot: '#14b8a6' },
+  delivered: { label: 'تم التسليم', color: 'bg-green-100 text-green-800 border-green-300', dot: '#22c55e' },
+  cancelled: { label: 'ملغي', color: 'bg-red-50 text-red-700 border-red-200', dot: '#ef4444' },
+};
+export const STATUS_FLOW = ['tentative', 'confirmed', 'shot', 'editing', 'ready', 'delivered'];
+
+export const SEGMENTS: Record<string, string> = {
+  zaffa: 'زفة', hafla: 'حفلة', hall: 'صالة', outdoor: 'جلسة تصوير خارجية',
+};
+
+export const CREW_ROLES: Record<string, string> = {
+  photo: 'مصور فوتو', video: 'مصور فيديو', assistant: 'مساعد', editor: 'مونتير', other: 'أخرى',
+};
+
+export const PAY_TYPES: Record<string, string> = { piece: 'بالقطعة', employee: 'موظف (ضمن الراتب)' };
+
+export const PAYMENT_KINDS: Record<string, string> = { deposit: 'عربون', installment: 'دفعة', final: 'دفعة نهائية' };
+
+export const EQUIPMENT_KINDS: Record<string, { label: string; plural: string; prefix: string; hint: string }> = {
+  camera: { label: 'كاميرا', plural: 'الكاميرات', prefix: 'CAM', hint: 'مثال: CAM-01 — ملصق على الكاميرا' },
+  memory: { label: 'كرت ميموري', plural: 'كروت الميموري', prefix: 'MC', hint: 'مثال: MC-01 — اكتب السعة بالجيجا' },
+  hard: { label: 'هارد', plural: 'الهاردات', prefix: 'HDD', hint: 'مثال: HDD-01 (أو SSD-01 للهارد السريع)' },
+  laptop: { label: 'لابتوب / جهاز', plural: 'اللابتوبات والأجهزة', prefix: 'LAP', hint: 'مثال: LAP-01 (أو PC-01 للجهاز المكتبي)' },
+};
+
+export const EQUIPMENT_STATUS: Record<string, string> = { active: 'جاهز', maintenance: 'في الصيانة', retired: 'خارج الخدمة' };
+
+export const CARD_STATES: Record<string, { label: string; color: string }> = {
+  assigned: { label: 'مخصص للفرح', color: 'bg-gray-100 text-gray-700' },
+  used: { label: 'عليه مادة — لم يُفرّغ', color: 'bg-red-100 text-red-700' },
+  offloaded: { label: 'فُرّغ على جهاز', color: 'bg-amber-100 text-amber-800' },
+  backed_up: { label: 'نسخة احتياطية مؤكدة', color: 'bg-blue-100 text-blue-800' },
+  formatted: { label: 'فُرمت — جاهز', color: 'bg-green-100 text-green-800' },
+};
+export const CARD_FLOW = ['assigned', 'used', 'offloaded', 'backed_up', 'formatted'];
+
+export const DELIVERY_FLAGS: Record<string, { label: string; color: string }> = {
+  ok: { label: 'ضمن المدة', color: 'text-green-700' },
+  late: { label: 'تجاوز 5 أيام', color: 'text-amber-600' },
+  overdue: { label: 'تجاوز 7 أيام!', color: 'text-red-600 font-bold' },
+};
+
+export const todayStr = () => new Date().toLocaleDateString('en-CA');
+
+export function daysBetween(a: string, b: string) {
+  return Math.round((new Date(b + 'T12:00:00').getTime() - new Date(a + 'T12:00:00').getTime()) / 86400000);
+}
+
+export function fmtDate(d?: string | null) {
+  if (!d) return '—';
+  return new Date(d + 'T12:00:00').toLocaleDateString('ar', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+export const money = (n: any) => `${Number(n || 0).toLocaleString('en')} ₪`;
+
+export async function api<T = any>(url: string, method = 'GET', body?: any): Promise<T> {
+  const res = await fetch(url, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw Object.assign(new Error(data.error || 'حدث خطأ'), { data, status: res.status });
+  return data;
+}
+
+export function getDepartment(): string {
+  try { return localStorage.getItem('studio_department') || 'all'; } catch { return 'all'; }
+}
+export function setDepartment(d: string) {
+  try { localStorage.setItem('studio_department', d); } catch {}
+  window.dispatchEvent(new Event('studio-department-changed'));
+}

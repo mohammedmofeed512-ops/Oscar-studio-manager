@@ -29,6 +29,12 @@ const Profile = lazy(() => import('./pages/Profile'));
 const Tasbeeh = lazy(() => import('./pages/Tasbeeh'));
 const CompanyStatus = lazy(() => import('./pages/CompanyStatus'));
 const SuperAdmin = lazy(() => import('./pages/SuperAdmin'));
+const WeddingsDashboard = lazy(() => import('./pages/weddings/WeddingsDashboard'));
+const WeddingsCalendar = lazy(() => import('./pages/weddings/WeddingsCalendar'));
+const WeddingBookings = lazy(() => import('./pages/weddings/WeddingBookings'));
+const WeddingDetail = lazy(() => import('./pages/weddings/WeddingDetail'));
+const WeddingDeliveries = lazy(() => import('./pages/weddings/WeddingDeliveries'));
+const Equipment = lazy(() => import('./pages/Equipment'));
 
 function PageLoader() {
   return (
@@ -85,6 +91,12 @@ function AppContent() {
           <Route path="/profile" element={<Profile />} />
           <Route path="/tasbeeh" element={<Tasbeeh />} />
           <Route path="/company-status" element={<CompanyStatus />} />
+          <Route path="/weddings" element={<WeddingsDashboard />} />
+          <Route path="/weddings/calendar" element={<WeddingsCalendar />} />
+          <Route path="/weddings/bookings" element={<WeddingBookings />} />
+          <Route path="/weddings/bookings/:id" element={<WeddingDetail />} />
+          <Route path="/weddings/deliveries" element={<WeddingDeliveries />} />
+          <Route path="/equipment" element={<Equipment />} />
         </Routes>
       </Suspense>
     </Layout>

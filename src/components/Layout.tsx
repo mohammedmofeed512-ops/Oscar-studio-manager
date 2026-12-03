@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { DEPARTMENTS, getDepartment, setDepartment } from '@/lib/weddings';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
 import { useSettings } from '@/context/SettingsContext';
@@ -23,7 +24,11 @@ import {
   ChevronLeft,
   TrendingUp,
   Target,
-  Heart
+  Heart,
+  CalendarDays,
+  Truck,
+  Camera,
+  Gem
 } from 'lucide-react';
 
 import Notifications from '@/components/Notifications';
@@ -37,10 +42,22 @@ type NavigationItem = {
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [openMenus, setOpenMenus] = useState<string[]>(['الإنتاج', 'الكادر', 'النمو']); // Default open
+  const [openMenus, setOpenMenus] = useState<string[]>(['الإنتاج', 'الكادر', 'النمو', 'أوسكار الأفراح']); // Default open
   const location = useLocation();
   const { user, role, logout, avatar, avatarIcon } = useAuth();
   const { settings } = useSettings();
+  const navigate = useNavigate();
+  const [dept, setDept] = useState(getDepartment());
+  React.useEffect(() => {
+    const on = () => setDept(getDepartment());
+    window.addEventListener('studio-department-changed', on);
+    return () => window.removeEventListener('studio-department-changed', on);
+  }, []);
+  const switchDept = (d: string) => {
+    setDepartment(d);
+    setDept(d);
+    navigate(d === 'weddings' ? '/weddings' : '/');
+  };
 
   const toggleMenu = (name: string) => {
     setOpenMenus(prev => 
@@ -80,6 +97,29 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { name: 'الملف الشخصي', href: '/profile', icon: User },
   ];
 
+  const weddingChildren: NavigationItem[] = [
+    { name: 'لوحة الأفراح', href: '/weddings', icon: LayoutDashboard },
+    { name: 'تقويم الأفراح', href: '/weddings/calendar', icon: CalendarDays },
+    { name: 'الحجوزات', href: '/weddings/bookings', icon: Gem },
+    { name: 'التسليمات', href: '/weddings/deliveries', icon: Truck },
+  ];
+  const equipmentItem: NavigationItem = { name: 'المعدات والتخزين', href: '/equipment', icon: Camera };
+
+  const weddingsNavigation: NavigationItem[] = [
+    ...weddingChildren,
+    equipmentItem,
+    ...(sec.team ? [{ name: 'الفريق', href: '/team', icon: Users }] : []),
+    ...(growthChildren.length > 0 ? [{ name: 'النمو', icon: TrendingUp, children: growthChildren }] : []),
+    { name: 'الملف الشخصي', href: '/profile', icon: User },
+  ];
+
+  const allNavigation: NavigationItem[] = [
+    adminNavigation[0],
+    { name: 'أوسكار الأفراح', icon: Gem, children: weddingChildren },
+    equipmentItem,
+    ...adminNavigation.slice(1),
+  ];
+
   const teamNavigation = [
     { name: 'لوحتي', href: '/team-dashboard', icon: LayoutDashboard },
     { name: 'المسبحة', href: '/tasbeeh', icon: Heart },
@@ -96,7 +136,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { name: 'بوابة الشركاء', href: '/partner-dashboard', icon: LayoutDashboard },
   ];
 
-  const navigation = role === 'admin' ? adminNavigation : (role === 'trainee' ? traineeNavigation : (role === 'partner' ? partnerNavigation : teamNavigation));
+  const navigation = role === 'admin' ? (dept === 'weddings' ? weddingsNavigation : allNavigation) : (role === 'trainee' ? traineeNavigation : (role === 'partner' ? partnerNavigation : teamNavigation));
 
   const renderNavItem = (item: NavigationItem) => {
     if (item.children) {
@@ -192,6 +232,22 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           </h1>
         </div>
         
+        {role === 'admin' && (
+          <div className="px-4 pt-4">
+            <div className="text-[11px] text-gray-400 mb-1.5">الإدارة</div>
+            <div className="grid grid-cols-4 gap-1 bg-gray-100 rounded-lg p-1">
+              {DEPARTMENTS.map((d) => (
+                <button key={d.id} onClick={() => switchDept(d.id)}
+                  className={cn('text-[11px] py-1.5 rounded-md transition-colors', dept === d.id ? 'bg-white shadow text-gray-900 font-bold' : 'text-gray-500 hover:text-gray-800')}>
+                  {d.label}
+                </button>
+              ))}
+            </div>
+            {(dept === 'academy' || dept === 'production') && (
+              <p className="text-[11px] text-amber-600 mt-1.5">واجهة {dept === 'academy' ? 'الأكاديمي' : 'الإنتاج'} الخاصة قيد التجهيز — تظهر الآن القائمة العامة.</p>
+            )}
+          </div>
+        )}
         <nav className="p-4 space-y-1">
           {navigation.map((item) => renderNavItem(item as NavigationItem))}
         </nav>

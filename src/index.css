@@ -369,3 +369,17 @@
   from { transform: rotate(0deg); }
   to { transform: rotate(360deg); }
 }
+
+/* ── Weddings module: elements that must keep their meaning colours in every theme ── */
+html .wd-chip, html[data-theme] .bg-white .wd-chip, html[data-theme] .wd-chip {
+  background: var(--chip) !important;
+  color: #fff !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+html .wd-alert, html[data-theme] .wd-alert {
+  background: #fef2f2 !important;
+  border: 1px solid #fecaca !important;
+  backdrop-filter: none !important;
+}
+html .wd-alert, html .wd-alert *, html[data-theme] .wd-alert, html[data-theme] .wd-alert * { color: #b91c1c !important; }
