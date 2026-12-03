@@ -1494,6 +1494,24 @@ async function startServer() {
 
   // ============================================================
 
+  // --- Personal appearance (design style per user) ---
+  app.get('/api/team/:id/appearance', async (req, res) => {
+    try {
+      const row = await getOne('SELECT ui_theme, ui_color FROM team WHERE id = ?', [Number(req.params.id)]);
+      res.json(row || { ui_theme: null, ui_color: null });
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
+  });
+  app.put('/api/team/:id/appearance', async (req, res) => {
+    try {
+      const { ui_theme, ui_color } = req.body || {};
+      const okTheme = ui_theme == null || ['basic', 'bauhaus', 'pop-art', 'scrapbook', 'glassmorphism', 'neo-brutalism'].includes(ui_theme);
+      const okColor = ui_color == null || /^#[0-9a-fA-F]{6}$/.test(ui_color);
+      if (!okTheme || !okColor) return res.status(400).json({ error: 'قيمة غير صالحة' });
+      await run('UPDATE team SET ui_theme = ?, ui_color = ? WHERE id = ?', [ui_theme ?? null, ui_color ?? null, Number(req.params.id)]);
+      res.json({ success: true });
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
+  });
+
   // --- Cloud backup (Supabase) ---
   app.get('/api/cloud/status', (_req, res) => res.json(cloudStatus));
   app.post('/api/cloud/sync-now', async (_req, res) => res.json(await syncNow()));

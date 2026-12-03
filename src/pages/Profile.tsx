@@ -4,6 +4,8 @@ import { User, Lock, Save, FileText, Palette, Smile, X, Search, Star, Crown, Tro
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
 import { cn } from '@/lib/utils';
+import { THEMES, COLOR_PALETTES } from '@/lib/themes';
+import { useSettings } from '@/context/SettingsContext';
 import Avatar, { ICONS_MAP } from '@/components/Avatar';
 import { BADGE_DEFINITIONS, BADGE_CATEGORIES, TIER_LABELS, TIER_BORDER_COLORS, type BadgeDefinition } from '@/lib/badges';
 
@@ -83,6 +85,11 @@ export default function Profile() {
   const [member, setMember] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const { settings: appSettings, appearance, saveAppearance } = useSettings();
+  const pickAppearance = async (next: { ui_theme: string | null; ui_color: string | null }) => {
+    const ok = await saveAppearance(next);
+    setToast(ok ? { message: 'تم حفظ مظهرك', type: 'success' } : { message: 'تم التطبيق على هذا الجهاز فقط — تعذّر الحفظ على الخادم', type: 'error' });
+  };
 
   const [isIconModalOpen, setIsIconModalOpen] = useState(false);
   const [iconTab, setIconTab] = useState<'icons' | 'emojis'>('icons');
@@ -369,6 +376,79 @@ export default function Profile() {
             </button>
           </div>
         </form>
+      </div>
+
+      <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+        <div className="flex items-center justify-between mb-2">
+          <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+            <Palette className="w-5 h-5 text-indigo-600" />
+            مظهر التطبيق
+          </h2>
+          {(appearance.ui_theme || appearance.ui_color) && (
+            <button
+              onClick={() => pickAppearance({ ui_theme: null, ui_color: null })}
+              className="text-sm text-gray-500 hover:text-indigo-600 underline"
+            >
+              الرجوع لمظهر الشركة
+            </button>
+          )}
+        </div>
+        <p className="text-sm text-gray-500 mb-5">اختر الستايل والألوان التي تفضلها. يُحفظ لحسابك ويظهر لك أنت فقط على أي جهاز تدخل منه.</p>
+
+        <h3 className="text-sm font-semibold text-gray-700 mb-3">ستايل التصميم</h3>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
+          {THEMES.map(t => {
+            const active = (appearance.ui_theme || appSettings.theme) === t.id;
+            const border = t.id === 'bauhaus' ? '1.5px solid #000' : (t.id === 'pop-art' || t.id === 'neo-brutalism') ? '2px solid #000' : '1px solid rgba(0,0,0,0.1)';
+            const shadow = (t.id === 'pop-art' || t.id === 'neo-brutalism') ? '3px 3px 0 #000' : undefined;
+            const radius = (t.id === 'bauhaus' || t.id === 'neo-brutalism') ? '0' : '4px';
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => pickAppearance({ ui_theme: t.id, ui_color: appearance.ui_color })}
+                className={cn('relative rounded-xl border-2 overflow-hidden transition-all text-right',
+                  active ? 'border-indigo-600 shadow-lg scale-[1.02]' : 'border-gray-200 hover:border-gray-400')}
+              >
+                <div className="h-16 flex" style={{ background: t.preview.bg }}>
+                  <div className="w-8 h-full flex-shrink-0" style={{ background: t.preview.sidebar }} />
+                  <div className="flex-1 flex flex-col">
+                    <div className="h-4 flex-shrink-0" style={{ background: t.preview.header }} />
+                    <div className="flex-1 p-1 flex flex-col justify-center gap-1">
+                      <div className="h-2.5 mx-1" style={{ background: t.preview.card, border, boxShadow: shadow, borderRadius: radius }} />
+                      <div className="h-2.5 mx-1" style={{ background: t.preview.card, border, boxShadow: shadow, borderRadius: radius }} />
+                    </div>
+                  </div>
+                </div>
+                <div className="p-2 bg-white border-t border-gray-100">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-gray-900">{t.name}</span>
+                    {active && <CheckCircle className="w-4 h-4 text-indigo-600" />}
+                  </div>
+                  <p className="text-xs text-gray-400">{t.desc}</p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        <h3 className="text-sm font-semibold text-gray-700 mb-3">اللون الأساسي</h3>
+        <div className="flex flex-wrap gap-2">
+          {COLOR_PALETTES.map(pl => {
+            const active = (appearance.ui_color || appSettings.primary_color) === pl.color;
+            return (
+              <button
+                key={pl.id}
+                type="button"
+                title={pl.name}
+                onClick={() => pickAppearance({ ui_theme: appearance.ui_theme, ui_color: pl.color })}
+                className={cn('w-9 h-9 rounded-full border-2 transition-transform hover:scale-110',
+                  active ? 'border-gray-900 scale-110 ring-2 ring-offset-2 ring-gray-300' : 'border-white shadow')}
+                style={{ backgroundColor: pl.color }}
+              />
+            );
+          })}
+        </div>
       </div>
 
       <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">

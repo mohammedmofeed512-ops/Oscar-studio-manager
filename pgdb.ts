@@ -384,6 +384,10 @@ export async function initSchema(): Promise<void> {
     );
   `);
 
+  // Personal design style per user (added for the local version)
+  await pool.query(`ALTER TABLE team ADD COLUMN IF NOT EXISTS ui_theme TEXT`);
+  await pool.query(`ALTER TABLE team ADD COLUMN IF NOT EXISTS ui_color TEXT`);
+
   const managers = ['اسلام مفيد', 'احمد حسن', 'محمد مفيد'];
   for (const name of managers) {
     await pool.query(

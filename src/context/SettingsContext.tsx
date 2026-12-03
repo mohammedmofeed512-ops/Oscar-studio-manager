@@ -39,17 +39,67 @@ const DEFAULT: AppSettings = {
   },
 };
 
+export interface Appearance { ui_theme: string | null; ui_color: string | null }
+
 interface SettingsCtx {
   settings: AppSettings;
   reload: () => Promise<void>;
+  appearance: Appearance;
+  saveAppearance: (a: Appearance) => Promise<boolean>;
 }
 
-const SettingsContext = createContext<SettingsCtx>({ settings: DEFAULT, reload: async () => {} });
+const SettingsContext = createContext<SettingsCtx>({
+  settings: DEFAULT, reload: async () => {},
+  appearance: { ui_theme: null, ui_color: null }, saveAppearance: async () => false,
+});
+
+const EMPTY: Appearance = { ui_theme: null, ui_color: null };
+const cacheKey = (id: string) => `studio_appearance_${id}`;
+function readCached(): Appearance {
+  const id = localStorage.getItem('studio_user_id');
+  if (!id) return EMPTY;
+  try { return { ...EMPTY, ...JSON.parse(localStorage.getItem(cacheKey(id)) || '{}') }; } catch { return EMPTY; }
+}
 
 const VALID_THEMES = ['basic', 'bauhaus', 'pop-art', 'scrapbook', 'glassmorphism', 'neo-brutalism'];
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT);
+  const [appearance, setAppearance] = useState<Appearance>(readCached);
+
+  // Personal style of the logged-in user (saved on the server, cached on the device)
+  const loadAppearance = async () => {
+    const id = localStorage.getItem('studio_user_id');
+    if (!id) { setAppearance(EMPTY); return; }
+    setAppearance(readCached());
+    try {
+      const res = await fetch(`/api/team/${id}/appearance`);
+      if (res.ok) {
+        const a = { ...EMPTY, ...(await res.json()) };
+        setAppearance(a);
+        localStorage.setItem(cacheKey(id), JSON.stringify(a));
+      }
+    } catch {}
+  };
+
+  const saveAppearance = async (a: Appearance) => {
+    const id = localStorage.getItem('studio_user_id');
+    if (!id) return false;
+    setAppearance(a);
+    localStorage.setItem(cacheKey(id), JSON.stringify(a));
+    try {
+      const res = await fetch(`/api/team/${id}/appearance`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(a),
+      });
+      return res.ok;
+    } catch { return false; }
+  };
+
+  useEffect(() => {
+    loadAppearance();
+    window.addEventListener('studio-user-changed', loadAppearance);
+    return () => window.removeEventListener('studio-user-changed', loadAppearance);
+  }, []);
 
   const reload = async () => {
     try {
@@ -68,24 +118,25 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     document.title = settings.app_name;
 
-    const theme = VALID_THEMES.includes(settings.theme) ? settings.theme : 'basic';
+    const wanted = appearance.ui_theme || settings.theme;
+    const theme = VALID_THEMES.includes(wanted) ? wanted : 'basic';
     if (theme === 'basic') {
       document.documentElement.removeAttribute('data-theme');
     } else {
       document.documentElement.setAttribute('data-theme', theme);
     }
 
-    const hex = settings.primary_color || '#4f46e5';
+    const hex = appearance.ui_color || settings.primary_color || '#4f46e5';
     document.documentElement.style.setProperty('--color-primary', hex);
 
     if (settings.favicon_url) {
       const link = document.querySelector<HTMLLinkElement>("link[rel='icon']");
       if (link) link.href = settings.favicon_url;
     }
-  }, [settings]);
+  }, [settings, appearance]);
 
   return (
-    <SettingsContext.Provider value={{ settings, reload }}>
+    <SettingsContext.Provider value={{ settings, reload, appearance, saveAppearance }}>
       {children}
     </SettingsContext.Provider>
   );

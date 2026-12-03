@@ -74,6 +74,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.setItem('studio_user', username);
     localStorage.setItem('studio_role', role);
     if (id) localStorage.setItem('studio_user_id', id.toString());
+    window.dispatchEvent(new Event('studio-user-changed'));
 
     if (id) {
       fetch(`/api/login-streak/${id}`, { method: 'POST' }).catch(() => {});
@@ -98,6 +99,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('studio_user');
     localStorage.removeItem('studio_role');
     localStorage.removeItem('studio_user_id');
+    window.dispatchEvent(new Event('studio-user-changed'));
     
     navigate('/login');
   };
