@@ -30,7 +30,7 @@ const DEFAULT: AppSettings = {
   primary_color: '#4f46e5',
   logo_url: '',
   favicon_url: '',
-  theme: 'basic',
+  theme: 'glassmorphism',
   color_palette: 'custom',
   sections: {
     projects: true, tasks: true, management: true, team: true,
