@@ -97,7 +97,8 @@ export const ARCHIVE_STATUS: Record<string, { label: string; color: string }> = 
   none: { label: 'لم يُؤرشف', color: 'bg-red-100 text-red-700' },
   primary_only: { label: 'نسخة واحدة فقط', color: 'bg-amber-100 text-amber-800' },
   same_device: { label: 'النسختان على نفس الجهاز!', color: 'bg-red-100 text-red-700' },
-  unverified: { label: 'بانتظار التحقق', color: 'bg-blue-100 text-blue-800' },
+  unverified: { label: 'لم يُؤكَّد أي ملف بعد', color: 'bg-blue-100 text-blue-800' },
+  partial: { label: 'بعض الملفات فقط', color: 'bg-amber-100 text-amber-800' },
   complete: { label: 'محمي — نسختان مؤكدتان', color: 'bg-green-100 text-green-800' },
 };
 export const COPY_TYPES: Record<string, string> = { primary: 'النسخة الأصلية (ملف العمل)', backup: 'النسخة الاحتياطية' };

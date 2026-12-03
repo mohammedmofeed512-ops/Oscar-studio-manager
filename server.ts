@@ -45,7 +45,7 @@ const TABLES_FOR_BACKUP = [
   'sponsored_ads', 'reels_schedule', 'tasbeeh_records',
   'login_streaks', 'user_badges', 'user_selected_badges',
   'admin_evaluations', 'company_feedback',
-  'equipment', 'wedding_bookings', 'wedding_crew', 'wedding_equipment', 'wedding_payments', 'wedding_archives'
+  'equipment', 'wedding_bookings', 'wedding_crew', 'wedding_equipment', 'wedding_payments', 'wedding_archives', 'wedding_archive_items', 'wedding_archive_checks'
 ];
 
 async function createBackup(type: string, label?: string) {
@@ -1305,7 +1305,7 @@ async function startServer() {
         'sponsored_ads', 'reels_schedule', 'tasbeeh_records',
         'login_streaks', 'user_badges', 'user_selected_badges',
         'admin_evaluations', 'company_feedback',
-  'equipment', 'wedding_bookings', 'wedding_crew', 'wedding_equipment', 'wedding_payments', 'wedding_archives'
+  'equipment', 'wedding_bookings', 'wedding_crew', 'wedding_equipment', 'wedding_payments', 'wedding_archives', 'wedding_archive_items', 'wedding_archive_checks'
       ];
       await withTransaction(async (client) => {
         for (const table of [...tableOrder].reverse()) {
@@ -1368,7 +1368,7 @@ async function startServer() {
         'sponsored_ads', 'reels_schedule', 'tasbeeh_records',
         'login_streaks', 'user_badges', 'user_selected_badges',
         'admin_evaluations', 'company_feedback',
-  'equipment', 'wedding_bookings', 'wedding_crew', 'wedding_equipment', 'wedding_payments', 'wedding_archives'
+  'equipment', 'wedding_bookings', 'wedding_crew', 'wedding_equipment', 'wedding_payments', 'wedding_archives', 'wedding_archive_items', 'wedding_archive_checks'
       ];
       await withTransaction(async (client) => {
         for (const table of [...tableOrder].reverse()) {

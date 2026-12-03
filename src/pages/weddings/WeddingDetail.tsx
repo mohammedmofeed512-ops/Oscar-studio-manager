@@ -100,8 +100,8 @@ export default function WeddingDetail() {
       load();
     } catch (e2) { err(e2); }
   };
-  const toggleVerified = async (a: any) => {
-    try { await api(`/api/wedding-archives/${a.id}`, 'PUT', { verified: !a.verified }); load(); } catch (e) { err(e); }
+  const checkFile = async (archiveId: number, itemId: number | 'all', done: boolean) => {
+    try { await api(`/api/wedding-archives/${archiveId}/check`, 'PUT', { item_id: itemId, done }); load(); } catch (e) { err(e); }
   };
 
   const remove = async () => {
@@ -278,21 +278,54 @@ export default function WeddingDetail() {
         </div>
         <p className="text-xs text-gray-400 mb-4">الصيغة المقترحة: تاريخ الفرح_اسم العريس_رقم الحجز — مثل {b.folder_suggestion}. انسخه والصقه كاسم للمجلد على الهارد.</p>
 
-        <div className="space-y-2 mb-4">
+        {/* Files that must reach the archive */}
+        <div className="mb-4">
+          <div className="text-sm font-medium text-gray-700 mb-2">الملفات المطلوب أرشفتها لهذا العريس</div>
+          <div className="flex flex-wrap gap-1.5">
+            {b.archive_items.map((it: any) => (
+              <span key={it.id} className="group inline-flex items-center gap-1 text-xs bg-gray-100 text-gray-700 rounded-full px-2.5 py-1">
+                {it.label}
+                <button title="إزالة من القائمة" onClick={async () => { if (window.confirm(`إزالة "${it.label}" من قائمة الملفات؟`)) { await api(`/api/wedding-archive-items/${it.id}`, 'DELETE').catch(err); load(); } }} className="opacity-40 group-hover:opacity-100 hover:text-red-600"><X className="w-3 h-3" /></button>
+              </span>
+            ))}
+            <button onClick={async () => { const label = window.prompt('اسم الملف (مثال: الصور المعدلة، ريلز، ألبوم):'); if (label) { await api(`/api/weddings/${id}/archive-items`, 'POST', { label }).catch(err); load(); } }}
+              className="inline-flex items-center gap-1 text-xs border border-dashed border-gray-300 text-gray-500 rounded-full px-2.5 py-1 hover:border-indigo-400 hover:text-indigo-600"><Plus className="w-3 h-3" />ملف آخر</button>
+          </div>
+          <p className="text-xs text-gray-400 mt-1">تُنشأ تلقائياً من التغطية (خام + مونتاج لكل جزء). عدّلها حسب ما سُلّم فعلاً.</p>
+        </div>
+
+        <div className="space-y-3 mb-4">
           {b.archives.length === 0 && <p className="text-sm text-gray-400">لم يُسجَّل مكان الملفات بعد</p>}
           {b.archives.map((a: any) => (
-            <div key={a.id} className="flex items-center justify-between gap-2 bg-gray-50 rounded-lg px-3 py-2 text-sm">
-              <div className="min-w-0">
-                <div><span className={`text-[11px] px-2 py-0.5 rounded-full ml-1 ${a.copy_type === 'backup' ? 'bg-blue-100 text-blue-800' : 'bg-gray-200 text-gray-700'}`}>{a.copy_type === 'backup' ? 'احتياطية' : 'أصلية'}</span>
-                  <b className="font-mono">{a.code}</b>{a.name ? ` — ${a.name}` : ''}</div>
-                {a.path && <div className="text-xs text-gray-500 font-mono truncate" dir="ltr">{a.path}</div>}
+            <div key={a.id} className="bg-gray-50 rounded-lg px-3 py-2.5 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <span className={`text-[11px] px-2 py-0.5 rounded-full ml-1 ${a.copy_type === 'backup' ? 'bg-blue-100 text-blue-800' : 'bg-gray-200 text-gray-700'}`}>{a.copy_type === 'backup' ? 'احتياطية' : 'أصلية'}</span>
+                  <b className="font-mono">{a.code}</b>{a.name ? ` — ${a.name}` : ''}
+                  {a.path && <span className="text-xs text-gray-500 font-mono mr-2" dir="ltr">{a.path}</span>}
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className={`text-xs font-bold ${a.verified ? 'text-green-700' : a.items_done ? 'text-amber-600' : 'text-gray-500'}`}>
+                    {a.items_done}/{a.items_total} {a.verified ? '✓ مكتمل' : 'ملفات'}
+                  </span>
+                  <button onClick={async () => { if (window.confirm('حذف هذا السجل؟ (لا يحذف الملفات من الهارد)')) { await api(`/api/wedding-archives/${a.id}`, 'DELETE').catch(err); load(); } }} className="p-1 text-gray-400 hover:text-red-600"><X className="w-4 h-4" /></button>
+                </div>
               </div>
-              <div className="flex items-center gap-1 shrink-0">
-                <button onClick={() => toggleVerified(a)} className={`flex items-center gap-1 text-xs px-2 py-1 rounded-md border ${a.verified ? 'border-green-300 text-green-700 bg-green-50' : 'border-gray-300 text-gray-500'}`}>
-                  {a.verified ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Circle className="w-3.5 h-3.5" />}{a.verified ? `تم التحقق ${a.verified_at || ''}` : 'تأكيد التحقق'}
-                </button>
-                <button onClick={async () => { if (window.confirm('حذف هذا السجل؟ (لا يحذف الملفات من الهارد)')) { await api(`/api/wedding-archives/${a.id}`, 'DELETE').catch(err); load(); } }} className="p-1 text-gray-400 hover:text-red-600"><X className="w-4 h-4" /></button>
+              <div className="h-1.5 bg-gray-200 rounded-full mt-2 overflow-hidden">
+                <div className="wd-chip h-full" style={{ width: `${a.items_total ? (a.items_done / a.items_total) * 100 : 0}%`, ['--chip' as any]: a.verified ? '#22c55e' : '#f59e0b' }} />
               </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1 mt-2">
+                {a.items.map((it: any) => (
+                  <label key={it.id} className={`flex items-center gap-2 text-xs rounded-md px-2 py-1.5 cursor-pointer border ${it.checked_at ? 'bg-green-50 border-green-200 text-green-800' : 'bg-white border-gray-200 text-gray-700'}`}>
+                    <input type="checkbox" checked={!!it.checked_at} onChange={() => checkFile(a.id, it.id, !it.checked_at)} className="w-4 h-4 accent-green-600" />
+                    <span className="flex-1">{it.label}</span>
+                    {it.checked_at && <span className="text-[10px] opacity-70">{it.checked_at}</span>}
+                  </label>
+                ))}
+              </div>
+              {!a.verified && a.items_total > 0 && (
+                <button onClick={() => window.confirm('تأكيد أن كل الملفات وصلت لهذه النسخة؟') && checkFile(a.id, 'all', true)} className="mt-2 text-xs text-indigo-600 hover:underline">تأكيد كل الملفات دفعة واحدة</button>
+              )}
             </div>
           ))}
         </div>
@@ -309,7 +342,7 @@ export default function WeddingDetail() {
           <button className="flex items-center justify-center gap-1 bg-indigo-600 text-white rounded-lg py-2 text-sm hover:bg-indigo-700"><Plus className="w-4 h-4" />تسجيل المكان</button>
         </form>
         {storageDevices.length === 0 && <p className="text-xs text-gray-400 mt-2">أضف الهاردات والأجهزة أولاً من <Link to="/equipment" className="text-indigo-600 underline">المعدات والتخزين</Link></p>}
-        <p className="text-xs text-gray-400 mt-2">يُعتبر العريس محمياً فقط عند وجود نسختين مؤكدتين على جهازين مختلفين. بعدها فقط يُسمح بتسجيل كرت الميموري كـ"نسخة احتياطية مؤكدة".</p>
+        <p className="text-xs text-gray-400 mt-2">يُعتبر العريس محمياً فقط عندما تصل كل ملفاته إلى نسختين على جهازين مختلفين (✓ على كل ملف في النسختين). بعدها فقط يُسمح بتسجيل كرت الميموري كـ"نسخة احتياطية مؤكدة".</p>
       </div>
 
       {/* Payments */}

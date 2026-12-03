@@ -70,7 +70,8 @@ export default function WeddingArchive() {
                     if (!cs.length) return <span className="text-red-500 text-xs">غير مسجلة</span>;
                     return cs.map((c: any) => (
                       <div key={c.id} className="text-xs">
-                        <b className="font-mono">{c.code}</b>{c.name ? ` · ${c.name}` : ''} {c.verified ? <span className="text-green-600">✓</span> : <span className="text-amber-600">(لم يُتحقق)</span>}
+                        <b className="font-mono">{c.code}</b>{c.name ? ` · ${c.name}` : ''} {c.verified ? <span className="text-green-600">✓ كل الملفات</span> : <span className="text-amber-600">({c.items_done}/{c.items_total} ملفات)</span>}
+                        {!c.verified && c.items_done > 0 && <div className="text-amber-700">ناقص: {c.items.filter((it: any) => !it.checked_at).map((it: any) => it.label).join('، ')}</div>}
                         {c.path && <div className="text-gray-400 font-mono" dir="ltr">{c.path}</div>}
                       </div>
                     ));
@@ -106,7 +107,7 @@ export default function WeddingArchive() {
                   {dev.list.map((x: any, i: number) => (
                     <button key={i} onClick={() => navigate(`/weddings/bookings/${x.booking_id}`)} className="w-full flex justify-between text-xs bg-gray-50 rounded-md px-2 py-1.5 hover:bg-gray-100">
                       <span>{x.groom_name} · {x.event_date}</span>
-                      <span className={x.copy_type === 'backup' ? 'text-blue-700' : 'text-gray-600'}>{x.copy_type === 'backup' ? 'احتياطية' : 'أصلية'}{x.verified ? ' ✓' : ''}</span>
+                      <span className={x.copy_type === 'backup' ? 'text-blue-700' : 'text-gray-600'}>{x.copy_type === 'backup' ? 'احتياطية' : 'أصلية'} · {x.items_done}/{x.items_total}{x.verified ? ' ✓' : ''}</span>
                     </button>
                   ))}
                 </div>
