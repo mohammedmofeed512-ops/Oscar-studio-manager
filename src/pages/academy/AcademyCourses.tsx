@@ -42,6 +42,8 @@ export default function AcademyCourses() {
               <div className="flex flex-wrap gap-3 text-sm text-gray-700 mb-3">
                 <span className="flex items-center gap-1"><Users className="w-4 h-4 text-gray-400" />{c.students_count} طالب</span>
                 <span className="flex items-center gap-1"><Layers className="w-4 h-4 text-gray-400" />{c.sections_count} شعبة</span>
+                {c.sections_below_min > 0 && <span className="text-red-600 text-xs">{c.sections_below_min} دون الحد الأدنى</span>}
+                {c.sections_full > 0 && <span className="text-indigo-600 text-xs">{c.sections_full} ممتلئة</span>}
                 {c.total_hours > 0 && <span className="flex items-center gap-1"><Clock className="w-4 h-4 text-gray-400" />{c.total_hours} ساعة</span>}
               </div>
               <div className="flex justify-between text-xs text-gray-500 mb-1"><span>المُحصّل {money(c.collected)} من {money(c.expected)}</span><span>{pct}%</span></div>

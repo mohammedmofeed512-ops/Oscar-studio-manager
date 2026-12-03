@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowRight, Pencil, Trash2, Plus, X, Users, Layers, Clock, Megaphone, Wallet, Receipt, Award, Search } from 'lucide-react';
+import { ArrowRight, Pencil, Trash2, Plus, X, Users, Layers, Clock, Megaphone, Wallet, Receipt, Award, Search, Package, AlertTriangle } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
 import CourseForm from '@/components/academy/CourseForm';
 import { api, money, todayStr } from '@/lib/weddings';
-import { COURSE_STATUSES, COURSE_FLOW, COST_CATEGORIES, PAY_STATUS, STUDENT_PAYMENT_KINDS } from '@/lib/academy';
+import { COURSE_STATUSES, COURSE_FLOW, COST_CATEGORIES, PAY_STATUS, STUDENT_PAYMENT_KINDS, SALES_CHANNELS, SECTION_STATE } from '@/lib/academy';
 
-const EMPTY_STUDENT = { name: '', phone: '', section_id: '', fee: '', discount: '', discount_reason: '', status: 'active', certificate: false, notes: '' };
+const EMPTY_STUDENT = { name: '', phone: '', email: '', address: '', guardian_phone: '', source: '', section_id: '', fee: '', discount: '', discount_reason: '', status: 'active', certificate: false, notes: '', addon_ids: [] as number[] };
 
 export default function CourseDetail() {
   const { id } = useParams();
@@ -19,7 +19,9 @@ export default function CourseDetail() {
   const [payFor, setPayFor] = useState<any>(null);
   const [payForm, setPayForm] = useState({ amount: '', kind: 'installment', date: todayStr(), note: '' });
   const [costForm, setCostForm] = useState({ category: 'internet', title: '', amount: '', date: todayStr() });
-  const [secForm, setSecForm] = useState({ name: '', schedule: '', location: '' });
+  const [secForm, setSecForm] = useState({ name: '', schedule: '', location: '', min_students: '', capacity: '' });
+  const [secEdit, setSecEdit] = useState<any>(null);
+  const [addonForm, setAddonForm] = useState({ name: '', price: '' });
   const [q, setQ] = useState('');
   const [payFilter, setPayFilter] = useState('all');
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
@@ -37,10 +39,16 @@ export default function CourseDetail() {
   const saveStudent = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      if (student.id) await api(`/api/academy/students/${student.id}`, 'PUT', student);
-      else await api(`/api/academy/courses/${id}/students`, 'POST', student);
+      const send = (force = false) => student.id
+        ? api(`/api/academy/students/${student.id}`, 'PUT', { ...student, force })
+        : api(`/api/academy/courses/${id}/students`, 'POST', { ...student, force });
+      try { await send(); }
+      catch (e3: any) {
+        if (e3.data?.needs_force && window.confirm(`${e3.message}\n\nتسجيل الطالب فيها رغم ذلك (فوق الحد الأقصى)؟`)) await send(true);
+        else throw e3;
+      }
       setStudent(null); ok('تم الحفظ'); load();
-    } catch (e2) { err(e2); }
+    } catch (e2: any) { if (e2.message) err(e2); }
   };
   const removeStudent = async (s: any) => {
     if (!window.confirm(`حذف الطالب ${s.name}؟`)) return;
@@ -65,12 +73,15 @@ export default function CourseDetail() {
   };
   const addSection = async (e: React.FormEvent) => {
     e.preventDefault();
-    try { await api(`/api/academy/courses/${id}/sections`, 'POST', secForm); setSecForm({ name: '', schedule: '', location: '' }); load(); } catch (e2) { err(e2); }
+    try { await api(`/api/academy/courses/${id}/sections`, 'POST', secForm); setSecForm({ name: '', schedule: '', location: '', min_students: '', capacity: '' }); load(); } catch (e2) { err(e2); }
   };
-  const renameSection = async (s: any) => {
-    const name = window.prompt('اسم الشعبة:', s.name); if (name === null) return;
-    const schedule = window.prompt('الموعد (مثال: السبت والثلاثاء 4-6م):', s.schedule || ''); if (schedule === null) return;
-    await api(`/api/academy/sections/${s.id}`, 'PUT', { ...s, name, schedule }).catch(err); load();
+  const saveSection = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try { await api(`/api/academy/sections/${secEdit.id}`, 'PUT', secEdit); setSecEdit(null); load(); } catch (e2) { err(e2); }
+  };
+  const addAddon = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try { await api(`/api/academy/courses/${id}/addons`, 'POST', addonForm); setAddonForm({ name: '', price: '' }); load(); } catch (e2) { err(e2); }
   };
   const removeCourse = async () => {
     if (!window.confirm(`حذف دورة "${c.name}" نهائياً مع طلابها ودفعاتها وتكاليفها؟`)) return;
@@ -129,8 +140,19 @@ export default function CourseDetail() {
         </div>
       </div>
 
+      {c.sections.length > 0 && (
+        <div className={`${c.sections_below_min ? 'wd-alert' : 'bg-green-50 border border-green-200 text-green-800'} rounded-xl px-4 py-3 text-sm flex flex-wrap items-center gap-x-4 gap-y-1`}>
+          {c.sections_below_min ? <AlertTriangle className="w-4 h-4" /> : null}
+          <b>{c.sections_below_min ? `${c.sections_below_min} من ${c.sections_count} شعب دون الحد الأدنى` : 'كل الشعب حققت الحد الأدنى ✓'}</b>
+          {c.sections.map((x: any) => (
+            <span key={x.id}>{x.name}: {x.students}{x.capacity ? `/${x.capacity}` : ''}{x.state === 'full' ? ' (ممتلئة)' : x.missing_to_min ? ` (ينقص ${x.missing_to_min})` : ''}</span>
+          ))}
+          {c.capacity_total > 0 && <span className="text-xs opacity-80">الإشغال الكلي {c.students_count}/{c.capacity_total}</span>}
+        </div>
+      )}
+
       <div className="flex gap-1 bg-gray-100 rounded-lg p-1 w-fit">
-        {[['students', `الطلاب والدفعات (${c.students_count})`], ['overview', 'الشعب والتسويق'], ['costs', `التكاليف (${money(c.costs_total)})`]].map(([k, v]) => (
+        {[['students', `الطلاب والدفعات (${c.students_count})`], ['overview', 'الشعب والملحقات والتسويق'], ['costs', `التكاليف (${money(c.costs_total)})`]].map(([k, v]) => (
           <button key={k} onClick={() => setTab(k as any)} className={`px-4 py-2 rounded-md text-sm ${tab === k ? 'bg-white shadow font-bold' : 'text-gray-500'}`}>{v}</button>
         ))}
       </div>
@@ -163,7 +185,9 @@ export default function CourseDetail() {
                 {students.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-gray-400">لا يوجد طلاب</td></tr>}
                 {students.map((s: any) => (
                   <tr key={s.id} className="border-t border-gray-100 align-top">
-                    <td className="p-2 font-medium">{s.name}{s.certificate ? <Award className="w-3.5 h-3.5 inline text-amber-500 mr-1" /> : null}<div className="text-xs text-gray-400" dir="ltr">{s.phone}</div></td>
+                    <td className="p-2 font-medium">{s.name}{s.certificate ? <Award className="w-3.5 h-3.5 inline text-amber-500 mr-1" /> : null}
+                      <div className="text-xs text-gray-400"><span dir="ltr">{s.phone}</span>{s.source ? ` · ${SALES_CHANNELS[s.source] || s.source}` : ''}</div>
+                      {s.addon_ids.length > 0 && <div className="text-[11px] text-indigo-600">+ {c.addons.filter((a: any) => s.addon_ids.includes(a.id)).map((a: any) => a.name).join('، ')}</div>}</td>
                     <td className="p-2 text-xs">{s.section_id ? secName(s.section_id) : <span className="text-amber-600">بلا شعبة</span>}</td>
                     <td className="p-2">{money(s.due)}{Number(s.discount) > 0 && <div className="text-[11px] text-amber-700">خصم {money(s.discount)}{s.discount_reason ? ` (${s.discount_reason})` : ''}</div>}</td>
                     <td className="p-2 text-green-700">{money(s.paid)}{s.payments.length > 0 && <div className="text-[11px] text-gray-400">{s.payments.length} دفعة</div>}</td>
@@ -171,7 +195,7 @@ export default function CourseDetail() {
                     <td className="p-2"><span className={`text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${PAY_STATUS[s.pay_status].color}`}>{PAY_STATUS[s.pay_status].label}</span></td>
                     <td className="p-2 whitespace-nowrap text-left">
                       {s.remaining > 0 && <button onClick={() => { setPayFor(s); setPayForm({ amount: String(s.remaining), kind: s.paid ? 'installment' : 'deposit', date: todayStr(), note: '' }); }} className="text-xs bg-green-600 text-white rounded-md px-2 py-1 ml-1">+ دفعة</button>}
-                      <button onClick={() => setStudent({ ...s, section_id: s.section_id ?? '', fee: s.fee ?? '', discount: s.discount || '' })} className="p-1 text-gray-400 hover:text-indigo-600"><Pencil className="w-4 h-4" /></button>
+                      <button onClick={() => setStudent({ ...s, section_id: s.section_id ?? '', fee: s.fee ?? '', discount: s.discount || '', addon_ids: s.addon_ids || [] })} className="p-1 text-gray-400 hover:text-indigo-600"><Pencil className="w-4 h-4" /></button>
                       <button onClick={() => removeStudent(s)} className="p-1 text-gray-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
                     </td>
                   </tr>
@@ -188,21 +212,56 @@ export default function CourseDetail() {
             <h2 className="font-bold text-gray-900 flex items-center gap-2 mb-4"><Layers className="w-5 h-5 text-indigo-600" />الشعب</h2>
             <div className="space-y-2 mb-4">
               {c.sections.length === 0 && <p className="text-sm text-gray-400">لا توجد شعب</p>}
-              {c.sections.map((s: any) => (
-                <div key={s.id} className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2 text-sm">
-                  <div><b>{s.name}</b> — {s.students} طالب{s.schedule && <div className="text-xs text-gray-500">{s.schedule}{s.location ? ` · ${s.location}` : ''}</div>}</div>
-                  <div className="flex gap-1">
-                    <button onClick={() => renameSection(s)} className="p-1 text-gray-400 hover:text-indigo-600"><Pencil className="w-4 h-4" /></button>
-                    <button onClick={async () => { if (window.confirm(`حذف ${s.name}؟ (يبقى طلابها بلا شعبة)`)) { await api(`/api/academy/sections/${s.id}`, 'DELETE').catch(err); load(); } }} className="p-1 text-gray-400 hover:text-red-600"><X className="w-4 h-4" /></button>
+              {c.sections.map((s: any) => {
+                const stt = SECTION_STATE[s.state] || SECTION_STATE.ok;
+                const pct = s.capacity ? Math.min(100, Math.round((s.students / s.capacity) * 100)) : 0;
+                return (
+                  <div key={s.id} className="bg-gray-50 rounded-lg px-3 py-2.5 text-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <div><b>{s.name}</b> — <b>{s.students}</b>{s.capacity ? ` / ${s.capacity}` : ''} طالب
+                        <span className={`text-[11px] px-2 py-0.5 rounded-full mr-2 ${stt.color}`}>{stt.label}</span>
+                      </div>
+                      <div className="flex gap-1">
+                        <button onClick={() => setSecEdit({ ...s, min_students: s.min_students ?? '', capacity: s.capacity ?? '' })} className="p-1 text-gray-400 hover:text-indigo-600"><Pencil className="w-4 h-4" /></button>
+                        <button onClick={async () => { if (window.confirm(`حذف ${s.name}؟ (يبقى طلابها بلا شعبة)`)) { await api(`/api/academy/sections/${s.id}`, 'DELETE').catch(err); load(); } }} className="p-1 text-gray-400 hover:text-red-600"><X className="w-4 h-4" /></button>
+                      </div>
+                    </div>
+                    {s.capacity ? <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden mt-2"><div className="wd-chip h-full" style={{ width: `${pct}%`, ['--chip' as any]: stt.bar }} /></div> : null}
+                    <div className="text-xs text-gray-500 mt-1">
+                      الحد الأدنى {s.min_students || '—'} · الأقصى {s.capacity || '—'}
+                      {s.seats_left != null && s.state !== 'full' ? ` · متبقي ${s.seats_left} مقعد` : ''}
+                      {s.missing_to_min ? ` · ينقص ${s.missing_to_min} للحد الأدنى` : ''}
+                      {s.schedule ? ` · ${s.schedule}` : ''}{s.location ? ` · ${s.location}` : ''}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
               {c.unassigned > 0 && <p className="text-xs text-amber-600">{c.unassigned} طالب بلا شعبة</p>}
             </div>
-            <form onSubmit={addSection} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input required className={input} placeholder="اسم الشعبة (مثال: بنات)" value={secForm.name} onChange={(e) => setSecForm({ ...secForm, name: e.target.value })} />
-              <input className={input} placeholder="الموعد" value={secForm.schedule} onChange={(e) => setSecForm({ ...secForm, schedule: e.target.value })} />
-              <button className="flex items-center justify-center gap-1 bg-indigo-600 text-white rounded-lg py-2 text-sm"><Plus className="w-4 h-4" />إضافة شعبة</button>
+            <form onSubmit={addSection} className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <input required className={input + ' col-span-2'} placeholder="اسم الشعبة (مثال: بنات)" value={secForm.name} onChange={(e) => setSecForm({ ...secForm, name: e.target.value })} />
+              <input type="number" min="0" className={input} placeholder={`أدنى ${c.section_min || ''}`} value={secForm.min_students} onChange={(e) => setSecForm({ ...secForm, min_students: e.target.value })} />
+              <input type="number" min="0" className={input} placeholder={`أقصى ${c.section_max || ''}`} value={secForm.capacity} onChange={(e) => setSecForm({ ...secForm, capacity: e.target.value })} />
+              <button className="flex items-center justify-center gap-1 bg-indigo-600 text-white rounded-lg py-2 text-sm"><Plus className="w-4 h-4" />شعبة</button>
+            </form>
+          </div>
+
+          <div className={card}>
+            <h2 className="font-bold text-gray-900 flex items-center gap-2 mb-1"><Package className="w-5 h-5 text-indigo-600" />ملحقات الدورة</h2>
+            <p className="text-xs text-gray-500 mb-3">إضافات يختارها الطالب (حقيبة تدريبية، كتاب، جلسة إضافية...) وتُضاف قيمتها لمستحقاته.</p>
+            <div className="space-y-2 mb-3">
+              {c.addons.length === 0 && <p className="text-sm text-gray-400">لا توجد ملحقات</p>}
+              {c.addons.map((a: any) => (
+                <div key={a.id} className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2 text-sm">
+                  <span><b>{a.name}</b> — {money(a.price)} <span className="text-xs text-gray-500">· اشترك {a.subscribers} طالب ({money(a.subscribers * a.price)})</span></span>
+                  <button onClick={async () => { if (window.confirm(`حذف الملحق "${a.name}"؟`)) { await api(`/api/academy/addons/${a.id}`, 'DELETE').catch(err); load(); } }} className="p-1 text-gray-400 hover:text-red-600"><X className="w-4 h-4" /></button>
+                </div>
+              ))}
+            </div>
+            <form onSubmit={addAddon} className="grid grid-cols-3 gap-2">
+              <input required className={input} placeholder="اسم الملحق" value={addonForm.name} onChange={(e) => setAddonForm({ ...addonForm, name: e.target.value })} />
+              <input type="number" min="0" className={input} placeholder="السعر" value={addonForm.price} onChange={(e) => setAddonForm({ ...addonForm, price: e.target.value })} />
+              <button className="flex items-center justify-center gap-1 bg-indigo-600 text-white rounded-lg py-2 text-sm"><Plus className="w-4 h-4" />إضافة</button>
             </form>
           </div>
 
@@ -252,14 +311,21 @@ export default function CourseDetail() {
 
       {student && (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && setStudent(null)}>
-          <form onSubmit={saveStudent} className="bg-white rounded-2xl shadow-2xl w-full max-w-md" dir="rtl">
+          <form onSubmit={saveStudent} className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto" dir="rtl">
             <div className="flex items-center justify-between p-5 border-b"><h3 className="text-lg font-bold">{student.id ? 'تعديل بيانات الطالب' : 'تسجيل طالب'}</h3><button type="button" onClick={() => setStudent(null)} className="p-2 hover:bg-gray-100 rounded-lg"><X className="w-5 h-5" /></button></div>
             <div className="p-5 grid grid-cols-2 gap-3">
               <input required className={input + ' col-span-2'} placeholder="اسم الطالب *" value={student.name} onChange={(e) => setStudent({ ...student, name: e.target.value })} />
-              <input className={input} dir="ltr" placeholder="الهاتف" value={student.phone || ''} onChange={(e) => setStudent({ ...student, phone: e.target.value })} />
+              <input className={input} dir="ltr" placeholder="رقم الهاتف" value={student.phone || ''} onChange={(e) => setStudent({ ...student, phone: e.target.value })} />
+              <input className={input} dir="ltr" placeholder="هاتف ولي الأمر" value={student.guardian_phone || ''} onChange={(e) => setStudent({ ...student, guardian_phone: e.target.value })} />
+              <input className={input} dir="ltr" placeholder="البريد الإلكتروني" value={student.email || ''} onChange={(e) => setStudent({ ...student, email: e.target.value })} />
+              <input className={input} placeholder="العنوان / المدينة" value={student.address || ''} onChange={(e) => setStudent({ ...student, address: e.target.value })} />
               <select className={input} value={student.section_id} onChange={(e) => setStudent({ ...student, section_id: e.target.value })}>
                 <option value="">بلا شعبة</option>
-                {c.sections.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                {c.sections.map((s: any) => <option key={s.id} value={s.id}>{s.name} ({s.students}{s.capacity ? `/${s.capacity}` : ''}){s.state === 'full' ? ' — ممتلئة' : ''}</option>)}
+              </select>
+              <select className={input} value={student.source || ''} onChange={(e) => setStudent({ ...student, source: e.target.value })}>
+                <option value="">من أين عرف بالدورة؟</option>
+                {Object.entries(SALES_CHANNELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
               <input type="number" min="0" className={input} placeholder={`الرسوم (افتراضي ${c.fee})`} value={student.fee} onChange={(e) => setStudent({ ...student, fee: e.target.value })} />
               <input type="number" min="0" className={input} placeholder="خصم" value={student.discount} onChange={(e) => setStudent({ ...student, discount: e.target.value })} />
@@ -268,8 +334,41 @@ export default function CourseDetail() {
                 <option value="active">منتسب</option><option value="completed">أنهى الدورة</option><option value="withdrawn">منسحب</option>
               </select>
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!student.certificate} onChange={(e) => setStudent({ ...student, certificate: e.target.checked })} />استلم الشهادة</label>
+              {c.addons.length > 0 && (
+                <div className="col-span-2 border-t pt-3">
+                  <div className="text-sm font-medium text-gray-700 mb-2">الملحقات</div>
+                  <div className="flex flex-wrap gap-2">
+                    {c.addons.map((a: any) => {
+                      const on = (student.addon_ids || []).includes(a.id);
+                      return (
+                        <label key={a.id} className={`flex items-center gap-1.5 text-xs border rounded-full px-3 py-1 cursor-pointer ${on ? 'bg-indigo-50 border-indigo-300 text-indigo-800' : 'border-gray-300'}`}>
+                          <input type="checkbox" checked={on} onChange={() => setStudent({ ...student, addon_ids: on ? student.addon_ids.filter((x: number) => x !== a.id) : [...(student.addon_ids || []), a.id] })} />
+                          {a.name} ({money(a.price)})
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              <textarea rows={2} className={input + ' col-span-2'} placeholder="ملاحظات" value={student.notes || ''} onChange={(e) => setStudent({ ...student, notes: e.target.value })} />
             </div>
             <div className="flex justify-end gap-2 p-5 border-t"><button type="button" onClick={() => setStudent(null)} className="px-4 py-2 rounded-lg border border-gray-300 text-sm">إلغاء</button><button className="px-5 py-2 rounded-lg bg-indigo-600 text-white text-sm">حفظ</button></div>
+          </form>
+        </div>
+      )}
+
+      {secEdit && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && setSecEdit(null)}>
+          <form onSubmit={saveSection} className="bg-white rounded-2xl shadow-2xl w-full max-w-sm" dir="rtl">
+            <div className="flex items-center justify-between p-5 border-b"><h3 className="text-lg font-bold">تعديل الشعبة</h3><button type="button" onClick={() => setSecEdit(null)} className="p-2 hover:bg-gray-100 rounded-lg"><X className="w-5 h-5" /></button></div>
+            <div className="p-5 grid grid-cols-2 gap-3">
+              <input required className={input + ' col-span-2'} placeholder="اسم الشعبة" value={secEdit.name} onChange={(e) => setSecEdit({ ...secEdit, name: e.target.value })} />
+              <label className="text-xs text-gray-600">الحد الأدنى<input type="number" min="0" className={input + ' w-full mt-1'} value={secEdit.min_students} onChange={(e) => setSecEdit({ ...secEdit, min_students: e.target.value })} /></label>
+              <label className="text-xs text-gray-600">الحد الأقصى<input type="number" min="0" className={input + ' w-full mt-1'} value={secEdit.capacity} onChange={(e) => setSecEdit({ ...secEdit, capacity: e.target.value })} /></label>
+              <input className={input + ' col-span-2'} placeholder="الموعد (مثال: السبت والثلاثاء 4-6م)" value={secEdit.schedule || ''} onChange={(e) => setSecEdit({ ...secEdit, schedule: e.target.value })} />
+              <input className={input + ' col-span-2'} placeholder="المكان / القاعة" value={secEdit.location || ''} onChange={(e) => setSecEdit({ ...secEdit, location: e.target.value })} />
+            </div>
+            <div className="flex justify-end gap-2 p-5 border-t"><button type="button" onClick={() => setSecEdit(null)} className="px-4 py-2 rounded-lg border border-gray-300 text-sm">إلغاء</button><button className="px-5 py-2 rounded-lg bg-indigo-600 text-white text-sm">حفظ</button></div>
           </form>
         </div>
       )}

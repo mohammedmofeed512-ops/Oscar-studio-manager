@@ -21,6 +21,8 @@ export default function CourseForm({ initial, onClose, onSaved }: Props) {
     marketing_notes: initial?.marketing_notes || '',
     notes: initial?.notes || '',
     sections_count: 1,
+    section_min: initial?.section_min ?? '',
+    section_max: initial?.section_max ?? '',
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -58,6 +60,8 @@ export default function CourseForm({ initial, onClose, onSaved }: Props) {
               <div><L>عدد الشعب</L><input type="number" min="0" max="20" className={input} value={f.sections_count} onChange={(e) => set('sections_count', e.target.value)} />
                 <p className="text-xs text-gray-400 mt-1">تُنشأ تلقائياً (شعبة أ، ب...) وتقدر تعدّل أسماءها لاحقاً</p></div>
             )}
+            <div><L>الحد الأدنى لكل شعبة</L><input type="number" min="0" className={input} value={f.section_min} onChange={(e) => set('section_min', e.target.value)} placeholder="أقل عدد لتنجح الشعبة" /></div>
+            <div><L>الحد الأقصى لكل شعبة</L><input type="number" min="0" className={input} value={f.section_max} onChange={(e) => set('section_max', e.target.value)} placeholder="عدد المقاعد" /></div>
             <div><L>رسوم الاشتراك للطالب</L><input type="number" min="0" className={input} value={f.fee} onChange={(e) => set('fee', e.target.value)} /></div>
           </div>
 

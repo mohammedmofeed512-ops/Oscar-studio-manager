@@ -47,7 +47,8 @@ const TABLES_FOR_BACKUP = [
   'login_streaks', 'user_badges', 'user_selected_badges',
   'admin_evaluations', 'company_feedback',
   'equipment', 'wedding_bookings', 'wedding_crew', 'wedding_equipment', 'wedding_payments', 'wedding_archives', 'wedding_archive_items', 'wedding_archive_checks',
-  'academy_courses', 'academy_sections', 'academy_students', 'academy_payments', 'academy_costs'
+  'academy_courses', 'academy_sections', 'academy_students', 'academy_payments', 'academy_costs',
+  'academy_addons', 'academy_student_addons', 'recorded_courses', 'recorded_sales', 'recorded_marketing'
 ];
 
 async function createBackup(type: string, label?: string) {
@@ -1309,7 +1310,8 @@ async function startServer() {
         'login_streaks', 'user_badges', 'user_selected_badges',
         'admin_evaluations', 'company_feedback',
   'equipment', 'wedding_bookings', 'wedding_crew', 'wedding_equipment', 'wedding_payments', 'wedding_archives', 'wedding_archive_items', 'wedding_archive_checks',
-  'academy_courses', 'academy_sections', 'academy_students', 'academy_payments', 'academy_costs'
+  'academy_courses', 'academy_sections', 'academy_students', 'academy_payments', 'academy_costs',
+  'academy_addons', 'academy_student_addons', 'recorded_courses', 'recorded_sales', 'recorded_marketing'
       ];
       await withTransaction(async (client) => {
         for (const table of [...tableOrder].reverse()) {
@@ -1373,7 +1375,8 @@ async function startServer() {
         'login_streaks', 'user_badges', 'user_selected_badges',
         'admin_evaluations', 'company_feedback',
   'equipment', 'wedding_bookings', 'wedding_crew', 'wedding_equipment', 'wedding_payments', 'wedding_archives', 'wedding_archive_items', 'wedding_archive_checks',
-  'academy_courses', 'academy_sections', 'academy_students', 'academy_payments', 'academy_costs'
+  'academy_courses', 'academy_sections', 'academy_students', 'academy_payments', 'academy_costs',
+  'academy_addons', 'academy_student_addons', 'recorded_courses', 'recorded_sales', 'recorded_marketing'
       ];
       await withTransaction(async (client) => {
         for (const table of [...tableOrder].reverse()) {

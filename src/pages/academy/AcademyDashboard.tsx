@@ -39,6 +39,14 @@ export default function AcademyDashboard() {
         ))}
       </div>
 
+      <Link to="/academy/recorded" className={`${card} !p-4 flex flex-wrap items-center gap-x-6 gap-y-1 hover:shadow-md`}>
+        <b className="text-gray-900">الدورات المسجلة</b>
+        <span className="text-sm text-gray-600">{d.recorded?.courses || 0} دورة</span>
+        <span className="text-sm text-gray-600">{d.recorded?.sales || 0} مبيعة</span>
+        <span className="text-sm text-green-700">إيراد {money(d.recorded?.revenue)}</span>
+        <span className="text-xs text-indigo-600 mr-auto">التفاصيل والقنوات ←</span>
+      </Link>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div className={card + ' lg:col-span-2'}>
           <h2 className="font-bold text-gray-900 mb-4">الدورات الحالية</h2>
@@ -51,7 +59,9 @@ export default function AcademyDashboard() {
                   <span className={`text-xs px-2 py-0.5 rounded-full border ${COURSE_STATUSES[c.status]?.color}`}>{COURSE_STATUSES[c.status]?.label}</span>
                 </div>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600 mt-1">
-                  <span>{c.students_count} طالب · {c.sections_count} شعبة</span>
+                  <span>{c.students_count} طالب{c.capacity_total ? ` من ${c.capacity_total} مقعد` : ''} · {c.sections_count} شعبة</span>
+                  {c.sections_below_min > 0 && <span className="text-red-600">{c.sections_below_min} شعبة دون الحد الأدنى</span>}
+                  {c.sections_full > 0 && <span className="text-indigo-600">{c.sections_full} ممتلئة</span>}
                   {c.total_hours > 0 && <span>{c.total_hours} ساعة</span>}
                   <span>{c.start_date || 'بدون تاريخ'}</span>
                   <span className="text-green-700">مُحصّل {money(c.collected)}</span>

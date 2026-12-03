@@ -30,7 +30,8 @@ import {
   Camera,
   Gem,
   HardDrive,
-  BookOpen
+  BookOpen,
+  PlayCircle
 } from 'lucide-react';
 
 import Notifications from '@/components/Notifications';
@@ -118,7 +119,9 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   const academyChildren: NavigationItem[] = [
     { name: 'لوحة الأكاديمي', href: '/academy', icon: LayoutDashboard },
-    { name: 'الدورات', href: '/academy/courses', icon: BookOpen },
+    { name: 'الدورات الحضورية', href: '/academy/courses', icon: BookOpen },
+    { name: 'الدورات المسجلة', href: '/academy/recorded', icon: PlayCircle },
+    { name: 'سجل الطلاب', href: '/academy/students', icon: Users },
   ];
   const academyNavigation: NavigationItem[] = [
     ...academyChildren,

@@ -22,3 +22,14 @@ export const PAY_STATUS: Record<string, { label: string; color: string }> = {
 };
 
 export const STUDENT_PAYMENT_KINDS: Record<string, string> = { deposit: 'دفعة أولى', installment: 'قسط', full: 'الرسوم كاملة' };
+
+export const SALES_CHANNELS: Record<string, string> = {
+  instagram: 'إنستغرام', facebook: 'فيسبوك', whatsapp: 'واتساب', tiktok: 'تيك توك', youtube: 'يوتيوب',
+  website: 'الموقع الإلكتروني', platform: 'منصة تعليمية', referral: 'توصية / معارف', direct: 'مباشر في الاستوديو', other: 'أخرى',
+};
+
+export const SECTION_STATE: Record<string, { label: string; color: string; bar: string }> = {
+  below_min: { label: 'دون الحد الأدنى', color: 'bg-red-100 text-red-700', bar: '#ef4444' },
+  ok: { label: 'تحقق الحد الأدنى', color: 'bg-green-100 text-green-800', bar: '#22c55e' },
+  full: { label: 'ممتلئة', color: 'bg-indigo-100 text-indigo-800', bar: '#6366f1' },
+};
