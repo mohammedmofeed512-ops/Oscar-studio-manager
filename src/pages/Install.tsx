@@ -57,25 +57,35 @@ export default function Install() {
 
         <div className="grid sm:grid-cols-2 gap-4">
           <div className={`${card} ${device === 'mac' ? 'ring-2 ring-indigo-400' : ''}`}>
-            <h2 className="font-bold text-gray-900 flex items-center gap-2 mb-2"><Laptop className="w-5 h-5" />نسخة الماك</h2>
-            <a href={`/download/oscar-mac.command?url=${q}`} className="inline-flex items-center gap-2 bg-indigo-600 text-white rounded-lg px-4 py-2 text-sm"><Download className="w-4 h-4" />تحميل Oscar-Mac</a>
-            <ol className="text-sm text-gray-600 mt-3 space-y-1 list-decimal pr-5">
-              <li>انقل الملف إلى سطح المكتب أو مجلد التطبيقات.</li>
-              <li>أول مرة فقط: افتح Terminal واكتب <code dir="ltr" className="bg-gray-100 px-1 rounded">chmod +x ~/Downloads/Oscar-Mac.command</code> ثم كليك يمين على الملف ← فتح.</li>
-              <li>بعدها يكفي دبل كليك، ويفتح البرنامج بنافذة مستقلة.</li>
+            <h2 className="font-bold text-gray-900 flex items-center gap-2 mb-2"><Laptop className="w-5 h-5" />ماك (بدون تحميل أي ملف)</h2>
+            <div className="text-sm text-gray-700 font-medium">من Safari:</div>
+            <ol className="text-sm text-gray-600 space-y-1 list-decimal pr-5 mb-2">
+              <li>افتح الرابط أعلاه في Safari.</li>
+              <li>من شريط القوائم: ملف (File) ← إضافة إلى Dock (Add to Dock).</li>
+              <li>تظهر أيقونة أوسكار في الـDock وتفتح كتطبيق مستقل.</li>
             </ol>
-            <p className="text-xs text-gray-400 mt-2">أو من Chrome: القائمة ⋮ ← حفظ ومشاركة ← تثبيت الصفحة كتطبيق.</p>
+            <div className="text-sm text-gray-700 font-medium">أو من Chrome:</div>
+            <ol className="text-sm text-gray-600 space-y-1 list-decimal pr-5">
+              <li>افتح الرابط في Chrome، ثم القائمة ⋮ ← «إرسال وحفظ ومشاركة» (Cast, save and share).</li>
+              <li>اختر «تثبيت الصفحة كتطبيق» أو «إنشاء اختصار» وفعّل «فتح كنافذة».</li>
+            </ol>
+            <details className="text-xs text-gray-400 mt-2"><summary className="cursor-pointer">طريقة بديلة: ملف تشغيل</summary>
+              <a href={`/download/oscar-mac.command?url=${q}`} className="inline-flex items-center gap-1 underline mt-1"><Download className="w-3 h-3" />تحميل Oscar-Mac</a>
+              <div className="mt-1">ثم في Terminal: <code dir="ltr">xattr -c ~/Downloads/Oscar-Mac.command; chmod +x ~/Downloads/Oscar-Mac.command</code></div>
+            </details>
           </div>
 
           <div className={`${card} ${device === 'windows' ? 'ring-2 ring-indigo-400' : ''}`}>
-            <h2 className="font-bold text-gray-900 flex items-center gap-2 mb-2"><Monitor className="w-5 h-5" />نسخة الويندوز</h2>
-            <a href={`/download/oscar-windows.cmd?url=${q}`} className="inline-flex items-center gap-2 bg-indigo-600 text-white rounded-lg px-4 py-2 text-sm"><Download className="w-4 h-4" />تحميل Oscar-Windows</a>
-            <ol className="text-sm text-gray-600 mt-3 space-y-1 list-decimal pr-5">
-              <li>انقل الملف إلى سطح المكتب.</li>
-              <li>دبل كليك عليه. إذا ظهرت رسالة Windows protected your PC اضغط More info ← Run anyway (مرة واحدة).</li>
-              <li>يفتح البرنامج بنافذة مستقلة عبر Edge.</li>
+            <h2 className="font-bold text-gray-900 flex items-center gap-2 mb-2"><Monitor className="w-5 h-5" />ويندوز (بدون تحميل أي ملف)</h2>
+            <ol className="text-sm text-gray-600 space-y-1 list-decimal pr-5">
+              <li>افتح الرابط في Chrome أو Edge.</li>
+              <li>Chrome: القائمة ⋮ ← «إرسال وحفظ ومشاركة» ← «إنشاء اختصار» وفعّل «فتح كنافذة».</li>
+              <li>Edge: القائمة … ← المزيد من الأدوات ← «تثبيت الصفحة كتطبيق» / «Pin to taskbar».</li>
+              <li>تظهر أيقونة أوسكار على سطح المكتب وشريط المهام.</li>
             </ol>
-            <p className="text-xs text-gray-400 mt-2">أو من Edge: القائمة … ← التطبيقات ← تثبيت هذا الموقع كتطبيق.</p>
+            <details className="text-xs text-gray-400 mt-2"><summary className="cursor-pointer">طريقة بديلة: ملف تشغيل</summary>
+              <a href={`/download/oscar-windows.cmd?url=${q}`} className="inline-flex items-center gap-1 underline mt-1"><Download className="w-3 h-3" />تحميل Oscar-Windows</a>
+            </details>
           </div>
 
           <div className={`${card} ${device === 'ios' ? 'ring-2 ring-indigo-400' : ''}`}>
