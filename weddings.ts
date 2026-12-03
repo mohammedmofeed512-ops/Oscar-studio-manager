@@ -104,6 +104,9 @@ export async function initWeddingsSchema(q: (sql: string) => Promise<any>) {
       UNIQUE (archive_id, item_id)
     );
   `);
+  await q(`ALTER TABLE wedding_archive_items ADD COLUMN IF NOT EXISTS category TEXT`);
+  await q(`UPDATE wedding_archive_items SET category = CASE WHEN item_key LIKE '%_raw' THEN 'raw' ELSE 'final' END WHERE category IS NULL`);
+  await q(`ALTER TABLE wedding_archives ADD COLUMN IF NOT EXISTS content TEXT DEFAULT 'all'`);
 }
 
 const addDays = (d: string, n: number) => {
@@ -178,23 +181,31 @@ export function archiveStatus(copies: any[]) {
   return copies.some((c) => (c.items_done || 0) > 0) ? 'partial' : 'unverified';
 }
 
+// Raw footage and the ready-to-deliver files are archived and tracked separately
+export function archiveStatuses(copies: any[]) {
+  const of = (g: string) => archiveStatus(copies.filter((c) => (c.content || 'all') === 'all' || c.content === g));
+  const raw = of('raw'), final = of('final');
+  const overall = raw === 'complete' && final === 'complete' ? 'complete' : raw === 'none' && final === 'none' ? 'none' : 'partial';
+  return { archive_status: overall, archive_status_raw: raw, archive_status_final: final };
+}
+
 // The files of one wedding that must reach the archive: raw footage and final edit for each covered part
 export async function ensureArchiveItems(bookingId: number) {
   const b = await getOne('SELECT segments FROM wedding_bookings WHERE id = ?', [bookingId]);
   if (!b) return;
   let segs: string[] = [];
   try { segs = JSON.parse(b.segments || '[]'); } catch {}
-  const wanted: { key: string; label: string }[] = [];
-  if (!segs.length) wanted.push({ key: 'all_raw', label: 'المادة الخام' }, { key: 'all_edit', label: 'المونتاج النهائي' });
+  const wanted: { key: string; label: string; category: string }[] = [];
+  if (!segs.length) wanted.push({ key: 'all_raw', label: 'المادة الخام', category: 'raw' }, { key: 'all_edit', label: 'المونتاج النهائي', category: 'final' });
   for (const sg of segs) {
     if (!SEGMENTS[sg]) continue;
-    wanted.push({ key: `${sg}_raw`, label: `${SEGMENTS[sg]} — المادة الخام` }, { key: `${sg}_edit`, label: `${SEGMENTS[sg]} — المونتاج النهائي` });
+    wanted.push({ key: `${sg}_raw`, label: `${SEGMENTS[sg]} — الخام`, category: 'raw' }, { key: `${sg}_edit`, label: `${SEGMENTS[sg]} — المونتاج`, category: 'final' });
   }
   const have = await getAll('SELECT item_key FROM wedding_archive_items WHERE booking_id = ?', [bookingId]);
   const keys = new Set(have.map((h: any) => h.item_key));
   let sort = have.length;
   for (const w of wanted) {
-    if (!keys.has(w.key)) await run('INSERT INTO wedding_archive_items (booking_id, item_key, label, sort) VALUES (?, ?, ?, ?)', [bookingId, w.key, w.label, sort++]);
+    if (!keys.has(w.key)) await run('INSERT INTO wedding_archive_items (booking_id, item_key, label, sort, category) VALUES (?, ?, ?, ?, ?)', [bookingId, w.key, w.label, sort++, w.category]);
   }
 }
 
@@ -209,10 +220,11 @@ async function archivesFor(bookingId: number) {
   for (const c of copies) {
     const checks = await getAll('SELECT item_id, checked_at FROM wedding_archive_checks WHERE archive_id = ?', [c.id]);
     const done = new Map(checks.map((k: any) => [k.item_id, k.checked_at]));
-    c.items = items.map((it: any) => ({ id: it.id, label: it.label, checked_at: done.get(it.id) || null }));
-    c.items_total = items.length;
+    const mine = items.filter((it: any) => !c.content || c.content === 'all' || it.category === c.content);
+    c.items = mine.map((it: any) => ({ id: it.id, label: it.label, category: it.category, checked_at: done.get(it.id) || null }));
+    c.items_total = c.items.length;
     c.items_done = c.items.filter((it: any) => it.checked_at).length;
-    c.verified = items.length > 0 && c.items_done === items.length ? 1 : 0;
+    c.verified = c.items_total > 0 && c.items_done === c.items_total ? 1 : 0;
   }
   return copies;
 }
@@ -346,7 +358,7 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
       await ensureArchiveItems(id);
       const archives = await archivesFor(id);
       res.json({ ...decorate(b, await paidTotal(id)), crew, equipment, payments, conflicts: await conflictsFor(b),
-        archives, archive_status: archiveStatus(archives), folder_suggestion: suggestFolder(b), archive_items: await archiveItems(id) });
+        archives, ...archiveStatuses(archives), folder_suggestion: suggestFolder(b), archive_items: await archiveItems(id) });
     } catch (e) { fail(req, res, e); }
   });
 
@@ -463,8 +475,8 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
       const row = await getOne('SELECT * FROM wedding_equipment WHERE id = ?', [Number(req.params.id)]);
       if (!row) return res.status(404).json({ error: 'غير موجود' });
       if (card_state === 'backed_up' && !force) {
-        const st = archiveStatus(await archivesFor(row.booking_id));
-        if (st !== 'complete') return res.status(409).json({ error: 'لم تصل كل ملفات العريس بعد إلى نسختين على جهازين مختلفين (راجع قسم الأرشيف)', needs_force: true });
+        const st = archiveStatuses(await archivesFor(row.booking_id)).archive_status_raw;
+        if (st !== 'complete') return res.status(409).json({ error: 'المادة الخام لم تصل بعد كاملة إلى نسختين على جهازين مختلفين (راجع قسم الأرشيف — الخام)', needs_force: true });
       }
       if (card_state === 'formatted' && row.card_state !== 'backed_up' && !force) {
         return res.status(409).json({ error: 'لا تُفرمت الكرت قبل تأكيد النسخة الاحتياطية على جهاز ثانٍ', needs_force: true });
@@ -524,14 +536,15 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
       const b = await getOne('SELECT * FROM wedding_bookings WHERE id = ?', [id]);
       if (b && !b.folder_name) await run('UPDATE wedding_bookings SET folder_name = ? WHERE id = ?', [suggestFolder(b), id]);
       await ensureArchiveItems(id);
-      const r = await run(`INSERT INTO wedding_archives (booking_id, copy_type, equipment_id, path, verified, verified_at, notes) VALUES (?, ?, ?, ?, 0, NULL, ?)`,
-        [id, copy_type === 'backup' ? 'backup' : 'primary', Number(equipment_id), path || null, notes || null]);
+      const content = req.body.content === 'raw' ? 'raw' : 'final';
+      const r = await run(`INSERT INTO wedding_archives (booking_id, copy_type, equipment_id, path, verified, verified_at, notes, content) VALUES (?, ?, ?, ?, 0, NULL, ?, ?)`,
+        [id, copy_type === 'backup' ? 'backup' : 'primary', Number(equipment_id), path || null, notes || null, content]);
       if (verified) {
-        for (const it of await archiveItems(id)) await run('INSERT INTO wedding_archive_checks (archive_id, item_id, checked_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING', [r.id, it.id, today()]);
+        for (const it of (await archiveItems(id)).filter((x: any) => x.category === content)) await run('INSERT INTO wedding_archive_checks (archive_id, item_id, checked_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING', [r.id, it.id, today()]);
         await syncVerified(r.id);
       }
       const copies = await archivesFor(id);
-      res.json({ id: r.id, archive_status: archiveStatus(copies) });
+      res.json({ id: r.id, ...archiveStatuses(copies) });
     } catch (e) { fail(req, res, e); }
   });
 
@@ -551,7 +564,9 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
       const a = await getOne('SELECT * FROM wedding_archives WHERE id = ?', [Number(req.params.id)]);
       if (!a) return res.status(404).json({ error: 'غير موجود' });
       const { item_id, done } = req.body;
-      const ids = item_id === 'all' ? (await archiveItems(a.booking_id)).map((i: any) => i.id) : [Number(item_id)];
+      const ids = item_id === 'all'
+        ? (await archiveItems(a.booking_id)).filter((i: any) => !a.content || a.content === 'all' || i.category === a.content).map((i: any) => i.id)
+        : [Number(item_id)];
       for (const iid of ids) {
         if (done) await run('INSERT INTO wedding_archive_checks (archive_id, item_id, checked_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING', [a.id, iid, today()]);
         else await run('DELETE FROM wedding_archive_checks WHERE archive_id = ? AND item_id = ?', [a.id, iid]);
@@ -566,7 +581,8 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
       const label = String(req.body.label || '').trim();
       if (!label) return res.status(400).json({ error: 'اكتب اسم الملف' });
       const n = await getOne('SELECT COUNT(*) AS n FROM wedding_archive_items WHERE booking_id = ?', [Number(req.params.id)]);
-      const r = await run('INSERT INTO wedding_archive_items (booking_id, item_key, label, sort) VALUES (?, ?, ?, ?)', [Number(req.params.id), `custom_${Date.now()}`, label, Number(n?.n || 0)]);
+      const category = req.body.category === 'raw' ? 'raw' : 'final';
+      const r = await run('INSERT INTO wedding_archive_items (booking_id, item_key, label, sort, category) VALUES (?, ?, ?, ?, ?)', [Number(req.params.id), `custom_${Date.now()}`, label, Number(n?.n || 0), category]);
       for (const c of await getAll('SELECT id FROM wedding_archives WHERE booking_id = ?', [Number(req.params.id)])) await syncVerified(c.id);
       res.json({ id: r.id });
     } catch (e) { fail(req, res, e); }
@@ -604,7 +620,7 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
         const copies = await archivesFor(b.id);
         all.push(...copies);
         rows.push({ id: b.id, groom_name: b.groom_name, event_date: b.event_date, status: b.status,
-          folder_name: b.folder_name || suggestFolder(b), folder_saved: !!b.folder_name, copies, archive_status: archiveStatus(copies) });
+          folder_name: b.folder_name || suggestFolder(b), folder_saved: !!b.folder_name, copies, ...archiveStatuses(copies) });
       }
       const devices = await getAll(`SELECT e.id, e.code, e.name, e.kind, e.capacity_gb,
           COUNT(a.id) AS copies, COUNT(DISTINCT a.booking_id) AS grooms
@@ -613,7 +629,7 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
       res.json({ rows, devices: devices.map((d: any) => ({ ...d, copies: Number(d.copies), grooms: Number(d.grooms),
         list: all.filter((a: any) => a.equipment_id === d.id).map((a: any) => {
           const b = bookings.find((x: any) => x.id === a.booking_id);
-          return { booking_id: a.booking_id, groom_name: b?.groom_name, event_date: b?.event_date, copy_type: a.copy_type, verified: a.verified, path: a.path, items_done: a.items_done, items_total: a.items_total };
+          return { booking_id: a.booking_id, groom_name: b?.groom_name, event_date: b?.event_date, copy_type: a.copy_type, content: a.content, verified: a.verified, path: a.path, items_done: a.items_done, items_total: a.items_total };
         }) })) });
     } catch (e) { fail(req, res, e); }
   });
@@ -643,7 +659,7 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
         WHERE b.${ACTIVE} AND b.status <> 'delivered' GROUP BY b.id HAVING b.total_price - COALESCE(SUM(p.amount),0) > 0 ORDER BY b.event_date`);
       const shotRows = await getAll(`SELECT id FROM wedding_bookings WHERE status IN ('shot','editing','ready','delivered')`);
       let noBackup = 0;
-      for (const r of shotRows) if (archiveStatus(await archivesFor(r.id)) !== 'complete') noBackup++;
+      for (const r of shotRows) if (archiveStatuses(await archivesFor(r.id)).archive_status !== 'complete') noBackup++;
       res.json({ today: t, week: weekFull, deliveries, cards, no_backup: noBackup, unpaid: unpaid.map((u: any) => ({ ...u, remaining: Number(u.total_price) - Number(u.paid) })) });
     } catch (e) { fail(req, res, e); }
   });

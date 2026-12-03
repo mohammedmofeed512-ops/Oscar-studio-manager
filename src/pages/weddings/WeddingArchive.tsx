@@ -60,28 +60,32 @@ export default function WeddingArchive() {
           <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="bg-gray-50 text-gray-600">
-                <tr><th className="text-right p-3">العريس</th><th className="text-right p-3">اسم المجلد</th><th className="text-right p-3">النسخة الأصلية</th><th className="text-right p-3">النسخة الاحتياطية</th><th className="text-right p-3">الحماية</th></tr>
+                <tr><th className="text-right p-3">العريس</th><th className="text-right p-3">اسم المجلد</th><th className="text-right p-3">① الخام</th><th className="text-right p-3">② الجاهز للتسليم</th><th className="text-right p-3">الحماية</th></tr>
               </thead>
               <tbody>
                 {rows.length === 0 && <tr><td colSpan={5} className="p-8 text-center text-gray-400">لا نتائج</td></tr>}
                 {rows.map((r: any) => {
-                  const cell = (type: string) => {
-                    const cs = r.copies.filter((c: any) => c.copy_type === type);
-                    if (!cs.length) return <span className="text-red-500 text-xs">غير مسجلة</span>;
-                    return cs.map((c: any) => (
-                      <div key={c.id} className="text-xs">
-                        <b className="font-mono">{c.code}</b>{c.name ? ` · ${c.name}` : ''} {c.verified ? <span className="text-green-600">✓ كل الملفات</span> : <span className="text-amber-600">({c.items_done}/{c.items_total} ملفات)</span>}
-                        {!c.verified && c.items_done > 0 && <div className="text-amber-700">ناقص: {c.items.filter((it: any) => !it.checked_at).map((it: any) => it.label).join('، ')}</div>}
-                        {c.path && <div className="text-gray-400 font-mono" dir="ltr">{c.path}</div>}
+                  const cell = (group: string, st: string) => {
+                    const cs = r.copies.filter((c: any) => c.content === group || c.content === 'all');
+                    return (
+                      <div className="space-y-1">
+                        <span className={`text-[11px] px-2 py-0.5 rounded-full whitespace-nowrap ${ARCHIVE_STATUS[st].color}`}>{ARCHIVE_STATUS[st].label}</span>
+                        {cs.map((c: any) => (
+                          <div key={c.id} className="text-xs">
+                            {c.copy_type === 'backup' ? 'احتياطية' : 'أصلية'}: <b className="font-mono">{c.code}</b> {c.verified ? <span className="text-green-600">✓</span> : <span className="text-amber-600">({c.items_done}/{c.items_total})</span>}
+                            {c.path && <span className="text-gray-400 font-mono mr-1" dir="ltr">{c.path}</span>}
+                            {!c.verified && c.items_done > 0 && <div className="text-amber-700">ناقص: {c.items.filter((it: any) => !it.checked_at).map((it: any) => it.label).join('، ')}</div>}
+                          </div>
+                        ))}
                       </div>
-                    ));
+                    );
                   };
                   return (
                     <tr key={r.id} onClick={() => navigate(`/weddings/bookings/${r.id}`)} className="border-t border-gray-100 hover:bg-gray-50 cursor-pointer align-top">
                       <td className="p-3 font-medium">{r.groom_name}<div className="text-xs text-gray-400">{r.event_date} · {STATUSES[r.status]?.label}</div></td>
                       <td className="p-3 font-mono text-xs" dir="ltr">{r.folder_name}{!r.folder_saved && <div className="text-gray-400" dir="rtl">(مقترح)</div>}</td>
-                      <td className="p-3">{cell('primary')}</td>
-                      <td className="p-3">{cell('backup')}</td>
+                      <td className="p-3">{cell('raw', r.archive_status_raw)}</td>
+                      <td className="p-3">{cell('final', r.archive_status_final)}</td>
                       <td className="p-3"><span className={`text-xs px-2 py-0.5 rounded-full whitespace-nowrap ${ARCHIVE_STATUS[r.archive_status].color}`}>{ARCHIVE_STATUS[r.archive_status].label}</span></td>
                     </tr>
                   );
@@ -107,7 +111,7 @@ export default function WeddingArchive() {
                   {dev.list.map((x: any, i: number) => (
                     <button key={i} onClick={() => navigate(`/weddings/bookings/${x.booking_id}`)} className="w-full flex justify-between text-xs bg-gray-50 rounded-md px-2 py-1.5 hover:bg-gray-100">
                       <span>{x.groom_name} · {x.event_date}</span>
-                      <span className={x.copy_type === 'backup' ? 'text-blue-700' : 'text-gray-600'}>{x.copy_type === 'backup' ? 'احتياطية' : 'أصلية'} · {x.items_done}/{x.items_total}{x.verified ? ' ✓' : ''}</span>
+                      <span className={x.copy_type === 'backup' ? 'text-blue-700' : 'text-gray-600'}>{x.content === 'raw' ? 'خام' : x.content === 'final' ? 'جاهز' : ''} {x.copy_type === 'backup' ? 'احتياطية' : 'أصلية'} · {x.items_done}/{x.items_total}{x.verified ? ' ✓' : ''}</span>
                     </button>
                   ))}
                 </div>
