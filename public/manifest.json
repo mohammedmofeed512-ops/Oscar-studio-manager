@@ -1,12 +1,12 @@
 {
-  "name": "Oscar Team Work",
+  "name": "Oscar Studio",
   "short_name": "Oscar",
   "description": "نظام إدارة الاستوديو",
   "start_url": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#ffffff",
-  "theme_color": "#4f46e5",
+  "background_color": "#46593c",
+  "theme_color": "#46593c",
   "lang": "ar",
   "dir": "rtl",
   "icons": [
