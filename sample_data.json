@@ -1,0 +1,132 @@
+{
+  "_export_date": [{ "date": "2026-03-10T12:00:00.000Z" }],
+  "team": [
+    { "id": 1, "name": "اسلام مفيد", "role": "مدير", "phone": "0501234567", "type": "admin", "contract_type": "contract", "salary": 15000, "piece_name": null, "piece_price": null, "services": null, "description": "مدير الاستوديو", "avatar": null, "avatar_icon": null, "reward": 0 },
+    { "id": 2, "name": "احمد حسن", "role": "مدير", "phone": "0507654321", "type": "admin", "contract_type": "contract", "salary": 15000, "piece_name": null, "piece_price": null, "services": null, "description": "مدير العمليات", "avatar": null, "avatar_icon": null, "reward": 0 },
+    { "id": 3, "name": "محمد مفيد", "role": "مدير", "phone": "0509876543", "type": "admin", "contract_type": "contract", "salary": 15000, "piece_name": null, "piece_price": null, "services": null, "description": "مدير التسويق", "avatar": null, "avatar_icon": null, "reward": 0 },
+    { "id": 4, "name": "خالد العتيبي", "role": "مصور", "phone": "0551112233", "type": "member", "contract_type": "piecework", "salary": null, "piece_name": "تصوير", "piece_price": 500, "services": "[{\"name\":\"تصوير فوتوغرافي\",\"price\":500},{\"name\":\"تصوير فيديو\",\"price\":800}]", "description": "مصور محترف - خبرة 5 سنوات", "avatar": null, "avatar_icon": "📷", "reward": 200 },
+    { "id": 5, "name": "سارة القحطاني", "role": "مصممة", "phone": "0552223344", "type": "member", "contract_type": "contract", "salary": 8000, "piece_name": null, "piece_price": null, "services": "[{\"name\":\"تصميم شعار\",\"price\":1500},{\"name\":\"تصميم هوية بصرية\",\"price\":3000}]", "description": "مصممة جرافيك - متخصصة في الهوية البصرية", "avatar": null, "avatar_icon": "🎨", "reward": 500 },
+    { "id": 6, "name": "عمر الشهري", "role": "مونتير", "phone": "0553334455", "type": "member", "contract_type": "piecework", "salary": null, "piece_name": "مونتاج", "piece_price": 700, "services": "[{\"name\":\"مونتاج فيديو\",\"price\":700},{\"name\":\"موشن جرافيك\",\"price\":1200}]", "description": "محرر فيديو ومونتير", "avatar": null, "avatar_icon": "🎬", "reward": 0 },
+    { "id": 7, "name": "نورة الحربي", "role": "كاتبة محتوى", "phone": "0554445566", "type": "member", "contract_type": "contract", "salary": 6000, "piece_name": null, "piece_price": null, "services": "[{\"name\":\"كتابة محتوى\",\"price\":300},{\"name\":\"إدارة حسابات\",\"price\":2000}]", "description": "كاتبة محتوى وإدارة سوشيال ميديا", "avatar": null, "avatar_icon": "✍️", "reward": 150 },
+    { "id": 8, "name": "فهد الدوسري", "role": "متدرب تصوير", "phone": "0555556677", "type": "trainee", "contract_type": "piecework", "salary": null, "piece_name": null, "piece_price": null, "services": null, "description": "متدرب في قسم التصوير", "avatar": null, "avatar_icon": "📸", "reward": 0 },
+    { "id": 9, "name": "ريم السبيعي", "role": "متدربة تصميم", "phone": "0556667788", "type": "trainee", "contract_type": "piecework", "salary": null, "piece_name": null, "piece_price": null, "services": null, "description": "متدربة في قسم التصميم", "avatar": null, "avatar_icon": "🖌️", "reward": 0 },
+    { "id": 10, "name": "شركة الأفق للتسويق", "role": "شريك تسويقي", "phone": "0112345678", "type": "partner", "contract_type": "piecework", "salary": null, "piece_name": null, "piece_price": null, "services": null, "description": "شريك استراتيجي في التسويق الرقمي", "avatar": null, "avatar_icon": "🏢", "reward": 0 }
+  ],
+  "projects": [
+    { "id": 1, "title": "حفل زفاف آل المطيري", "type": "wedding", "client": "عبدالله المطيري", "status": "completed", "date": "2026-02-15", "budget": 25000, "description": "تغطية كاملة لحفل زفاف - تصوير فوتو وفيديو مع مونتاج", "created_by": "اسلام مفيد", "category": "non-piecework", "payment_status": "paid", "partner_id": null, "account_manager_id": null, "partner_policy": null, "partner_package": null },
+    { "id": 2, "title": "إدارة محتوى مطعم البيت", "type": "content", "client": "مطعم البيت العربي", "status": "in_progress", "date": "2026-03-01", "budget": 8000, "description": "إدارة حسابات السوشيال ميديا وإنتاج محتوى شهري", "created_by": "احمد حسن", "category": "non-piecework", "payment_status": "unpaid", "partner_id": 10, "account_manager_id": 3, "partner_policy": "نشر 3 بوستات أسبوعياً + ريلز واحد", "partner_package": "الباقة الفضية - 8000 ريال شهرياً" },
+    { "id": 3, "title": "إعلان تجاري لشركة النور", "type": "commercial", "client": "شركة النور للتقنية", "status": "in_progress", "date": "2026-03-05", "budget": 15000, "description": "إنتاج إعلان تجاري 30 ثانية للتلفزيون والسوشيال ميديا", "created_by": "اسلام مفيد", "category": "non-piecework", "payment_status": "unpaid", "partner_id": null, "account_manager_id": null, "partner_policy": null, "partner_package": null },
+    { "id": 4, "title": "تغطية حملة خيرية", "type": "charity", "client": "جمعية البر الخيرية", "status": "pending", "date": "2026-03-20", "budget": 0, "description": "تغطية تصويرية مجانية لحملة إفطار صائم", "created_by": "محمد مفيد", "category": "non-piecework", "payment_status": "unpaid", "partner_id": null, "account_manager_id": null, "partner_policy": null, "partner_package": null },
+    { "id": 5, "title": "جلسة تصوير منتجات أزياء", "type": "commercial", "client": "متجر أناقة", "status": "completed", "date": "2026-02-20", "budget": 5000, "description": "تصوير 50 منتج للمتجر الإلكتروني", "created_by": "احمد حسن", "category": "piecework", "payment_status": "paid", "partner_id": null, "account_manager_id": null, "partner_policy": null, "partner_package": null },
+    { "id": 6, "title": "حفل زفاف آل الغامدي", "type": "wedding", "client": "سعود الغامدي", "status": "pending", "date": "2026-04-10", "budget": 30000, "description": "تغطية شاملة مع طائرة درون وبث مباشر", "created_by": "اسلام مفيد", "category": "non-piecework", "payment_status": "unpaid", "partner_id": null, "account_manager_id": null, "partner_policy": null, "partner_package": null }
+  ],
+  "tasks": [
+    { "id": 1, "title": "تصوير حفل الاستقبال", "project_id": 1, "assigned_to": 4, "priority": "high", "status": "done", "due_date": "2026-02-15", "created_by": "اسلام مفيد", "description": "تصوير فوتوغرافي لحفل الاستقبال كاملاً", "service_name": "تصوير فوتوغرافي", "service_price": 500, "content_text": null, "caption": null, "hashtags": null, "publish_accounts": null, "supervisor_id": 1, "content_type": null, "pieces_count": 1, "project_item_id": null, "participating_trainees": "[8]", "client_approval": "approved" },
+    { "id": 2, "title": "مونتاج فيديو الزفاف", "project_id": 1, "assigned_to": 6, "priority": "high", "status": "done", "due_date": "2026-02-25", "created_by": "اسلام مفيد", "description": "مونتاج الفيديو النهائي مع المؤثرات والموسيقى", "service_name": "مونتاج فيديو", "service_price": 700, "content_text": null, "caption": null, "hashtags": null, "publish_accounts": null, "supervisor_id": 1, "content_type": null, "pieces_count": 1, "project_item_id": null, "participating_trainees": null, "client_approval": "approved" },
+    { "id": 3, "title": "تصميم بوست إعلاني", "project_id": 2, "assigned_to": 5, "priority": "medium", "status": "done", "due_date": "2026-03-05", "created_by": "احمد حسن", "description": "تصميم بوست إعلاني لعرض خاص", "service_name": "تصميم شعار", "service_price": 1500, "content_text": "عرض خاص على الأطباق الرئيسية - خصم 20%", "caption": "استمتع بأشهى الأطباق العربية الأصيلة 🍽️", "hashtags": "#مطعم_البيت #عروض #أكل_عربي", "publish_accounts": "انستقرام، تويتر", "supervisor_id": 2, "content_type": "بوست", "pieces_count": 1, "project_item_id": null, "participating_trainees": "[9]", "client_approval": "approved" },
+    { "id": 4, "title": "كتابة محتوى أسبوعي", "project_id": 2, "assigned_to": 7, "priority": "medium", "status": "in_progress", "due_date": "2026-03-10", "created_by": "احمد حسن", "description": "كتابة 3 بوستات لهذا الأسبوع", "service_name": "كتابة محتوى", "service_price": 300, "content_text": null, "caption": null, "hashtags": null, "publish_accounts": null, "supervisor_id": 2, "content_type": "بوست", "pieces_count": 3, "project_item_id": null, "participating_trainees": null, "client_approval": "pending" },
+    { "id": 5, "title": "تصوير الإعلان التجاري", "project_id": 3, "assigned_to": 4, "priority": "high", "status": "in_progress", "due_date": "2026-03-12", "created_by": "اسلام مفيد", "description": "تصوير الإعلان في الاستوديو مع الممثلين", "service_name": "تصوير فيديو", "service_price": 800, "content_text": null, "caption": null, "hashtags": null, "publish_accounts": null, "supervisor_id": 1, "content_type": null, "pieces_count": 1, "project_item_id": null, "participating_trainees": "[8,9]", "client_approval": "pending" },
+    { "id": 6, "title": "مونتاج الإعلان", "project_id": 3, "assigned_to": 6, "priority": "high", "status": "todo", "due_date": "2026-03-18", "created_by": "اسلام مفيد", "description": "مونتاج نهائي للإعلان التجاري", "service_name": "مونتاج فيديو", "service_price": 700, "content_text": null, "caption": null, "hashtags": null, "publish_accounts": null, "supervisor_id": 1, "content_type": null, "pieces_count": 1, "project_item_id": null, "participating_trainees": null, "client_approval": "pending" },
+    { "id": 7, "title": "تصوير حملة إفطار صائم", "project_id": 4, "assigned_to": 4, "priority": "low", "status": "todo", "due_date": "2026-03-20", "created_by": "محمد مفيد", "description": "تغطية تصويرية لتوزيع وجبات الإفطار", "service_name": null, "service_price": null, "content_text": null, "caption": null, "hashtags": null, "publish_accounts": null, "supervisor_id": 3, "content_type": null, "pieces_count": 1, "project_item_id": null, "participating_trainees": "[8,9]", "client_approval": "pending" },
+    { "id": 8, "title": "تصوير منتجات - الدفعة الأولى", "project_id": 5, "assigned_to": 4, "priority": "medium", "status": "done", "due_date": "2026-02-20", "created_by": "احمد حسن", "description": "تصوير 25 منتج - الدفعة الأولى", "service_name": "تصوير فوتوغرافي", "service_price": 500, "content_text": null, "caption": null, "hashtags": null, "publish_accounts": null, "supervisor_id": 2, "content_type": null, "pieces_count": 25, "project_item_id": 4, "participating_trainees": "[8]", "client_approval": "approved" },
+    { "id": 9, "title": "تصميم ريلز تعريفي", "project_id": 2, "assigned_to": 6, "priority": "medium", "status": "todo", "due_date": "2026-03-15", "created_by": "احمد حسن", "description": "إنتاج ريلز قصير يعرف بالمطعم", "service_name": "مونتاج فيديو", "service_price": 700, "content_text": null, "caption": "تعرف على مطعم البيت العربي 🏠", "hashtags": "#مطعم_البيت #ريلز", "publish_accounts": "انستقرام، تيك توك", "supervisor_id": 2, "content_type": "ريلز", "pieces_count": 1, "project_item_id": null, "participating_trainees": null, "client_approval": "pending" }
+  ],
+  "expenses": [
+    { "id": 1, "title": "إيجار الاستوديو - مارس", "amount": 5000, "category": "rent", "date": "2026-03-01", "project_id": null, "created_by": "اسلام مفيد" },
+    { "id": 2, "title": "شراء عدسة كاميرا جديدة", "amount": 3500, "category": "equipment", "date": "2026-02-10", "project_id": null, "created_by": "اسلام مفيد" },
+    { "id": 3, "title": "إعلان ممول على انستقرام", "amount": 1500, "category": "marketing", "date": "2026-03-02", "project_id": 2, "created_by": "محمد مفيد" },
+    { "id": 4, "title": "صيانة معدات الإضاءة", "amount": 800, "category": "maintenance", "date": "2026-02-28", "project_id": null, "created_by": "احمد حسن" },
+    { "id": 5, "title": "ضيافة اجتماع العميل", "amount": 250, "category": "hospitality", "date": "2026-03-03", "project_id": 3, "created_by": "اسلام مفيد" },
+    { "id": 6, "title": "اشتراك برنامج أدوبي", "amount": 600, "category": "general", "date": "2026-03-01", "project_id": null, "created_by": "احمد حسن" },
+    { "id": 7, "title": "إيرادات_مشروع", "amount": 25000, "category": "إيرادات_مشروع", "date": "2026-02-15", "project_id": 1, "created_by": "system" },
+    { "id": 8, "title": "إيرادات_مشروع", "amount": 8000, "category": "إيرادات_مشروع", "date": "2026-03-01", "project_id": 2, "created_by": "system" },
+    { "id": 9, "title": "إيرادات_مشروع", "amount": 15000, "category": "إيرادات_مشروع", "date": "2026-03-05", "project_id": 3, "created_by": "system" },
+    { "id": 10, "title": "إيرادات_مشروع", "amount": 5000, "category": "إيرادات_مشروع", "date": "2026-02-20", "project_id": 5, "created_by": "system" },
+    { "id": 11, "title": "إيرادات_مشروع", "amount": 30000, "category": "إيرادات_مشروع", "date": "2026-04-10", "project_id": 6, "created_by": "system" },
+    { "id": 12, "title": "رواتب شهر فبراير", "amount": 14000, "category": "salaries", "date": "2026-02-28", "project_id": null, "created_by": "اسلام مفيد" },
+    { "id": 13, "title": "مكافأة سارة القحطاني", "amount": 500, "category": "مكافآت", "date": "2026-03-01", "project_id": null, "created_by": "system" },
+    { "id": 14, "title": "مكافأة خالد العتيبي", "amount": 200, "category": "مكافآت", "date": "2026-02-20", "project_id": null, "created_by": "system" },
+    { "id": 15, "title": "تكلفة_مهمة", "amount": 500, "category": "تكلفة_مهمة", "date": "2026-02-15", "project_id": 1, "created_by": "system" },
+    { "id": 16, "title": "تكلفة_مهمة", "amount": 700, "category": "تكلفة_مهمة", "date": "2026-02-25", "project_id": 1, "created_by": "system" }
+  ],
+  "goals": [
+    { "id": 1, "month": "2026-02", "revenue_target": 40000, "target_wedding": 2, "target_content": 1, "target_commercial": 2, "target_charity": 0, "actual_revenue": 30000, "actual_profit": 10200, "actual_expenses": 19800, "saved_at": "2026-02-28T23:59:00.000Z" },
+    { "id": 2, "month": "2026-03", "revenue_target": 50000, "target_wedding": 1, "target_content": 2, "target_commercial": 3, "target_charity": 1, "actual_revenue": 0, "actual_profit": 0, "actual_expenses": 0, "saved_at": "2026-03-01T10:00:00.000Z" }
+  ],
+  "evaluations": [
+    { "id": 1, "employee_id": 4, "evaluator_id": 1, "month": "2026-02", "attendance_score": 9, "deadline_score": 8, "policy_score": 9, "teamwork_score": 10, "development_score": 7, "property_score": 9, "notes": "أداء ممتاز في التصوير - يحتاج تطوير في المونتاج", "created_at": "2026-02-28T12:00:00.000Z" },
+    { "id": 2, "employee_id": 5, "evaluator_id": 2, "month": "2026-02", "attendance_score": 10, "deadline_score": 10, "policy_score": 10, "teamwork_score": 9, "development_score": 9, "property_score": 10, "notes": "أداء متميز ومستمر - ملتزمة بالمواعيد", "created_at": "2026-02-28T12:00:00.000Z" },
+    { "id": 3, "employee_id": 6, "evaluator_id": 1, "month": "2026-02", "attendance_score": 7, "deadline_score": 8, "policy_score": 8, "teamwork_score": 8, "development_score": 8, "property_score": 9, "notes": "أداء جيد - يحتاج تحسين الحضور", "created_at": "2026-02-28T12:00:00.000Z" },
+    { "id": 4, "employee_id": 7, "evaluator_id": 3, "month": "2026-02", "attendance_score": 10, "deadline_score": 9, "policy_score": 10, "teamwork_score": 10, "development_score": 8, "property_score": 10, "notes": "كتابة محتوى إبداعي ومميز", "created_at": "2026-02-28T12:00:00.000Z" }
+  ],
+  "trainee_evaluations": [
+    { "id": 1, "trainee_id": 8, "evaluator_id": 1, "month": "2026-02", "discipline_score": 8, "punctuality_score": 9, "technical_score": 7, "productivity_score": 7, "teamwork_score": 9, "belonging_score": 8, "notes": "متحمس ويتعلم بسرعة - يحتاج تدريب على الإضاءة", "created_at": "2026-02-28T12:00:00.000Z" },
+    { "id": 2, "trainee_id": 9, "evaluator_id": 2, "month": "2026-02", "discipline_score": 10, "punctuality_score": 10, "technical_score": 8, "productivity_score": 8, "teamwork_score": 9, "belonging_score": 10, "notes": "مبدعة في التصميم ولديها حس فني عالي", "created_at": "2026-02-28T12:00:00.000Z" }
+  ],
+  "notifications": [
+    { "id": 1, "type": "reward", "message": "تم منح مكافأة 500 ريال لـ سارة القحطاني على أدائها المتميز 🎉", "target_group": "all", "source_id": 5, "created_at": "2026-03-01T10:00:00.000Z", "is_read": 0 },
+    { "id": 2, "type": "reward", "message": "تم منح مكافأة 200 ريال لـ خالد العتيبي على تصوير حفل الزفاف 📷", "target_group": "all", "source_id": 4, "created_at": "2026-02-20T14:00:00.000Z", "is_read": 1 },
+    { "id": 3, "type": "info", "message": "تم إنجاز مشروع حفل زفاف آل المطيري بنجاح ✅", "target_group": "team", "source_id": null, "created_at": "2026-02-25T16:00:00.000Z", "is_read": 1 },
+    { "id": 4, "type": "info", "message": "مرحباً بالمتدرب الجديد فهد الدوسري 👋", "target_group": "all", "source_id": 8, "created_at": "2026-02-01T08:00:00.000Z", "is_read": 1 }
+  ],
+  "project_updates": [
+    { "id": 1, "project_id": 1, "content": "تم الانتهاء من التصوير بنجاح - جميع اللقطات ممتازة", "created_at": "2026-02-15T22:00:00.000Z", "created_by": "خالد العتيبي" },
+    { "id": 2, "project_id": 1, "content": "تم تسليم المونتاج النهائي للعميل وحصلنا على إعجابه", "created_at": "2026-02-26T14:00:00.000Z", "created_by": "عمر الشهري" },
+    { "id": 3, "project_id": 2, "content": "تم نشر أول بوست هذا الشهر - تفاعل ممتاز", "created_at": "2026-03-03T10:00:00.000Z", "created_by": "نورة الحربي" },
+    { "id": 4, "project_id": 3, "content": "اجتماع مع العميل لمراجعة السكريبت - تمت الموافقة", "created_at": "2026-03-06T11:00:00.000Z", "created_by": "اسلام مفيد" },
+    { "id": 5, "project_id": 3, "content": "بدأ التصوير في الاستوديو - اليوم الأول", "created_at": "2026-03-08T09:00:00.000Z", "created_by": "خالد العتيبي" }
+  ],
+  "project_items": [
+    { "id": 1, "project_id": 1, "name": "ألبوم صور العروسين", "price": 3000, "is_paid": 1, "created_at": "2026-02-15T10:00:00.000Z" },
+    { "id": 2, "project_id": 1, "name": "فيديو الزفاف الكامل", "price": 5000, "is_paid": 1, "created_at": "2026-02-15T10:00:00.000Z" },
+    { "id": 3, "project_id": 1, "name": "كليب أغنية الزفة", "price": 2000, "is_paid": 1, "created_at": "2026-02-15T10:00:00.000Z" },
+    { "id": 4, "project_id": 5, "name": "تصوير 50 منتج", "price": 5000, "is_paid": 1, "created_at": "2026-02-20T10:00:00.000Z" },
+    { "id": 5, "project_id": 3, "name": "إعلان تلفزيوني 30 ثانية", "price": 10000, "is_paid": 0, "created_at": "2026-03-05T10:00:00.000Z" },
+    { "id": 6, "project_id": 3, "name": "نسخة سوشيال ميديا 15 ثانية", "price": 3000, "is_paid": 0, "created_at": "2026-03-05T10:00:00.000Z" }
+  ],
+  "marketing_strategies": [
+    { "id": 1, "project_id": 2, "title": "خطة المحتوى الشهرية", "content": "نشر 12 بوست + 4 ريلز شهرياً مع التركيز على الأطباق الجديدة والعروض الخاصة", "created_at": "2026-03-01T10:00:00.000Z" },
+    { "id": 2, "project_id": 2, "title": "استراتيجية التفاعل", "content": "الرد على جميع التعليقات خلال ساعة - إنشاء استطلاعات رأي أسبوعية في الستوري", "created_at": "2026-03-01T10:00:00.000Z" }
+  ],
+  "sponsored_ads": [
+    { "id": 1, "project_id": 2, "platform": "انستقرام", "budget": 1500, "start_date": "2026-03-01", "end_date": "2026-03-15", "status": "active", "notes": "إعلان ممول لعرض خاص على الأطباق", "client_approval": "approved", "assigned_to": 7, "supervisor_id": 3, "participating_trainees": null },
+    { "id": 2, "project_id": 2, "platform": "سناب شات", "budget": 2000, "start_date": "2026-03-10", "end_date": "2026-03-25", "status": "pending", "notes": "إعلان للوصول لجمهور أوسع", "client_approval": "pending", "assigned_to": 7, "supervisor_id": 3, "participating_trainees": null }
+  ],
+  "reels_schedule": [
+    { "id": 1, "project_id": 2, "title": "ريلز تعريفي بالمطعم", "shoot_date": "2026-03-08", "publish_date": "2026-03-10", "status": "planned", "assigned_to": 6, "notes": "تصوير أجواء المطعم والمطبخ", "client_approval": "pending", "supervisor_id": 2, "participating_trainees": "[8]" },
+    { "id": 2, "project_id": 2, "title": "ريلز طبق اليوم", "shoot_date": "2026-03-15", "publish_date": "2026-03-17", "status": "planned", "assigned_to": 4, "notes": "تصوير إعداد الطبق خطوة بخطوة", "client_approval": "pending", "supervisor_id": 2, "participating_trainees": null }
+  ],
+  "tasbeeh_records": [
+    { "id": 1, "user_id": 1, "date": "2026-03-10", "count": 100, "completed": 1, "points_earned": 10 },
+    { "id": 2, "user_id": 4, "date": "2026-03-10", "count": 50, "completed": 0, "points_earned": 5 },
+    { "id": 3, "user_id": 5, "date": "2026-03-10", "count": 100, "completed": 1, "points_earned": 10 },
+    { "id": 4, "user_id": 1, "date": "2026-03-09", "count": 100, "completed": 1, "points_earned": 10 },
+    { "id": 5, "user_id": 1, "date": "2026-03-08", "count": 100, "completed": 1, "points_earned": 10 }
+  ],
+  "login_streaks": [
+    { "id": 1, "user_id": 1, "login_date": "2026-03-10", "streak_count": 5 },
+    { "id": 2, "user_id": 1, "login_date": "2026-03-09", "streak_count": 4 },
+    { "id": 3, "user_id": 1, "login_date": "2026-03-08", "streak_count": 3 },
+    { "id": 4, "user_id": 4, "login_date": "2026-03-10", "streak_count": 2 },
+    { "id": 5, "user_id": 5, "login_date": "2026-03-10", "streak_count": 3 }
+  ],
+  "user_badges": [
+    { "id": 1, "user_id": 1, "badge_id": "streak_3", "earned_at": "2026-03-08T10:00:00.000Z" },
+    { "id": 2, "user_id": 1, "badge_id": "streak_5", "earned_at": "2026-03-10T10:00:00.000Z" },
+    { "id": 3, "user_id": 1, "badge_id": "tasbeeh_master", "earned_at": "2026-03-09T10:00:00.000Z" },
+    { "id": 4, "user_id": 5, "badge_id": "streak_3", "earned_at": "2026-03-10T10:00:00.000Z" },
+    { "id": 5, "user_id": 4, "badge_id": "first_task", "earned_at": "2026-02-15T10:00:00.000Z" }
+  ],
+  "user_selected_badges": [
+    { "id": 1, "user_id": 1, "badge_id": "streak_5", "slot": 1 },
+    { "id": 2, "user_id": 1, "badge_id": "tasbeeh_master", "slot": 2 }
+  ],
+  "admin_evaluations": [
+    { "id": 1, "admin_id": 1, "evaluator_id": 4, "evaluator_type": "member", "month": "2026-02", "communication_score": 9, "support_score": 10, "fairness_score": 9, "leadership_score": 10, "organization_score": 8, "notes": "مدير ممتاز ويدعم الفريق دائماً", "created_at": "2026-02-28T15:00:00.000Z" },
+    { "id": 2, "admin_id": 2, "evaluator_id": 5, "evaluator_type": "member", "month": "2026-02", "communication_score": 10, "support_score": 9, "fairness_score": 10, "leadership_score": 9, "organization_score": 9, "notes": "تواصل ممتاز ويهتم بالتفاصيل", "created_at": "2026-02-28T15:00:00.000Z" }
+  ],
+  "company_feedback": [
+    { "id": 1, "user_id": 4, "user_type": "member", "month": "2026-02", "overall_rating": 9, "environment_rating": 8, "growth_rating": 8, "suggestions": "نحتاج معدات إضاءة أكثر تطوراً", "notes": "بيئة عمل ممتازة والفريق متعاون", "created_at": "2026-02-28T16:00:00.000Z" },
+    { "id": 2, "user_id": 8, "user_type": "trainee", "month": "2026-02", "overall_rating": 10, "environment_rating": 9, "growth_rating": 10, "suggestions": "أتمنى وجود ورش عمل أسبوعية", "notes": "تجربة تدريب رائعة وأتعلم الكثير يومياً", "created_at": "2026-02-28T16:00:00.000Z" }
+  ]
+}

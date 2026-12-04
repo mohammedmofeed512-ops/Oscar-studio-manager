@@ -1,0 +1,1 @@
+if('serviceWorker' in navigator) {window.addEventListener('load', () => {navigator.serviceWorker.register('/Oscar-studio-manager/sw.js', { scope: '/Oscar-studio-manager/' })})}
