@@ -709,9 +709,9 @@ export function registerApiRoutes(app: any, opts: { notify?: (message: string) =
           b.type ?? currentMember.type, b.password ?? currentMember.password,
           b.description ?? currentMember.description, b.avatar ?? currentMember.avatar,
           b.avatar_icon ?? currentMember.avatar_icon, b.contract_type ?? currentMember.contract_type ?? 'piecework',
-          b.salary ?? currentMember.salary, b.piece_name ?? currentMember.piece_name,
-          b.piece_price ?? currentMember.piece_price, servicesVal,
-          b.reward ?? currentMember.reward ?? 0, req.params.id]
+          b.salary === '' ? null : (b.salary ?? currentMember.salary), b.piece_name ?? currentMember.piece_name,
+          b.piece_price === '' ? null : (b.piece_price ?? currentMember.piece_price), servicesVal,
+          b.reward === '' ? 0 : (b.reward ?? currentMember.reward ?? 0), req.params.id]
       );
       if (b.department !== undefined) await run('UPDATE team SET department = ? WHERE id = ?', [b.department || 'general', req.params.id]);
       res.json({ success: true });

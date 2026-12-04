@@ -134,14 +134,24 @@ export default function Management() {
         });
         if (!res.ok) throw new Error('Failed to update');
       } else {
-        const res = await fetch('/api/team', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        if (!res.ok) throw new Error('Failed to create');
-        const created = await res.json().catch(() => ({}));
-        (payload as any)._newId = created.id;
+        // a manager with the same name may already exist from an earlier attempt: reuse it
+        const same = team.find((m: any) => (m.name || '').trim() === formData.name.trim());
+        if (same) {
+          if (cloud && accountOf(same.id)) throw new Error('يوجد مدير بنفس الاسم ولديه حساب دخول');
+          const res = await fetch(`/api/team/${same.id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+          if (!res.ok) throw new Error('تعذّر حفظ بيانات المدير');
+          (payload as any)._newId = same.id;
+        } else {
+          const res = await fetch('/api/team', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.error || 'تعذّر إضافة المدير'); }
+          const created = await res.json().catch(() => ({}));
+          (payload as any)._newId = created.id;
+          (payload as any)._isNew = true;
+        }
       }
 
       // cloud version: create / update the login account with the chosen management area
@@ -154,7 +164,13 @@ export default function Management() {
           await eng.rpc('oscar_update_member', { p_user_id: acc.user_id, p_role: role, p_departments: deps, p_display_name: formData.name });
           if (formData.password) await eng.rpc('oscar_reset_password', { p_user_id: acc.user_id, p_password: formData.password });
         } else {
-          await eng.rpc('oscar_create_member', { p_username: formData.username, p_display_name: formData.name, p_password: formData.password, p_role: role, p_departments: deps, p_team_id: teamId ? Number(teamId) : null });
+          try {
+            await eng.rpc('oscar_create_member', { p_username: formData.username, p_display_name: formData.name, p_password: formData.password, p_role: role, p_departments: deps, p_team_id: teamId ? Number(teamId) : null });
+          } catch (e: any) {
+            // account not created: undo the new team row so a retry starts clean
+            if (payload._isNew && teamId) await fetch(`/api/team/${teamId}`, { method: 'DELETE' }).catch(() => {});
+            throw new Error('لم يُنشأ حساب الدخول: ' + (/fetch|network/i.test(e?.message || '') ? 'لا يوجد اتصال بالإنترنت' : (e?.message || 'خطأ غير معروف')));
+          }
         }
         await loadAccounts();
       }
@@ -168,7 +184,9 @@ export default function Management() {
       await fetchData();
     } catch (error) {
       console.error('Error saving member:', error);
-      setToast({ message: (error as any)?.message && !/Failed to/.test((error as any).message) ? (error as any).message : 'حدث خطأ أثناء حفظ البيانات', type: 'error' });
+      let m = (error as any)?.message || '';
+      if (/dynamically imported module|Importing a module script failed/i.test(m)) m = 'تم تحديث البرنامج، أعد تحميل الصفحة (Cmd+R) ثم احفظ مرة ثانية';
+      setToast({ message: m && !/^Failed to (update|create)$/.test(m) ? m : 'حدث خطأ أثناء حفظ البيانات', type: 'error' });
     }
   };
 
