@@ -18,10 +18,12 @@ async function applyIdentity(me: any) {
   if (me.role === 'dept_manager' && deps.length === 1) localStorage.setItem('studio_department', deps[0]);
 }
 
-const box = 'min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-indigo-900 via-violet-700 to-pink-600';
-const card = 'w-full max-w-sm bg-white/15 backdrop-blur-xl border border-white/30 rounded-2xl p-7 text-white text-center shadow-2xl';
-const input = 'w-full rounded-xl px-4 py-3 text-gray-900 text-center mb-3 outline-none';
-const btn = 'w-full rounded-xl py-3 bg-white text-indigo-700 font-bold disabled:opacity-60';
+// studio identity: olive glass + gold
+const box = 'min-h-screen flex items-center justify-center p-4 bg-[radial-gradient(1200px_700px_at_85%_-10%,rgba(255,204,35,0.22),transparent_60%),linear-gradient(135deg,#121a0d_0%,#2c3a22_35%,#46593c_70%,#6d6a2a_100%)]';
+const card = 'w-full max-w-sm bg-[rgba(16,22,11,0.62)] backdrop-blur-xl border border-[rgba(255,204,35,0.25)] rounded-2xl p-7 text-white text-center shadow-2xl';
+const input = 'w-full rounded-xl px-4 py-3 bg-white/95 text-gray-900 text-center mb-3 outline-none focus:ring-2 focus:ring-[#ffcc23]';
+const btn = 'w-full rounded-xl py-3 bg-gradient-to-br from-[#ffd84d] to-[#e0a91a] text-[#1c2614] font-bold disabled:opacity-60';
+const Logo = () => <img src={`${import.meta.env.BASE_URL}icons/icon-192x192.png`} alt="Oscar Studio" className="w-20 h-20 rounded-2xl mx-auto mb-4 shadow-lg ring-1 ring-[rgba(255,204,35,0.35)]" />;
 
 export default function CloudGate({ children }: { children: React.ReactNode }) {
   const [stage, setStage] = useState<'boot' | 'login' | 'password' | 'loading' | 'ready' | 'stuck'>('boot');
@@ -72,7 +74,7 @@ export default function CloudGate({ children }: { children: React.ReactNode }) {
   if (stage === 'boot' || stage === 'loading') {
     return (
       <div className={box} dir="rtl"><div className={card}>
-        <h1 className="text-2xl font-bold mb-2">أوسكار ستوديو</h1>
+        <Logo /><h1 className="text-2xl font-bold mb-2 text-[#ffcc23]">Oscar Studio</h1>
         <div className="animate-pulse opacity-90">{stage === 'boot' ? 'تجهيز البرنامج…' : 'مزامنة البيانات… (أول مرة قد تأخذ دقيقة)'}</div>
       </div></div>
     );
@@ -92,7 +94,7 @@ export default function CloudGate({ children }: { children: React.ReactNode }) {
         <input type="password" className={input} placeholder="كلمة السر الجديدة" value={np} onChange={(e) => setNp(e.target.value)} />
         <input type="password" className={input} placeholder="تأكيد كلمة السر" value={np2} onChange={(e) => setNp2(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
         <button className={btn} disabled={busy} onClick={save}>حفظ والدخول</button>
-        {err && <div className="text-red-100 text-sm mt-3">{err}</div>}
+        {err && <div className="text-red-200 text-sm mt-3">{err}</div>}
       </div></div>
     );
   }
@@ -105,12 +107,12 @@ export default function CloudGate({ children }: { children: React.ReactNode }) {
   };
   return (
     <div className={box} dir="rtl"><div className={card}>
-      <h1 className="text-2xl font-bold mb-1">أوسكار ستوديو</h1>
+      <Logo /><h1 className="text-2xl font-bold mb-1 text-[#ffcc23]">Oscar Studio</h1>
       <p className="text-sm opacity-80 mb-5">تسجيل الدخول</p>
       <input className={input} dir="ltr" autoCapitalize="none" autoComplete="username" placeholder="اسم المستخدم" value={u} onChange={(e) => setU(e.target.value)} />
       <input type="password" className={input} autoComplete="current-password" placeholder="كلمة السر" value={p} onChange={(e) => setP(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && login()} />
       <button className={btn} disabled={busy} onClick={login}>{busy ? '…' : 'دخول'}</button>
-      {err && <div className="text-red-100 text-sm mt-3">{err}</div>}
+      {err && <div className="text-red-200 text-sm mt-3">{err}</div>}
       <p className="text-[11px] opacity-70 mt-5">بعد أول دخول يعمل البرنامج بدون إنترنت، ويزامن تلقائياً عند الاتصال.</p>
     </div></div>
   );
