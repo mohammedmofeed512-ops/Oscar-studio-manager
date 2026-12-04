@@ -13,10 +13,10 @@ export const THEMES = [
     preview: { bg: '#f5f0e8', sidebar: '#1a1a1a', header: '#e63946', card: '#ffffff', text: '#000000', accent: '#e63946' },
   },
   {
-    id: 'pop-art',
-    name: 'Pop Art',
-    desc: 'ملوّن وصاخب',
-    preview: { bg: '#fff9c4', sidebar: '#ff006e', header: '#ffbe0b', card: '#ffffff', text: '#000000', accent: '#ff006e' },
+    id: 'oscar',
+    name: 'Oscar Studio',
+    desc: 'زجاجي بهوية الاستوديو',
+    preview: { bg: 'linear-gradient(135deg,#1c2614,#46593c,#8a7a2c)', sidebar: 'rgba(20,28,14,0.8)', header: 'rgba(20,28,14,0.7)', card: 'rgba(24,33,18,0.6)', text: '#ffffff', accent: '#ffcc23' },
   },
   {
     id: 'scrapbook',

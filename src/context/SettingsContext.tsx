@@ -25,7 +25,7 @@ export interface AppSettings {
 }
 
 const DEFAULT: AppSettings = {
-  app_name: 'Oscar Team Work',
+  app_name: 'Oscar Studio',
   short_name: 'Oscar',
   primary_color: '#4f46e5',
   logo_url: '',
@@ -61,7 +61,7 @@ function readCached(): Appearance {
   try { return { ...EMPTY, ...JSON.parse(localStorage.getItem(cacheKey(id)) || '{}') }; } catch { return EMPTY; }
 }
 
-const VALID_THEMES = ['basic', 'bauhaus', 'pop-art', 'scrapbook', 'glassmorphism', 'neo-brutalism'];
+const VALID_THEMES = ['basic', 'bauhaus', 'oscar', 'scrapbook', 'glassmorphism', 'neo-brutalism'];
 
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState<AppSettings>(DEFAULT);
@@ -116,14 +116,18 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    document.title = settings.app_name;
+    document.title = !settings.app_name || settings.app_name === 'Oscar Team Work' ? 'Oscar Studio' : settings.app_name;
 
-    const wanted = appearance.ui_theme || settings.theme;
+    let wanted = appearance.ui_theme || settings.theme;
+    if (wanted === 'pop-art') wanted = 'oscar'; // Pop Art was replaced by the studio style
     const theme = VALID_THEMES.includes(wanted) ? wanted : 'basic';
+    // "oscar" = the glass style in the studio colours (olive + gold)
+    if (theme === 'oscar') document.documentElement.setAttribute('data-brand', 'oscar');
+    else document.documentElement.removeAttribute('data-brand');
     if (theme === 'basic') {
       document.documentElement.removeAttribute('data-theme');
     } else {
-      document.documentElement.setAttribute('data-theme', theme);
+      document.documentElement.setAttribute('data-theme', theme === 'oscar' ? 'glassmorphism' : theme);
     }
 
     const hex = appearance.ui_color || settings.primary_color || '#4f46e5';

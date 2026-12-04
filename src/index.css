@@ -412,3 +412,54 @@ html .wd-alert, html .wd-alert *, html[data-theme] .wd-alert, html[data-theme] .
 [data-theme="glassmorphism"] main [class*="bg-"][class*="-50"] code {
   background: rgba(255,255,255,0.16); color: #fde68a !important; padding: 0 4px; border-radius: 4px;
 }
+
+/* ══════════════════════════════════════════════════════
+   OSCAR STUDIO — the glass style in the studio identity
+   (olive background, gold accents). Built on top of
+   [data-theme="glassmorphism"] with data-brand="oscar".
+   ══════════════════════════════════════════════════════ */
+[data-theme="glassmorphism"][data-brand="oscar"] body {
+  background: radial-gradient(1200px 700px at 85% -10%, rgba(255,204,35,0.22), transparent 60%),
+              linear-gradient(135deg, #121a0d 0%, #2c3a22 35%, #46593c 70%, #6d6a2a 100%) fixed !important;
+}
+[data-theme="glassmorphism"][data-brand="oscar"] aside { background: rgba(16, 22, 11, 0.78) !important; border-left-color: rgba(255,204,35,0.18) !important; }
+[data-theme="glassmorphism"][data-brand="oscar"] header { background: rgba(16, 22, 11, 0.66) !important; border-bottom-color: rgba(255,204,35,0.18) !important; }
+[data-theme="glassmorphism"][data-brand="oscar"] aside a:hover,
+[data-theme="glassmorphism"][data-brand="oscar"] aside a.bg-indigo-50 { background: rgba(255,204,35,0.18) !important; }
+[data-theme="glassmorphism"][data-brand="oscar"] aside a.bg-indigo-50,
+[data-theme="glassmorphism"][data-brand="oscar"] aside a.bg-indigo-50 * { color: #ffd84d !important; }
+[data-theme="glassmorphism"][data-brand="oscar"] aside h1 { color: #ffcc23 !important; }
+[data-theme="glassmorphism"][data-brand="oscar"] .bg-white {
+  background: rgba(22, 30, 16, 0.62) !important;
+  border-color: rgba(255,204,35,0.16) !important;
+}
+[data-theme="glassmorphism"][data-brand="oscar"] input,
+[data-theme="glassmorphism"][data-brand="oscar"] select,
+[data-theme="glassmorphism"][data-brand="oscar"] textarea { background: rgba(18, 25, 12, 0.6) !important; }
+[data-theme="glassmorphism"][data-brand="oscar"] input:focus,
+[data-theme="glassmorphism"][data-brand="oscar"] select:focus,
+[data-theme="glassmorphism"][data-brand="oscar"] textarea:focus { border-color: #ffcc23 !important; box-shadow: 0 0 0 2px rgba(255,204,35,0.35) !important; }
+[data-theme="glassmorphism"][data-brand="oscar"] select option { background: #2c3a22 !important; }
+[data-theme="glassmorphism"][data-brand="oscar"] main .bg-indigo-50, [data-theme="glassmorphism"][data-brand="oscar"] main .bg-blue-50,
+[data-theme="glassmorphism"][data-brand="oscar"] main .bg-amber-50, [data-theme="glassmorphism"][data-brand="oscar"] main .bg-green-50,
+[data-theme="glassmorphism"][data-brand="oscar"] main .bg-red-50, [data-theme="glassmorphism"][data-brand="oscar"] main .bg-purple-50 {
+  background: rgba(22, 30, 16, 0.58) !important;
+}
+/* primary buttons become gold with dark text */
+[data-theme="glassmorphism"][data-brand="oscar"] .bg-indigo-600,
+[data-theme="glassmorphism"][data-brand="oscar"] .bg-purple-600,
+[data-theme="glassmorphism"][data-brand="oscar"] .bg-violet-600 {
+  background: linear-gradient(135deg, #ffd84d, #e0a91a) !important;
+  color: #1c2614 !important;
+  border-color: transparent !important;
+}
+[data-theme="glassmorphism"][data-brand="oscar"] .bg-indigo-600 *,
+[data-theme="glassmorphism"][data-brand="oscar"] .bg-purple-600 *,
+[data-theme="glassmorphism"][data-brand="oscar"] .bg-violet-600 * { color: #1c2614 !important; text-shadow: none !important; }
+[data-theme="glassmorphism"][data-brand="oscar"] .hover\:bg-indigo-700:hover,
+[data-theme="glassmorphism"][data-brand="oscar"] .hover\:bg-purple-700:hover { filter: brightness(1.08); }
+/* section tabs / switchers */
+[data-theme="glassmorphism"][data-brand="oscar"] .bg-gray-900 { background: rgba(255,204,35,0.9) !important; color: #1c2614 !important; }
+[data-theme="glassmorphism"][data-brand="oscar"] .bg-gray-900 * { color: #1c2614 !important; }
+[data-theme="glassmorphism"][data-brand="oscar"] .bg-white .font-bold.text-2xl,
+[data-theme="glassmorphism"][data-brand="oscar"] .bg-white .text-3xl { text-shadow: 0 0 14px rgba(255,204,35,0.25), 0 2px 6px rgba(0,0,0,0.5) !important; }

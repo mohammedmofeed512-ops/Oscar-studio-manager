@@ -290,12 +290,10 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           {settings.logo_url ? (
             <img src={settings.logo_url} alt="logo" className="h-8 w-auto object-contain" onError={e => (e.currentTarget.style.display = 'none')} />
           ) : (
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-bold shrink-0" style={{ backgroundColor: settings.primary_color }}>
-              {(settings.short_name || 'O').slice(0, 2)}
-            </div>
+            <img src={`${import.meta.env.BASE_URL}icons/icon-96x96.png`} alt="Oscar Studio" className="w-9 h-9 rounded-xl shrink-0 shadow-sm" />
           )}
           <h1 className="text-base font-bold truncate" style={{ color: settings.primary_color }}>
-            {settings.app_name || 'مدير الاستوديو'}
+            {!settings.app_name || settings.app_name === 'Oscar Team Work' ? 'Oscar Studio' : settings.app_name}
           </h1>
         </div>
         

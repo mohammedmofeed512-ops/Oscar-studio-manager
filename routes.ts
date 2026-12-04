@@ -1489,7 +1489,7 @@ export function registerApiRoutes(app: any, opts: { notify?: (message: string) =
   app.put('/api/team/:id/appearance', async (req, res) => {
     try {
       const { ui_theme, ui_color } = req.body || {};
-      const okTheme = ui_theme == null || ['basic', 'bauhaus', 'pop-art', 'scrapbook', 'glassmorphism', 'neo-brutalism'].includes(ui_theme);
+      const okTheme = ui_theme == null || ['basic', 'bauhaus', 'pop-art', 'oscar', 'scrapbook', 'glassmorphism', 'neo-brutalism'].includes(ui_theme);
       const okColor = ui_color == null || /^#[0-9a-fA-F]{6}$/.test(ui_color);
       if (!okTheme || !okColor) return res.status(400).json({ error: 'قيمة غير صالحة' });
       await run('UPDATE team SET ui_theme = ?, ui_color = ? WHERE id = ?', [ui_theme ?? null, ui_color ?? null, Number(req.params.id)]);
