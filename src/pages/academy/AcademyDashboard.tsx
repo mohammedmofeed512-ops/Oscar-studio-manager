@@ -6,6 +6,7 @@ import CourseForm from '@/components/academy/CourseForm';
 import { api, money } from '@/lib/weddings';
 import { COURSE_STATUSES } from '@/lib/academy';
 import DepartmentFinance from '@/components/DepartmentFinance';
+import StreakBadge from '@/components/StreakBadge';
 
 export default function AcademyDashboard() {
   const navigate = useNavigate();
@@ -19,6 +20,7 @@ export default function AcademyDashboard() {
   return (
     <div className="space-y-5" dir="rtl">
       {adding && <CourseForm onClose={() => setAdding(false)} onSaved={(id) => navigate(`/academy/courses/${id}`)} />}
+      <div className="flex justify-end"><StreakBadge /></div>
       <DepartmentFinance dept="academy" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-gray-900">أوسكار أكاديمي</h1>

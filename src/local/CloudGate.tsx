@@ -14,6 +14,13 @@ async function applyIdentity(me: any) {
   if (id) localStorage.setItem('studio_user_id', String(id)); else localStorage.removeItem('studio_user_id');
   localStorage.setItem('oscar_role', me.role);
   localStorage.setItem('oscar_departments', JSON.stringify(me.departments || []));
+  // count today's visit for the "حماسة" streak (once a day per person)
+  if (id) {
+    const today = new Date().toISOString().slice(0, 10);
+    if (localStorage.getItem(`oscar_streak_${id}`) !== today) {
+      fetch(`/api/login-streak/${id}`, { method: 'POST' }).then(() => localStorage.setItem(`oscar_streak_${id}`, today)).catch(() => {});
+    }
+  }
   const deps: string[] = me.departments || [];
   if (me.role === 'dept_manager' && deps.length === 1) localStorage.setItem('studio_department', deps[0]);
 }
