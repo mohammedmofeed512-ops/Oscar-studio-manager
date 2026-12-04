@@ -67,6 +67,12 @@ export default function CloudGate({ children }: { children: React.ReactNode }) {
         <h1 className="text-xl font-bold mb-2">البرنامج يأخذ وقتاً أطول من المعتاد</h1>
         <p className="text-sm opacity-90 mb-4">غالباً يكون السبب تحديثاً جديداً يُنزَّل الآن، أو أن البرنامج مفتوح في نافذة أخرى عالقة. أغلق النوافذ الأخرى للبرنامج ثم اضغط إعادة المحاولة.</p>
         <button className={btn} onClick={() => window.location.reload()}>إعادة المحاولة</button>
+        <button className="w-full mt-3 text-xs underline opacity-80" onClick={async () => {
+          if (!window.confirm('سيتم حذف نسخة البيانات المحفوظة على هذا الجهاز فقط، ثم تُنزَّل من جديد من السحابة. أي تعديل لم يُزامَن بعد من هذا الجهاز سيضيع. متابعة؟')) return;
+          try { await new Promise((res) => { const r = indexedDB.deleteDatabase('/pglite/oscar-studio'); r.onsuccess = r.onerror = r.onblocked = () => res(null); }); } catch { /* ignore */ }
+          localStorage.removeItem('oscar_me');
+          window.location.reload();
+        }}>ما زال لا يعمل؟ إعادة تجهيز نسخة هذا الجهاز</button>
       </div></div>
     );
   }
