@@ -1,18 +1,17 @@
 // Browser replacement for ../../pgdb.ts: same API, data kept on this device (IndexedDB) via PGlite.
-import { PGlite, types as pgliteTypes } from '@electric-sql/pglite';
+import { types as pgliteTypes } from '@electric-sql/pglite';
+import { PGliteWorker } from '@electric-sql/pglite/worker';
 import { initSchemaWith } from '../../schema';
 
 export type QueryResult = { rows: any[]; rowCount: number };
 export type DbClient = { query: (sql: string, params?: any[]) => Promise<QueryResult> };
 
 export const DATA_DIR = 'idb://oscar-studio';
-export const db = new PGlite('idb://oscar-studio', {
-  relaxedDurability: true,
-  parsers: {
-    [pgliteTypes.INT8]: (v: string) => v,
-    [pgliteTypes.NUMERIC]: (v: string) => v,
-  },
-});
+export const db = new PGliteWorker(new Worker(new URL('./pglite.worker.ts', import.meta.url), { type: 'module' }));
+// Match the Mac server (node-postgres): BIGINT and NUMERIC come back as strings.
+// (set here, not in the options: functions cannot be sent to the worker)
+(db as any).parsers[pgliteTypes.INT8] = (v: string) => v;
+(db as any).parsers[pgliteTypes.NUMERIC] = (v: string) => v;
 const wrap = (r: any): QueryResult => ({ rows: r.rows || [], rowCount: r.affectedRows ?? (r.rows ? r.rows.length : 0) });
 
 async function query(sql: string, params: any[] = []): Promise<QueryResult> {

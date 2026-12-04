@@ -41,6 +41,7 @@ export default defineConfig(({mode}) => {
       ],
     },
     optimizeDeps: { exclude: ['@electric-sql/pglite'] },
+    worker: { format: 'es' },
     build: cloud ? { outDir: 'dist-cloud', target: 'es2022' } : undefined,
     server: {
       host: '0.0.0.0',

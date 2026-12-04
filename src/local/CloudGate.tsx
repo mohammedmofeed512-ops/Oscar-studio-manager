@@ -24,7 +24,7 @@ const input = 'w-full rounded-xl px-4 py-3 text-gray-900 text-center mb-3 outlin
 const btn = 'w-full rounded-xl py-3 bg-white text-indigo-700 font-bold disabled:opacity-60';
 
 export default function CloudGate({ children }: { children: React.ReactNode }) {
-  const [stage, setStage] = useState<'boot' | 'login' | 'password' | 'loading' | 'ready'>('boot');
+  const [stage, setStage] = useState<'boot' | 'login' | 'password' | 'loading' | 'ready' | 'stuck'>('boot');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [u, setU] = useState(''); const [p, setP] = useState('');
@@ -49,13 +49,25 @@ export default function CloudGate({ children }: { children: React.ReactNode }) {
   };
 
   useEffect(() => {
-    boot().then(() => (getSession() ? enter(false) : setStage('login'))).catch((e) => { setErr('تعذّر تشغيل قاعدة البيانات على هذا الجهاز: ' + (e?.message || e)); setStage('login'); });
+    // if starting takes unusually long, tell the user instead of spinning forever
+    const slow = setTimeout(() => setStage((st) => (st === 'boot' ? 'stuck' : st)), 25000);
+    boot().finally(() => clearTimeout(slow)).then(() => (getSession() ? enter(false) : setStage('login'))).catch((e) => { setErr('تعذّر تشغيل قاعدة البيانات على هذا الجهاز: ' + (e?.message || e)); setStage('login'); });
     const expired = () => { signOutLocal(); setStage('login'); setErr('انتهت الجلسة، سجّل الدخول من جديد'); };
     window.addEventListener('oscar-auth-expired', expired);
     return () => window.removeEventListener('oscar-auth-expired', expired);
   }, []);
 
   if (stage === 'ready') return <>{children}<SyncBadge /></>;
+
+  if (stage === 'stuck') {
+    return (
+      <div className={box} dir="rtl"><div className={card}>
+        <h1 className="text-xl font-bold mb-2">البرنامج يأخذ وقتاً أطول من المعتاد</h1>
+        <p className="text-sm opacity-90 mb-4">غالباً يكون السبب تحديثاً جديداً يُنزَّل الآن، أو أن البرنامج مفتوح في نافذة أخرى عالقة. أغلق النوافذ الأخرى للبرنامج ثم اضغط إعادة المحاولة.</p>
+        <button className={btn} onClick={() => window.location.reload()}>إعادة المحاولة</button>
+      </div></div>
+    );
+  }
 
   if (stage === 'boot' || stage === 'loading') {
     return (

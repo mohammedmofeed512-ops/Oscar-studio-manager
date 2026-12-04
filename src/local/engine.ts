@@ -1,6 +1,7 @@
 // Offline-first engine: runs the studio API inside the browser on a local database,
 // and keeps it in sync with the cloud (Supabase) whenever there is internet.
-import { db, rawQuery, initSchema } from './pgdb-browser';
+import { db } from './pgdb-browser';
+import { initSchemaWith } from '../../schema';
 import { initWeddingsSchema } from '../../weddings';
 import { initAcademySchema } from '../../academy';
 import { initProductionSchema } from '../../production';
@@ -75,8 +76,7 @@ async function setMeta(key: string, value: any) {
 let tables: string[] = [];
 const columns = new Map<string, string[]>();
 
-async function setupTracking() {
-  await db.exec(`
+const TRACKING_SQL = `
     CREATE TABLE IF NOT EXISTS _meta (key TEXT PRIMARY KEY, value JSONB);
     CREATE TABLE IF NOT EXISTS _outbox (seq BIGSERIAL PRIMARY KEY, tbl TEXT NOT NULL, pk BIGINT NOT NULL, op TEXT NOT NULL, at TIMESTAMPTZ DEFAULT NOW());
     CREATE OR REPLACE FUNCTION _track() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -85,29 +85,76 @@ async function setupTracking() {
       INSERT INTO _outbox (tbl, pk, op) VALUES (TG_TABLE_NAME, CASE WHEN TG_OP = 'DELETE' THEN OLD.id ELSE NEW.id END, TG_OP);
       RETURN NULL;
     END $$;
-  `);
+  `;
+
+async function loadTableLists() {
   const r = await db.query<{ table_name: string }>(`
     SELECT c.table_name FROM information_schema.columns c JOIN information_schema.tables t
       ON t.table_name = c.table_name AND t.table_schema = c.table_schema
     WHERE c.table_schema = 'public' AND c.column_name = 'id' AND t.table_type = 'BASE TABLE'`);
   tables = r.rows.map((x) => x.table_name).filter((t) => !LOCAL_ONLY.has(t));
-  for (const t of tables) {
-    await db.exec(`DROP TRIGGER IF EXISTS _track ON "${t}"; CREATE TRIGGER _track AFTER INSERT OR UPDATE OR DELETE ON "${t}" FOR EACH ROW EXECUTE FUNCTION _track();`);
-    const c = await db.query<{ column_name: string }>(`SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1`, [t]);
-    columns.set(t, c.rows.map((x) => x.column_name));
+  const c = await db.query<{ table_name: string; column_name: string }>(
+    `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'public' ORDER BY table_name, ordinal_position`);
+  columns.clear();
+  for (const t of tables) columns.set(t, []);
+  for (const x of c.rows) columns.get(x.table_name)?.push(x.column_name);
+}
+
+declare const __APP_VERSION__: string;
+const SCHEMA_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : 'dev';
+
+// Create / upgrade the local tables only when the app version changed, in ONE transaction
+// (every committed transaction is written to the device storage, so fewer = faster and safer)
+let schemaChanged = false;
+async function setupDatabase() {
+  let current: any = null;
+  try { current = (await db.query<{ value: any }>(`SELECT value FROM _meta WHERE key = 'schema_version'`)).rows[0]?.value; } catch { /* first run */ }
+  if (current !== SCHEMA_VERSION) {
+    schemaChanged = true;
+    await db.transaction(async (tx) => {
+      const q = async (sql: string, params: any[] = []) => {
+        if (!params.length && /;\s*\S/.test(sql.trim().replace(/;\s*$/, ''))) { const r = await tx.exec(sql); const l = r[r.length - 1]; return { rows: l?.rows || [], rowCount: l?.affectedRows || 0 }; }
+        const r = await tx.query(sql, params); return { rows: r.rows, rowCount: r.affectedRows || 0 };
+      };
+      await initSchemaWith({ query: q }, { seedAdmins: false });
+      await initWeddingsSchema(q); await initAcademySchema(q); await initProductionSchema(q); await initFinanceSchema(q);
+      await tx.exec(TRACKING_SQL);
+      const r = await tx.query<{ table_name: string }>(`SELECT table_name FROM information_schema.columns WHERE table_schema = 'public' AND column_name = 'id'
+        AND table_name IN (SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE')`);
+      for (const { table_name: t } of r.rows) {
+        if (LOCAL_ONLY.has(t)) continue;
+        await tx.exec(`DROP TRIGGER IF EXISTS _track ON "${t}"; CREATE TRIGGER _track AFTER INSERT OR UPDATE OR DELETE ON "${t}" FOR EACH ROW EXECUTE FUNCTION _track();`);
+      }
+      await tx.query(`INSERT INTO _meta (key, value) VALUES ('schema_version', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(SCHEMA_VERSION)]);
+    });
+    await persist();
   }
+  await loadTableLists();
 }
 
 // keep this device's new ids inside its own range so devices never collide
 async function applyIdRange(device: number) {
   const lo = device * DEVICE_RANGE, hi = lo + DEVICE_RANGE;
-  for (const t of tables) {
-    const s = await db.query<{ seq: string | null }>(`SELECT pg_get_serial_sequence($1, 'id') AS seq`, [t]);
-    const seq = s.rows[0]?.seq; if (!seq) continue;
-    const m = await db.query<{ mx: number | null }>(`SELECT max(id)::int AS mx FROM "${t}" WHERE id >= $1 AND id < $2`, [lo, hi]);
-    await db.query(`SELECT setval($1, $2, $3)`, [seq, m.rows[0]?.mx ?? lo, m.rows[0]?.mx != null]);
-  }
+  const list = tables.map((t) => `'${t.replace(/'/g, "''")}'`).join(',');
+  if (!list) return;
+  // one statement inside the database (fast): move each sequence into this device's range if needed
+  await db.exec(`DO $$
+    DECLARE t text; sq text; v bigint; mx bigint;
+    BEGIN
+      FOREACH t IN ARRAY ARRAY[${list}] LOOP
+        sq := pg_get_serial_sequence(quote_ident(t), 'id');
+        CONTINUE WHEN sq IS NULL;
+        EXECUTE 'SELECT last_value FROM ' || sq INTO v;
+        CONTINUE WHEN v >= ${lo} AND v < ${hi};
+        EXECUTE format('SELECT max(id) FROM %I WHERE id >= ${lo} AND id < ${hi}', t) INTO mx;
+        PERFORM setval(sq, coalesce(mx, ${lo}), mx IS NOT NULL);
+      END LOOP;
+    END $$;`);
+  await persist();
 }
+
+// write pending changes to the device storage now (the database otherwise writes in the background)
+export async function persist() { try { await (db as any).syncToFs(); } catch { /* ignore */ } }
 
 // ---------------------------------------------------------------- sync
 export const syncState = { online: navigator.onLine, syncing: false, lastSync: null as string | null, pending: 0, error: null as string | null, rejected: 0 };
@@ -160,6 +207,7 @@ async function applyRows(rows: any[]) {
       }
     }
   });
+  await persist();
 }
 
 async function pull() {
@@ -183,7 +231,6 @@ export function syncNow(): Promise<void> {
       const device = await ensureDevice();
       await push(device);
       await pull();
-      await applyIdRange(device);
       syncState.lastSync = new Date().toISOString(); syncState.online = true;
     } catch (e: any) {
       syncState.error = e?.message || String(e);
@@ -234,12 +281,11 @@ export function boot(): Promise<void> {
   booted = (async () => {
     // ask the browser not to clear this device's data when space is low
     try { await (navigator as any).storage?.persist?.(); } catch { /* ignore */ }
-    await initSchema();
-    const q = (sql: string) => rawQuery(sql);
-    await initWeddingsSchema(q); await initAcademySchema(q); await initProductionSchema(q); await initFinanceSchema(q);
-    await setupTracking();
+    await setupDatabase();
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') persist(); });
+    window.addEventListener('pagehide', () => { persist(); });
     const device = Number(await meta('device')) || 0;
-    if (device) await applyIdRange(device);
+    if (device && schemaChanged) await applyIdRange(device);
     await countPending();
 
     const app = createApp();
@@ -254,7 +300,11 @@ export function boot(): Promise<void> {
         let body: any = init?.body ?? (req && method !== 'GET' ? await req.text() : undefined);
         if (typeof body === 'string') { try { body = JSON.parse(body); } catch { /* keep text */ } }
         const res = await app.handle(method, url, body, {});
-        if (method !== 'GET') { countPending().then(emit); scheduleSync(); }
+        if (method !== 'GET') {
+          // make sure the change is written to the device before the screen says "saved"
+          await persist();
+          countPending().then(emit); scheduleSync();
+        }
         return res;
       }
       return nativeFetch(input as any, init);
