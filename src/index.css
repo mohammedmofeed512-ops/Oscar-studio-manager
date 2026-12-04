@@ -383,3 +383,32 @@ html .wd-alert, html[data-theme] .wd-alert {
   backdrop-filter: none !important;
 }
 html .wd-alert, html .wd-alert *, html[data-theme] .wd-alert, html[data-theme] .wd-alert * { color: #b91c1c !important; }
+
+/* Light tinted info boxes placed directly on the page (not inside a card):
+   give them the same dark glass as cards so white text stays readable */
+[data-theme="glassmorphism"] main .bg-indigo-50, [data-theme="glassmorphism"] main .bg-blue-50,
+[data-theme="glassmorphism"] main .bg-sky-50, [data-theme="glassmorphism"] main .bg-violet-50,
+[data-theme="glassmorphism"] main .bg-purple-50, [data-theme="glassmorphism"] main .bg-pink-50,
+[data-theme="glassmorphism"] main .bg-rose-50, [data-theme="glassmorphism"] main .bg-red-50,
+[data-theme="glassmorphism"] main .bg-orange-50, [data-theme="glassmorphism"] main .bg-amber-50,
+[data-theme="glassmorphism"] main .bg-yellow-50, [data-theme="glassmorphism"] main .bg-green-50,
+[data-theme="glassmorphism"] main .bg-emerald-50, [data-theme="glassmorphism"] main .bg-teal-50 {
+  background: rgba(15, 8, 55, 0.55) !important;
+  border-color: rgba(255,255,255,0.22) !important;
+  backdrop-filter: blur(16px);
+}
+[data-theme="glassmorphism"] main .bg-indigo-50 *, [data-theme="glassmorphism"] main .bg-blue-50 *,
+[data-theme="glassmorphism"] main .bg-sky-50 *, [data-theme="glassmorphism"] main .bg-violet-50 *,
+[data-theme="glassmorphism"] main .bg-purple-50 *, [data-theme="glassmorphism"] main .bg-pink-50 *,
+[data-theme="glassmorphism"] main .bg-rose-50 *, [data-theme="glassmorphism"] main .bg-red-50 *,
+[data-theme="glassmorphism"] main .bg-orange-50 *, [data-theme="glassmorphism"] main .bg-amber-50 *,
+[data-theme="glassmorphism"] main .bg-yellow-50 *, [data-theme="glassmorphism"] main .bg-green-50 *,
+[data-theme="glassmorphism"] main .bg-emerald-50 *, [data-theme="glassmorphism"] main .bg-teal-50 *,
+[data-theme="glassmorphism"] main .bg-indigo-50, [data-theme="glassmorphism"] main .bg-blue-50,
+[data-theme="glassmorphism"] main .bg-amber-50, [data-theme="glassmorphism"] main .bg-green-50,
+[data-theme="glassmorphism"] main .bg-red-50 {
+  color: rgba(255,255,255,0.95) !important;
+}
+[data-theme="glassmorphism"] main [class*="bg-"][class*="-50"] code {
+  background: rgba(255,255,255,0.16); color: #fde68a !important; padding: 0 4px; border-radius: 4px;
+}
