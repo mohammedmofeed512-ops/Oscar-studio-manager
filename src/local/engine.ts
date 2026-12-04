@@ -243,6 +243,8 @@ export function boot(): Promise<void> {
     await countPending();
 
     const app = createApp();
+    // the old name/password login is disabled in the cloud version (accounts are checked by the server)
+    app.post('/api/login', (_req: any, res: any) => res.status(403).json({ error: 'استخدم شاشة الدخول بالحساب الشخصي' }));
     registerApiRoutes(app, {});
     const apiFetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const req = input instanceof Request ? input : null;

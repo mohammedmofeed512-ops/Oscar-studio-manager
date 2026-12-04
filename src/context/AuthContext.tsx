@@ -67,6 +67,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const login = (username: string, role: 'admin' | 'team' | 'trainee' | 'partner', id?: string | number) => {
+    if (import.meta.env.VITE_CLOUD) return;
     setUser(username);
     setRole(role);
     if (id) setUserId(id);
@@ -90,6 +91,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
+    if (import.meta.env.VITE_CLOUD) {
+      try {
+        const eng = await import('../local/engine');
+        await Promise.race([eng.syncNow(), new Promise((r) => setTimeout(r, 4000))]).catch(() => {});
+        eng.signOutLocal();
+      } catch { /* ignore */ }
+      ['studio_user', 'studio_role', 'studio_user_id', 'studio_admin_dept'].forEach((k) => localStorage.removeItem(k));
+      window.location.replace(window.location.pathname);
+      return;
+    }
     setUser(null);
     setRole(null);
     setUserId(null);
@@ -104,8 +115,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     if (import.meta.env.VITE_CLOUD) {
       // cloud version: send pending changes, then end the account session
-      try { const eng = await import('../local/engine'); await eng.syncNow(); eng.signOutLocal(); } catch { /* ignore */ }
-      window.location.reload();
+      try {
+        const eng = await import('../local/engine');
+        // send pending changes (at most 4 s), then always end the session
+        await Promise.race([eng.syncNow(), new Promise((r) => setTimeout(r, 4000))]).catch(() => {});
+        eng.signOutLocal();
+      } catch { /* ignore */ }
+      window.location.replace(window.location.pathname);
       return;
     }
     navigate('/login');

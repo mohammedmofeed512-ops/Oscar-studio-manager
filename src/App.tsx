@@ -1,3 +1,4 @@
+import React from 'react';
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -71,6 +72,13 @@ function PageLoader() {
   );
 }
 
+function CloudSignOut() {
+  React.useEffect(() => {
+    import('./local/engine').then((eng) => { eng.signOutLocal(); window.location.replace(window.location.pathname); });
+  }, []);
+  return <PageLoader />;
+}
+
 function AppContent() {
   const location = useLocation();
   const isLoginPage = location.pathname === '/login';
@@ -78,6 +86,10 @@ function AppContent() {
     return (<Suspense fallback={<PageLoader />}><Install /></Suspense>);
   }
 
+  if (isLoginPage && import.meta.env.VITE_CLOUD) {
+    // cloud version has one sign-in screen only (per-person accounts): end the session and go back to it
+    return <CloudSignOut />;
+  }
   if (isLoginPage) {
     return (
       <Suspense fallback={<PageLoader />}>
@@ -137,10 +149,10 @@ export default function App() {
         <AuthProvider>
           <Routes>
             <Route path="/login" element={
-              <Suspense fallback={<PageLoader />}><Login /></Suspense>
+              import.meta.env.VITE_CLOUD ? <CloudSignOut /> : <Suspense fallback={<PageLoader />}><Login /></Suspense>
             } />
             <Route path="/superadmin" element={
-              <Suspense fallback={<PageLoader />}><SuperAdmin /></Suspense>
+              import.meta.env.VITE_CLOUD ? <CloudSignOut /> : <Suspense fallback={<PageLoader />}><SuperAdmin /></Suspense>
             } />
             <Route path="/*" element={<AppContent />} />
           </Routes>
