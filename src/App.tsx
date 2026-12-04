@@ -82,7 +82,7 @@ function CloudSignOut() {
 function AppContent() {
   const location = useLocation();
   const isLoginPage = location.pathname === '/login';
-  if (location.pathname === '/install') {
+  if (location.pathname === '/install' && !import.meta.env.VITE_CLOUD) {
     return (<Suspense fallback={<PageLoader />}><Install /></Suspense>);
   }
 
@@ -118,6 +118,7 @@ function AppContent() {
           <Route path="/partner-dashboard" element={<PartnerDashboard />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/accounts" element={<Accounts />} />
+          <Route path="/install" element={<Install />} />
           <Route path="/tasbeeh" element={<Tasbeeh />} />
           <Route path="/company-status" element={<CompanyStatus />} />
           <Route path="/weddings" element={<WeddingsDashboard />} />
