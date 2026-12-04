@@ -1,12 +1,38 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Navigate } from 'react-router-dom';
 import { Briefcase, CheckCircle, Clock, DollarSign, Users, TrendingUp, MessageSquare, Target, Flame, Star, Crown, Trophy, ShieldCheck, Footprints, Zap, Heart, Sparkles, Sun, Coins, Gem, Rocket, Download, Upload, Database, RotateCcw, Trash2, Plus, X, Cloud, CloudOff, RefreshCw } from 'lucide-react';
 import LoadingSpinner from '../components/LoadingSpinner';
 import DepartmentFinance from '../components/DepartmentFinance';
+import { GoalProgressControl } from '../components/GoalProgress';
 import { useAuth } from '../context/AuthContext';
 import { getBadgeById } from '../lib/badges';
 
+// The main dashboard (studio-wide money) is for the management only.
+// Department managers go to their department, team members to their own page.
+function homeFor(role: string | null): string | null {
+  const cloud = Boolean(import.meta.env.VITE_CLOUD);
+  if (role === 'team' || role === 'trainee') return '/team-dashboard';
+  if (role === 'partner') return '/partner-dashboard';
+  let limitedTo: string | null = null;
+  if (cloud) {
+    if (localStorage.getItem('oscar_role') === 'dept_manager') {
+      try { limitedTo = JSON.parse(localStorage.getItem('oscar_departments') || '[]')[0] || null; } catch { limitedTo = null; }
+    }
+  } else {
+    const d = localStorage.getItem('studio_admin_dept');
+    if (d && d !== 'general') limitedTo = d;
+  }
+  return limitedTo ? `/${limitedTo}` : null;
+}
+
 export default function Dashboard() {
+  const { role } = useAuth();
+  const home = homeFor(role);
+  if (home) return <Navigate to={home} replace />;
+  return <MainDashboard />;
+}
+
+function MainDashboard() {
   const navigate = useNavigate();
   const { userId, role } = useAuth();
   const isAdmin = role === 'admin' || role === 'partner';
@@ -246,6 +272,7 @@ export default function Dashboard() {
           <button className="mr-3 font-bold" onClick={() => setToast(null)}>×</button>
         </div>
       )}
+      {isAdmin && <GoalProgressControl />}
       {isAdmin && <DepartmentFinance />}
 
       {showBackups && (

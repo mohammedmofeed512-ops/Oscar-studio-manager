@@ -119,7 +119,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     document.title = !settings.app_name || settings.app_name === 'Oscar Team Work' ? 'Oscar Studio' : settings.app_name;
 
     // the studio style comes first; a user's own choice from the profile overrides it
-    let wanted = appearance.ui_theme || (settings.theme && settings.theme !== 'basic' ? settings.theme : 'oscar');
+    let wanted = appearance.ui_theme || 'oscar';
     if (wanted === 'pop-art') wanted = 'oscar'; // Pop Art was replaced by the studio style
     const theme = VALID_THEMES.includes(wanted) ? wanted : 'basic';
     // "oscar" = the glass style in the studio colours (olive + gold)

@@ -1000,6 +1000,53 @@ export function registerApiRoutes(app: any, opts: { notify?: (message: string) =
     } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
 
+  // --- Studio goal progress shared with the whole team (percentages only, no amounts) ---
+  const GP_KEY = 'goal_progress_public';
+  const gpRead = async () => {
+    const r: any = await getOne('SELECT value FROM app_settings WHERE key = ?', [GP_KEY]);
+    const v = r?.value ? (typeof r.value === 'string' ? JSON.parse(r.value) : r.value) : {};
+    return { enabled: false, show: 'both', ...v };
+  };
+  const gpWrite = async (v: any) => {
+    await run('INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, NOW()) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()', [GP_KEY, JSON.stringify(v)]);
+  };
+  const monthRevenue = async (month: string) => {
+    const inc: any = await getOne("SELECT COALESCE(SUM(amount),0) AS t FROM expenses WHERE date LIKE ? AND category IN ('إيرادات_مشروع', 'إيرادات_مهمة')", [`${month}%`]);
+    const fixed: any = await getOne("SELECT COALESCE(SUM(budget),0) AS t FROM projects WHERE date LIKE ? AND budget > 0 AND category != 'piecework'", [`${month}%`]);
+    const piece: any = await getOne("SELECT COALESCE(SUM(pi.price),0) AS t FROM project_items pi JOIN projects p ON pi.project_id = p.id WHERE p.category = 'piecework' AND pi.is_paid = 1 AND p.date LIKE ?", [`${month}%`]);
+    return Math.max(Number(inc?.t || 0), Number(fixed?.t || 0) + Number(piece?.t || 0));
+  };
+  app.get('/api/goal-progress', async (req, res) => {
+    try { res.json(await gpRead()); } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
+  });
+  // called from the management dashboard: recompute the percentages from the real figures
+  app.post('/api/goal-progress/refresh', async (req, res) => {
+    try {
+      const cur = await gpRead();
+      const b = req.body || {};
+      const now = new Date();
+      const month = now.toISOString().slice(0, 7), year = month.slice(0, 4);
+      const g: any = await getOne('SELECT revenue_target FROM goals WHERE month = ?', [month]);
+      const mTarget = Number(g?.revenue_target || 0);
+      const mRev = await monthRevenue(month);
+      const yg: any = await getOne('SELECT COALESCE(SUM(revenue_target),0) AS t FROM goals WHERE month LIKE ?', [`${year}-%`]);
+      const yTarget = Number(yg?.t || 0);
+      let yRev = 0;
+      for (let m = 1; m <= 12; m++) yRev += await monthRevenue(`${year}-${String(m).padStart(2, '0')}`);
+      const pct = (a: number, t: number) => (t > 0 ? Math.round((a / t) * 100) : null);
+      const v = {
+        ...cur,
+        ...(b.enabled !== undefined ? { enabled: Boolean(b.enabled) } : {}),
+        ...(b.show ? { show: ['month', 'year', 'both'].includes(b.show) ? b.show : 'both' } : {}),
+        month, month_pct: pct(mRev, mTarget), year, year_pct: pct(yRev, yTarget),
+        updated_at: new Date().toISOString(),
+      };
+      const changed = JSON.stringify({ ...v, updated_at: 0 }) !== JSON.stringify({ ...cur, updated_at: 0 });
+      if (changed) await gpWrite(v);
+      res.json(v);
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
+  });
+
   app.get('/api/goals/:month', async (req, res) => {
     try {
       const goal = await getOne('SELECT * FROM goals WHERE month = ?', [req.params.month]);
