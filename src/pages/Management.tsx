@@ -44,8 +44,19 @@ export default function Management() {
     salary: '',
     piece_name: '',
     piece_price: '',
-    password: ''
+    password: '',
+    department: 'general',
+    username: ''
   });
+  // cloud version: login accounts linked to team members
+  const cloud = Boolean(import.meta.env.VITE_CLOUD);
+  const [accounts, setAccounts] = useState<any[]>([]);
+  const loadAccounts = async () => {
+    if (!cloud) return;
+    try { const eng = await import('../local/engine'); setAccounts(await eng.rpc('oscar_members', {})); } catch { /* offline */ }
+  };
+  useEffect(() => { loadAccounts(); }, []);
+  const accountOf = (teamId: any) => accounts.find((a) => String(a.team_id) === String(teamId));
 
   const [activeTab, setActiveTab] = useState<'admins' | 'stats' | 'evaluations'>('admins');
 
@@ -94,11 +105,13 @@ export default function Management() {
         salary: member.salary || '',
         piece_name: member.piece_name || '',
         piece_price: member.piece_price || '',
-        password: ''
+        password: '',
+        department: member.department || 'general',
+        username: ''
       });
     } else {
       setEditingMember(null);
-      setFormData({ name: '', email: '', role: '', phone: '', type: 'admin', contract_type: 'contract', salary: '', piece_name: '', piece_price: '', password: '' });
+      setFormData({ name: '', email: '', role: '', phone: '', type: 'admin', contract_type: 'contract', salary: '', piece_name: '', piece_price: '', password: '', department: 'general', username: '' });
     }
     setIsModalOpen(true);
   };
@@ -107,7 +120,11 @@ export default function Management() {
     e.preventDefault();
     try {
       const payload: any = { ...formData };
+      delete payload.username;
       if (!payload.password && editingMember) delete payload.password;
+      const acc = editingMember ? accountOf(editingMember.id) : null;
+      if (cloud && !acc && !formData.username) throw new Error('اكتب اسم مستخدم للدخول (بالإنجليزي)');
+      if (cloud && !acc && formData.password.length < 6) throw new Error('كلمة المرور 6 أحرف على الأقل');
 
       if (editingMember) {
         const res = await fetch(`/api/team/${editingMember.id}`, {
@@ -123,6 +140,23 @@ export default function Management() {
           body: JSON.stringify(payload)
         });
         if (!res.ok) throw new Error('Failed to create');
+        const created = await res.json().catch(() => ({}));
+        (payload as any)._newId = created.id;
+      }
+
+      // cloud version: create / update the login account with the chosen management area
+      if (cloud) {
+        const eng = await import('../local/engine');
+        const role = formData.department === 'general' ? 'owner' : 'dept_manager';
+        const deps = formData.department === 'general' ? ['weddings', 'academy', 'production'] : [formData.department];
+        const teamId = editingMember ? editingMember.id : payload._newId;
+        if (acc) {
+          await eng.rpc('oscar_update_member', { p_user_id: acc.user_id, p_role: role, p_departments: deps, p_display_name: formData.name });
+          if (formData.password) await eng.rpc('oscar_reset_password', { p_user_id: acc.user_id, p_password: formData.password });
+        } else {
+          await eng.rpc('oscar_create_member', { p_username: formData.username, p_display_name: formData.name, p_password: formData.password, p_role: role, p_departments: deps, p_team_id: teamId ? Number(teamId) : null });
+        }
+        await loadAccounts();
       }
 
       setToast({
@@ -134,7 +168,7 @@ export default function Management() {
       await fetchData();
     } catch (error) {
       console.error('Error saving member:', error);
-      setToast({ message: 'حدث خطأ أثناء حفظ البيانات', type: 'error' });
+      setToast({ message: (error as any)?.message && !/Failed to/.test((error as any).message) ? (error as any).message : 'حدث خطأ أثناء حفظ البيانات', type: 'error' });
     }
   };
 
@@ -285,11 +319,14 @@ export default function Management() {
                 <h3 className="font-bold text-gray-900 flex items-center gap-2">
                   {member.name}
                   <span className="px-2 py-0.5 text-[10px] rounded-full bg-purple-100 text-purple-700">
-                    مدير
+                    {({ weddings: 'مدير الأفراح', academy: 'مدير الأكاديمي', production: 'مدير الإنتاج' } as any)[member.department] || 'مدير عام'}
                   </span>
                 </h3>
                 <p className="text-sm text-gray-500">{member.role}</p>
                 <p className="text-xs text-gray-400 mt-1">{member.phone}</p>
+                {cloud && (accountOf(member.id)
+                  ? <p className="text-[11px] text-gray-400 mt-1" dir="ltr">{accountOf(member.id).username}</p>
+                  : <p className="text-[11px] text-amber-600 mt-1">لا يوجد حساب دخول — عدّل لإضافته</p>)}
                 {member.salary && (
                   <p className="text-xs font-semibold text-green-600 mt-1">
                     الراتب: {member.salary} شيكل
@@ -491,6 +528,35 @@ export default function Management() {
                   onChange={e => setFormData({...formData, salary: e.target.value})}
                 />
               </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">الإدارة المسؤول عنها</label>
+                <select
+                  className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-purple-500"
+                  value={formData.department}
+                  onChange={e => setFormData({...formData, department: e.target.value})}
+                >
+                  <option value="general">كل الإدارات (صلاحيات كاملة)</option>
+                  <option value="weddings">أوسكار الأفراح فقط</option>
+                  <option value="academy">أوسكار أكاديمي فقط</option>
+                  <option value="production">أوسكار الإنتاج فقط</option>
+                </select>
+                {formData.department !== 'general' && <p className="text-xs text-gray-500 mt-1">يرى هذا القسم وحساباته فقط، ولا يصل للأقسام الأخرى ولا للحسابات العامة.</p>}
+              </div>
+              {cloud && !(editingMember && accountOf(editingMember.id)) && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">اسم المستخدم للدخول (إنجليزي)</label>
+                  <input
+                    type="text" dir="ltr" required
+                    className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none focus:ring-2 focus:ring-purple-500"
+                    value={formData.username}
+                    onChange={e => setFormData({...formData, username: e.target.value.replace(/[^a-zA-Z0-9_.-]/g, '')})}
+                    placeholder="مثال: academy.ali"
+                  />
+                </div>
+              )}
+              {cloud && editingMember && accountOf(editingMember.id) && (
+                <p className="text-xs text-gray-500">اسم الدخول: <span dir="ltr" className="font-mono">{accountOf(editingMember.id).username}</span></p>
+              )}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">كلمة المرور {editingMember && '(اتركها فارغة للإبقاء على الحالية)'}</label>
                 <input

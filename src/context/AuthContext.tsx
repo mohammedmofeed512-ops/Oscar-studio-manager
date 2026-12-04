@@ -99,6 +99,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('studio_user');
     localStorage.removeItem('studio_role');
     localStorage.removeItem('studio_user_id');
+    localStorage.removeItem('studio_admin_dept');
     window.dispatchEvent(new Event('studio-user-changed'));
 
     if (import.meta.env.VITE_CLOUD) {

@@ -49,14 +49,26 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [openMenus, setOpenMenus] = useState<string[]>(['الإنتاج', 'الكادر', 'النمو', 'أوسكار الأفراح', 'أوسكار أكاديمي', 'أوسكار الإنتاج', 'المشاريع والمهام']); // Default open
   const location = useLocation();
-  const { user, role, logout, avatar, avatarIcon } = useAuth();
+  const { user, role, userId, logout, avatar, avatarIcon } = useAuth();
   const { settings } = useSettings();
   const navigate = useNavigate();
   // cloud version: department managers only see their own departments
   const cloud = Boolean(import.meta.env.VITE_CLOUD);
   const oscarRole = cloud ? localStorage.getItem('oscar_role') : null;
-  const myDepts: string[] = (() => { try { return JSON.parse(localStorage.getItem('oscar_departments') || '[]'); } catch { return []; } })();
-  const limited = oscarRole === 'dept_manager';
+  // Mac version: an admin can be assigned to one management area (team.department)
+  const [adminDept, setAdminDept] = useState<string | null>(() => localStorage.getItem('studio_admin_dept'));
+  React.useEffect(() => {
+    if (cloud || role !== 'admin' || !userId) return;
+    fetch(`/api/team/${userId}`).then((r) => r.json()).then((t) => {
+      const d = ['weddings', 'academy', 'production'].includes(t?.department) ? t.department : 'general';
+      localStorage.setItem('studio_admin_dept', d); setAdminDept(d);
+      if (d !== 'general' && getDepartment() !== d) { setDepartment(d); }
+    }).catch(() => {});
+  }, [role, userId]);
+  const myDepts: string[] = cloud
+    ? (() => { try { return JSON.parse(localStorage.getItem('oscar_departments') || '[]'); } catch { return []; } })()
+    : (adminDept && adminDept !== 'general' ? [adminDept] : ['weddings', 'academy', 'production']);
+  const limited = cloud ? oscarRole === 'dept_manager' : Boolean(adminDept && adminDept !== 'general');
   const visibleDepts = limited ? DEPARTMENTS.filter((d) => myDepts.includes(d.id)) : DEPARTMENTS;
   const [dept, setDept] = useState(() => { const d = getDepartment(); return limited && !myDepts.includes(d) ? (myDepts[0] || 'all') : d; });
   React.useEffect(() => {
@@ -104,7 +116,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     { name: 'لوحة التحكم', href: '/', icon: LayoutDashboard },
     ...(productionChildren.length > 0 ? [{ name: 'المشاريع والمهام', icon: Briefcase, children: productionChildren }] : []),
     ...(staffChildren.length > 0 ? [{ name: 'الكادر', icon: Users, children: staffChildren }] : []),
-    ...(growthChildren.length > 0 ? [{ name: 'النمو', icon: TrendingUp, children: growthChildren }] : []),
+    ...(growthChildren.length > 0 && !limited ? [{ name: 'النمو', icon: TrendingUp, children: growthChildren }] : []),
     ...(sec.tasbeeh ? [{ name: 'المسبحة', href: '/tasbeeh', icon: Heart }] : []),
     { name: 'الملف الشخصي', href: '/profile', icon: User },
     { name: 'تثبيت البرنامج', href: '/install', icon: Download },
@@ -123,7 +135,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     ...weddingChildren,
     equipmentItem,
     ...(sec.team ? [{ name: 'الفريق', href: '/team', icon: Users }] : []),
-    ...(growthChildren.length > 0 ? [{ name: 'النمو', icon: TrendingUp, children: growthChildren }] : []),
+    ...(growthChildren.length > 0 && !limited ? [{ name: 'النمو', icon: TrendingUp, children: growthChildren }] : []),
     { name: 'الملف الشخصي', href: '/profile', icon: User },
     { name: 'تثبيت البرنامج', href: '/install', icon: Download },
   ];
@@ -138,7 +150,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     ...academyChildren,
     ...(sec.trainees ? [{ name: 'المتدربين', href: '/trainees', icon: GraduationCap }] : []),
     ...(sec.team ? [{ name: 'الفريق', href: '/team', icon: Users }] : []),
-    ...(growthChildren.length > 0 ? [{ name: 'النمو', icon: TrendingUp, children: growthChildren }] : []),
+    ...(growthChildren.length > 0 && !limited ? [{ name: 'النمو', icon: TrendingUp, children: growthChildren }] : []),
     { name: 'الملف الشخصي', href: '/profile', icon: User },
     { name: 'تثبيت البرنامج', href: '/install', icon: Download },
   ];
@@ -152,7 +164,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     ...(productionChildren.length > 0 ? [{ name: 'المشاريع والمهام', icon: Briefcase, children: productionChildren }] : []),
     ...(sec.team ? [{ name: 'الفريق', href: '/team', icon: Users }] : []),
     ...(sec.partners ? [{ name: 'الشركاء', href: '/partners', icon: Handshake }] : []),
-    ...(growthChildren.length > 0 ? [{ name: 'النمو', icon: TrendingUp, children: growthChildren }] : []),
+    ...(growthChildren.length > 0 && !limited ? [{ name: 'النمو', icon: TrendingUp, children: growthChildren }] : []),
     { name: 'الملف الشخصي', href: '/profile', icon: User },
     { name: 'تثبيت البرنامج', href: '/install', icon: Download },
   ];
