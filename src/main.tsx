@@ -9,6 +9,19 @@ window.addEventListener('vite:preloadError', () => {
 });
 window.addEventListener('load', () => setTimeout(() => sessionStorage.removeItem('oscar_reloaded'), 10000));
 
+// cloud version: when a new version finishes downloading, switch to it automatically
+if (import.meta.env.VITE_CLOUD && 'serviceWorker' in navigator) {
+  let hadController = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) window.location.reload();
+    hadController = true;
+  });
+  // look for a new version when the app is opened again or comes back to the front
+  const check = () => navigator.serviceWorker.getRegistration().then((r) => r?.update()).catch(() => {});
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  setInterval(check, 30 * 60 * 1000);
+}
+
 const root = createRoot(document.getElementById('root')!);
 if (import.meta.env.VITE_CLOUD) {
   // offline-first cloud version: local database in the browser + sync
