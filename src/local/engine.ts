@@ -257,18 +257,23 @@ async function ensureDevice(): Promise<number> {
 export async function loadMe(): Promise<any> {
   const me = await rpc('oscar_me', {});
   if (!me) throw new Error('هذا الحساب غير مفعّل في أوسكار');
-  const prev = JSON.parse(localStorage.getItem('oscar_me') || 'null');
   localStorage.setItem('oscar_me', JSON.stringify(me));
-  // permissions changed or another person signed in on this device -> fetch everything again
-  if (prev && (prev.user_id !== me.user_id || prev.role !== me.role || JSON.stringify(prev.departments) !== JSON.stringify(me.departments))) {
-    // another person or different permissions: start from a clean copy of what this account may see
-    if (prev.user_id === me.user_id) { try { await push(Number(await meta('device'))); } catch { /* offline */ } }
+  // The local copy remembers which account (and permissions) it was filled for.
+  // Another person, or different permissions -> start from a clean copy of what THIS account may see.
+  const sig = JSON.stringify({ u: me.user_id, r: me.role, d: [...(me.departments || [])].sort() });
+  const prevSig = await meta('account_sig');
+  if (prevSig !== sig) {
+    const prevUser = prevSig ? JSON.parse(prevSig).u : null;
+    // keep unsent changes of the same person (or of a device from before this check existed)
+    if (!prevUser || prevUser === me.user_id) { try { const d = Number(await meta('device')); if (d) await push(d); } catch { /* offline */ } }
     await db.transaction(async (tx) => {
       await tx.query(`SELECT set_config('oscar.applying', '1', true)`);
       for (const t of tables) await tx.query(`DELETE FROM "${t}"`);
       await tx.query('DELETE FROM _outbox');
+      await tx.query(`INSERT INTO _meta (key, value) VALUES ('pull_seq', '0') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
+      await tx.query(`INSERT INTO _meta (key, value) VALUES ('account_sig', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, [JSON.stringify(sig)]);
     });
-    await setMeta('pull_seq', 0);
+    await persist();
   }
   return me;
 }
