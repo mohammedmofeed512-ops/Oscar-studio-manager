@@ -21,7 +21,7 @@ export default function Accounts() {
 
   const load = async () => {
     setErr('');
-    try { setList(await rpc('oscar_members', {})); } catch (e: any) { setErr(navigator.onLine ? e.message : 'إدارة الحسابات تحتاج اتصال بالإنترنت'); }
+    try { const r = await rpc('oscar_members', {}); setList(Array.isArray(r) ? r : []); } catch (e: any) { setErr(navigator.onLine ? e.message : 'إدارة الحسابات تحتاج اتصال بالإنترنت'); }
     try { setTeam(await (await fetch('/api/team')).json()); } catch { /* ignore */ }
   };
   useEffect(() => { load(); }, []);

@@ -53,7 +53,7 @@ export default function Management() {
   const [accounts, setAccounts] = useState<any[]>([]);
   const loadAccounts = async () => {
     if (!cloud) return;
-    try { const eng = await import('../local/engine'); setAccounts(await eng.rpc('oscar_members', {})); } catch { /* offline */ }
+    try { const eng = await import('../local/engine'); const r = await eng.rpc('oscar_members', {}); setAccounts(Array.isArray(r) ? r : []); } catch { /* offline */ }
   };
   useEffect(() => { loadAccounts(); }, []);
   const accountOf = (teamId: any) => accounts.find((a) => String(a.team_id) === String(teamId));

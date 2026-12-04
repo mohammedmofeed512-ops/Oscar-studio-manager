@@ -49,6 +49,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [openMenus, setOpenMenus] = useState<string[]>(['الإنتاج', 'الكادر', 'النمو', 'أوسكار الأفراح', 'أوسكار أكاديمي', 'أوسكار الإنتاج', 'المشاريع والمهام']); // Default open
   const location = useLocation();
+  // every time a page is opened from the menu, show it from the top
+  const mainRef = React.useRef<HTMLElement>(null);
+  React.useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    document.documentElement.scrollTop = 0; document.body.scrollTop = 0;
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [location.pathname]);
   const { user, role, userId, logout, avatar, avatarIcon } = useAuth();
   const { settings } = useSettings();
   const navigate = useNavigate();
@@ -347,7 +354,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 overflow-y-auto p-4 lg:p-8">
+        <main ref={mainRef} className="flex-1 overflow-y-auto p-4 lg:p-8">
           {children}
         </main>
       </div>
