@@ -1,0 +1,128 @@
+import React, { useEffect, useState } from 'react';
+import { boot, getSession, signIn, loadMe, cachedMe, syncNow, syncState, changePassword, signOutLocal } from './engine';
+
+const ROLE_MAP: Record<string, string> = { owner: 'admin', dept_manager: 'admin', member: 'team', trainee: 'trainee', partner: 'partner' };
+
+// fills the old app's login state from the cloud account
+async function applyIdentity(me: any) {
+  let name = me.display_name; let id: any = me.team_id;
+  if (me.team_id) {
+    try { const r = await fetch(`/api/team/${me.team_id}`); if (r.ok) { const t = await r.json(); name = t.name || name; } } catch { /* offline */ }
+  }
+  localStorage.setItem('studio_user', name);
+  localStorage.setItem('studio_role', ROLE_MAP[me.role] || 'team');
+  if (id) localStorage.setItem('studio_user_id', String(id)); else localStorage.removeItem('studio_user_id');
+  localStorage.setItem('oscar_role', me.role);
+  localStorage.setItem('oscar_departments', JSON.stringify(me.departments || []));
+  const deps: string[] = me.departments || [];
+  if (me.role === 'dept_manager' && deps.length === 1) localStorage.setItem('studio_department', deps[0]);
+}
+
+const box = 'min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-indigo-900 via-violet-700 to-pink-600';
+const card = 'w-full max-w-sm bg-white/15 backdrop-blur-xl border border-white/30 rounded-2xl p-7 text-white text-center shadow-2xl';
+const input = 'w-full rounded-xl px-4 py-3 text-gray-900 text-center mb-3 outline-none';
+const btn = 'w-full rounded-xl py-3 bg-white text-indigo-700 font-bold disabled:opacity-60';
+
+export default function CloudGate({ children }: { children: React.ReactNode }) {
+  const [stage, setStage] = useState<'boot' | 'login' | 'password' | 'loading' | 'ready'>('boot');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [u, setU] = useState(''); const [p, setP] = useState('');
+  const [np, setNp] = useState(''); const [np2, setNp2] = useState('');
+
+  const enter = async (fresh: boolean) => {
+    setStage('loading'); setErr('');
+    try {
+      let me = cachedMe();
+      if (navigator.onLine || fresh) {
+        try { me = await loadMe(); } catch (e: any) { if (fresh || !me) throw e; }
+      }
+      if (!me) throw new Error('يلزم اتصال بالإنترنت لأول دخول');
+      if (me.must_change_password && navigator.onLine) { setStage('password'); return; }
+      if (navigator.onLine) await syncNow();
+      if (syncState.error && fresh) throw new Error(syncState.error);
+      await applyIdentity(me);
+      setStage('ready');
+    } catch (e: any) {
+      setErr(e?.message || 'خطأ'); setStage('login');
+    }
+  };
+
+  useEffect(() => {
+    boot().then(() => (getSession() ? enter(false) : setStage('login'))).catch((e) => { setErr('تعذّر تشغيل قاعدة البيانات على هذا الجهاز: ' + (e?.message || e)); setStage('login'); });
+    const expired = () => { signOutLocal(); setStage('login'); setErr('انتهت الجلسة، سجّل الدخول من جديد'); };
+    window.addEventListener('oscar-auth-expired', expired);
+    return () => window.removeEventListener('oscar-auth-expired', expired);
+  }, []);
+
+  if (stage === 'ready') return <>{children}<SyncBadge /></>;
+
+  if (stage === 'boot' || stage === 'loading') {
+    return (
+      <div className={box} dir="rtl"><div className={card}>
+        <h1 className="text-2xl font-bold mb-2">أوسكار ستوديو</h1>
+        <div className="animate-pulse opacity-90">{stage === 'boot' ? 'تجهيز البرنامج…' : 'مزامنة البيانات… (أول مرة قد تأخذ دقيقة)'}</div>
+      </div></div>
+    );
+  }
+
+  if (stage === 'password') {
+    const save = async () => {
+      if (np.length < 6) return setErr('كلمة السر 6 أحرف على الأقل');
+      if (np !== np2) return setErr('كلمتا السر غير متطابقتين');
+      setBusy(true); setErr('');
+      try { await changePassword(np); await enter(true); } catch (e: any) { setErr(e?.message || 'خطأ'); } finally { setBusy(false); }
+    };
+    return (
+      <div className={box} dir="rtl"><div className={card}>
+        <h1 className="text-xl font-bold mb-1">اختر كلمة سر جديدة</h1>
+        <p className="text-sm opacity-80 mb-4">أول دخول لك. كلمة السر هذه خاصة بك ولا يعرفها أحد غيرك.</p>
+        <input type="password" className={input} placeholder="كلمة السر الجديدة" value={np} onChange={(e) => setNp(e.target.value)} />
+        <input type="password" className={input} placeholder="تأكيد كلمة السر" value={np2} onChange={(e) => setNp2(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
+        <button className={btn} disabled={busy} onClick={save}>حفظ والدخول</button>
+        {err && <div className="text-red-100 text-sm mt-3">{err}</div>}
+      </div></div>
+    );
+  }
+
+  const login = async () => {
+    if (!u || !p) return;
+    if (!navigator.onLine) return setErr('أول دخول على هذا الجهاز يحتاج إنترنت');
+    setBusy(true); setErr('');
+    try { await signIn(u, p); await enter(true); } catch (e: any) { setErr(e?.message || 'خطأ'); setStage('login'); } finally { setBusy(false); }
+  };
+  return (
+    <div className={box} dir="rtl"><div className={card}>
+      <h1 className="text-2xl font-bold mb-1">أوسكار ستوديو</h1>
+      <p className="text-sm opacity-80 mb-5">تسجيل الدخول</p>
+      <input className={input} dir="ltr" autoCapitalize="none" autoComplete="username" placeholder="اسم المستخدم" value={u} onChange={(e) => setU(e.target.value)} />
+      <input type="password" className={input} autoComplete="current-password" placeholder="كلمة السر" value={p} onChange={(e) => setP(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && login()} />
+      <button className={btn} disabled={busy} onClick={login}>{busy ? '…' : 'دخول'}</button>
+      {err && <div className="text-red-100 text-sm mt-3">{err}</div>}
+      <p className="text-[11px] opacity-70 mt-5">بعد أول دخول يعمل البرنامج بدون إنترنت، ويزامن تلقائياً عند الاتصال.</p>
+    </div></div>
+  );
+}
+
+// small floating status: synced / waiting for internet / pending changes
+export function SyncBadge() {
+  const [, force] = useState(0);
+  useEffect(() => {
+    let off: any;
+    import('./engine').then((e) => { off = e.onSyncChange(() => force((x) => x + 1)); });
+    const t = setInterval(() => force((x) => x + 1), 15000);
+    return () => { off?.(); clearInterval(t); };
+  }, []);
+  const s = syncState;
+  const label = !s.online ? `بدون إنترنت${s.pending ? ` · ${s.pending} تغيير بانتظار المزامنة` : ' · يعمل محلياً'}`
+    : s.syncing ? 'جاري المزامنة…'
+    : s.error ? 'تعذّرت المزامنة، ستُعاد المحاولة'
+    : s.pending ? `${s.pending} تغيير بانتظار المزامنة` : 'متزامن ✓';
+  const color = !s.online ? 'bg-amber-500' : s.error ? 'bg-red-500' : s.pending || s.syncing ? 'bg-blue-500' : 'bg-green-600';
+  return (
+    <button onClick={() => syncNow()} title={s.lastSync ? `آخر مزامنة: ${new Date(s.lastSync).toLocaleString('ar')}` : ''}
+      className={`fixed bottom-3 left-3 z-[60] text-white text-xs px-3 py-1.5 rounded-full shadow-lg ${color} print:hidden`} dir="rtl">
+      {label}
+    </button>
+  );
+}

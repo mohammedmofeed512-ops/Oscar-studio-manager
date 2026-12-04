@@ -10,3 +10,4 @@ data/
 studio.db*
 bin/
 oscar.log
+dist-cloud/

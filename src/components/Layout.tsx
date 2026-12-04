@@ -52,7 +52,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const { user, role, logout, avatar, avatarIcon } = useAuth();
   const { settings } = useSettings();
   const navigate = useNavigate();
-  const [dept, setDept] = useState(getDepartment());
+  // cloud version: department managers only see their own departments
+  const cloud = Boolean(import.meta.env.VITE_CLOUD);
+  const oscarRole = cloud ? localStorage.getItem('oscar_role') : null;
+  const myDepts: string[] = (() => { try { return JSON.parse(localStorage.getItem('oscar_departments') || '[]'); } catch { return []; } })();
+  const limited = oscarRole === 'dept_manager';
+  const visibleDepts = limited ? DEPARTMENTS.filter((d) => myDepts.includes(d.id)) : DEPARTMENTS;
+  const [dept, setDept] = useState(() => { const d = getDepartment(); return limited && !myDepts.includes(d) ? (myDepts[0] || 'all') : d; });
   React.useEffect(() => {
     const on = () => setDept(getDepartment());
     window.addEventListener('studio-department-changed', on);
@@ -83,6 +89,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     sec.team && { name: 'الفريق', href: '/team', icon: Users },
     sec.trainees && { name: 'المتدربين', href: '/trainees', icon: GraduationCap },
     sec.partners && { name: 'الشركاء', href: '/partners', icon: Handshake },
+    cloud && (oscarRole === 'owner' || oscarRole === 'dept_manager') && { name: 'حسابات الدخول', href: '/accounts', icon: ShieldCheck },
   ].filter(Boolean) as NavigationItem[];
 
   const growthChildren = [
@@ -276,8 +283,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         {role === 'admin' && (
           <div className="px-4 pt-4">
             <div className="text-[11px] text-gray-400 mb-1.5">الإدارة</div>
-            <div className="grid grid-cols-4 gap-1 bg-gray-100 rounded-lg p-1">
-              {DEPARTMENTS.map((d) => (
+            <div className="grid gap-1 bg-gray-100 rounded-lg p-1" style={{ gridTemplateColumns: `repeat(${visibleDepts.length}, minmax(0, 1fr))` }}>
+              {visibleDepts.map((d) => (
                 <button key={d.id} onClick={() => switchDept(d.id)}
                   className={cn('text-[11px] py-1.5 rounded-md transition-colors', dept === d.id ? 'bg-white shadow text-gray-900 font-bold' : 'text-gray-500 hover:text-gray-800')}>
                   {d.label}

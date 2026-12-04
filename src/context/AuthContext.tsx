@@ -100,7 +100,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem('studio_role');
     localStorage.removeItem('studio_user_id');
     window.dispatchEvent(new Event('studio-user-changed'));
-    
+
+    if (import.meta.env.VITE_CLOUD) {
+      // cloud version: send pending changes, then end the account session
+      try { const eng = await import('../local/engine'); await eng.syncNow(); eng.signOutLocal(); } catch { /* ignore */ }
+      window.location.reload();
+      return;
+    }
     navigate('/login');
   };
 

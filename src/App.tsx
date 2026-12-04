@@ -4,7 +4,8 @@
  */
 
 import { lazy, Suspense } from 'react';
-import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Routes, Route, useLocation } from 'react-router-dom';
+const Router: any = import.meta.env.VITE_CLOUD ? HashRouter : BrowserRouter;
 import Layout from './components/Layout';
 import { AuthProvider } from './context/AuthContext';
 import { SettingsProvider } from './context/SettingsContext';
@@ -27,6 +28,7 @@ const Expenses = lazy(() => import('./pages/Expenses'));
 const TeamDashboard = lazy(() => import('./pages/TeamDashboard'));
 const PartnerDashboard = lazy(() => import('./pages/PartnerDashboard'));
 const Profile = lazy(() => import('./pages/Profile'));
+const Accounts = lazy(() => import('./pages/Accounts'));
 const Tasbeeh = lazy(() => import('./pages/Tasbeeh'));
 const CompanyStatus = lazy(() => import('./pages/CompanyStatus'));
 const SuperAdmin = lazy(() => import('./pages/SuperAdmin'));
@@ -103,6 +105,7 @@ function AppContent() {
           <Route path="/team-dashboard" element={<TeamDashboard />} />
           <Route path="/partner-dashboard" element={<PartnerDashboard />} />
           <Route path="/profile" element={<Profile />} />
+          <Route path="/accounts" element={<Accounts />} />
           <Route path="/tasbeeh" element={<Tasbeeh />} />
           <Route path="/company-status" element={<CompanyStatus />} />
           <Route path="/weddings" element={<WeddingsDashboard />} />

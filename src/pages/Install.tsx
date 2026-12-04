@@ -4,7 +4,41 @@ import QRCode from 'qrcode';
 import { Monitor, Laptop, Smartphone, Download, Copy, Check, Wifi, Globe, KeyRound } from 'lucide-react';
 
 // Public page: links + launchers for Mac, Windows, iPhone and Android
+function CloudInstall() {
+  const link = window.location.origin + import.meta.env.BASE_URL;
+  const [qr, setQr] = useState('');
+  useEffect(() => { QRCode.toDataURL(link, { width: 220, margin: 1 }).then(setQr).catch(() => {}); }, []);
+  const card = 'bg-white rounded-xl border border-gray-200 shadow-sm p-5';
+  return (
+    <div className="max-w-3xl mx-auto space-y-4" dir="rtl">
+      <h1 className="text-2xl font-bold text-gray-900">تثبيت برنامج أوسكار</h1>
+      <div className={`${card} flex flex-col sm:flex-row gap-5 items-center`}>
+        {qr && <img src={qr} alt="QR" className="w-44 h-44 rounded-lg border border-gray-200 bg-white" />}
+        <div className="flex-1 space-y-2">
+          <div className="font-bold text-gray-800">رابط البرنامج</div>
+          <div dir="ltr" className="font-mono text-sm bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 select-all">{link}</div>
+          <p className="text-sm text-gray-600">يعمل من أي مكان. بعد أول دخول يعمل بدون إنترنت، ويزامن تلقائياً عند الاتصال.</p>
+        </div>
+      </div>
+      <div className={card}>
+        <div className="font-bold text-gray-800 mb-2">تثبيته كتطبيق</div>
+        <ul className="text-sm text-gray-600 space-y-1 list-disc pr-5">
+          <li><b>ماك / ويندوز (Chrome أو Edge):</b> أيقونة التثبيت في شريط العنوان، أو القائمة ← «تثبيت أوسكار».</li>
+          <li><b>ماك (Safari):</b> ملف ← إضافة إلى Dock.</li>
+          <li><b>آيفون:</b> Safari ← زر المشاركة ← «إضافة إلى الشاشة الرئيسية».</li>
+          <li><b>أندرويد:</b> Chrome ← القائمة ⋮ ← «تثبيت التطبيق».</li>
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 export default function Install() {
+  if (import.meta.env.VITE_CLOUD) return <CloudInstall />;
+  return <InstallLocal />;
+}
+
+function InstallLocal() {
   const [info, setInfo] = useState<any>(null);
   const [url, setUrl] = useState('');
   const [qr, setQr] = useState('');
