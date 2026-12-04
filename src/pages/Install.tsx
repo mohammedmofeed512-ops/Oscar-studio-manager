@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import QRCode from 'qrcode';
-import { Monitor, Laptop, Smartphone, Download, Copy, Check, Wifi, Globe, KeyRound } from 'lucide-react';
+import { Monitor, Laptop, Smartphone, Download, Copy, Check, Wifi, Globe, KeyRound, Instagram } from 'lucide-react';
 
 // Public page: links + launchers for Mac, Windows, iPhone and Android
 function CloudInstall() {
@@ -29,6 +29,61 @@ function CloudInstall() {
           <li><b>أندرويد:</b> Chrome ← القائمة ⋮ ← «تثبيت التطبيق».</li>
         </ul>
       </div>
+      <VersionCard />
+      <div className={`${card} flex items-center justify-between gap-3`}>
+        <div>
+          <div className="text-xs text-gray-500">تصميم وتطوير</div>
+          <div className="font-bold text-gray-900">أ. محمد مفيد</div>
+          <div className="text-xs text-gray-500">مدرب جرافيك وخبير وسائط متعددة</div>
+        </div>
+        <a href="https://www.instagram.com/motion_512" target="_blank" rel="noopener noreferrer" dir="ltr"
+          className="flex items-center gap-2 border border-gray-300 rounded-lg px-3 py-2 text-sm font-bold text-gray-800">
+          <Instagram className="w-4 h-4" />@motion_512
+        </a>
+      </div>
+    </div>
+  );
+}
+
+declare const __APP_VERSION__: string;
+function VersionCard() {
+  const [latest, setLatest] = useState<string | null>(null);
+  const [state, setState] = useState<'idle' | 'checking' | 'updating'>('idle');
+  const current = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '—';
+  const check = async () => {
+    setState('checking');
+    try {
+      const r = await fetch(`${import.meta.env.BASE_URL}version.json?t=${Date.now()}`, { cache: 'no-store' });
+      const d = await r.json(); setLatest(d.version);
+    } catch { setLatest(null); }
+    setState('idle');
+  };
+  useEffect(() => { if (navigator.onLine) check(); }, []);
+  const update = async () => {
+    setState('updating');
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration();
+      await reg?.update();
+      if (reg?.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+      const keys = await (window as any).caches?.keys?.();
+      // keep the service worker cache tidy; the new files are fetched on reload
+      if (keys) for (const k of keys) if (!k.startsWith('workbox-precache')) await caches.delete(k);
+    } catch { /* ignore */ }
+    setTimeout(() => window.location.reload(), 1200);
+  };
+  const hasUpdate = latest && latest !== current;
+  return (
+    <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div className="text-xs text-gray-500">إصدار البرنامج</div>
+        <div className="font-bold text-gray-900" dir="ltr">v{current}</div>
+        <div className="text-xs mt-0.5">{!navigator.onLine ? <span className="text-gray-500">بدون إنترنت — لا يمكن التحقق من التحديثات</span>
+          : hasUpdate ? <span className="text-amber-600">يوجد إصدار أحدث: <span dir="ltr">v{latest}</span></span>
+          : latest ? <span className="text-green-700">أنت على آخر إصدار ✓</span> : null}</div>
+      </div>
+      {hasUpdate
+        ? <button onClick={update} disabled={state === 'updating'} className="bg-indigo-600 text-white rounded-lg px-4 py-2 text-sm font-bold disabled:opacity-60">{state === 'updating' ? 'جاري التحديث…' : 'تحديث الآن'}</button>
+        : <button onClick={check} disabled={state !== 'idle' || !navigator.onLine} className="border border-gray-300 rounded-lg px-4 py-2 text-sm disabled:opacity-50">{state === 'checking' ? 'جاري التحقق…' : 'التحقق من التحديثات'}</button>}
     </div>
   );
 }
