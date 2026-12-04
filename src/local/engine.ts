@@ -232,6 +232,8 @@ let booted: Promise<void> | null = null;
 export function boot(): Promise<void> {
   if (booted) return booted;
   booted = (async () => {
+    // ask the browser not to clear this device's data when space is low
+    try { await (navigator as any).storage?.persist?.(); } catch { /* ignore */ }
     await initSchema();
     const q = (sql: string) => rawQuery(sql);
     await initWeddingsSchema(q); await initAcademySchema(q); await initProductionSchema(q); await initFinanceSchema(q);
