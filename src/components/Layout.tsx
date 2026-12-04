@@ -143,6 +143,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     equipmentItem,
     ...(sec.team ? [{ name: 'الفريق', href: '/team', icon: Users }] : []),
     ...(growthChildren.length > 0 && !limited ? [{ name: 'النمو', icon: TrendingUp, children: growthChildren }] : []),
+    ...(sec.tasbeeh ? [{ name: 'المسبحة', href: '/tasbeeh', icon: Heart }] : []),
     { name: 'الملف الشخصي', href: '/profile', icon: User },
     { name: 'تثبيت البرنامج', href: '/install', icon: Download },
   ];
@@ -158,6 +159,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     ...(sec.trainees ? [{ name: 'المتدربين', href: '/trainees', icon: GraduationCap }] : []),
     ...(sec.team ? [{ name: 'الفريق', href: '/team', icon: Users }] : []),
     ...(growthChildren.length > 0 && !limited ? [{ name: 'النمو', icon: TrendingUp, children: growthChildren }] : []),
+    ...(sec.tasbeeh ? [{ name: 'المسبحة', href: '/tasbeeh', icon: Heart }] : []),
     { name: 'الملف الشخصي', href: '/profile', icon: User },
     { name: 'تثبيت البرنامج', href: '/install', icon: Download },
   ];
@@ -172,6 +174,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     ...(sec.team ? [{ name: 'الفريق', href: '/team', icon: Users }] : []),
     ...(sec.partners ? [{ name: 'الشركاء', href: '/partners', icon: Handshake }] : []),
     ...(growthChildren.length > 0 && !limited ? [{ name: 'النمو', icon: TrendingUp, children: growthChildren }] : []),
+    ...(sec.tasbeeh ? [{ name: 'المسبحة', href: '/tasbeeh', icon: Heart }] : []),
     { name: 'الملف الشخصي', href: '/profile', icon: User },
     { name: 'تثبيت البرنامج', href: '/install', icon: Download },
   ];
