@@ -33,8 +33,11 @@ export default function Notifications() {
     };
 
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 10000);
-    return () => clearInterval(interval);
+    // every minute, and only while the app is on screen
+    const interval = setInterval(() => { if (document.visibilityState === 'visible') fetchNotifications(); }, 60000);
+    const onShow = () => { if (document.visibilityState === 'visible') fetchNotifications(); };
+    document.addEventListener('visibilitychange', onShow);
+    return () => { clearInterval(interval); document.removeEventListener('visibilitychange', onShow); };
   }, [role, userId, lastSeenId]);
 
   const handleClose = () => {
