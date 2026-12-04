@@ -1,6 +1,6 @@
 // Offline-first engine: runs the studio API inside the browser on a local database,
 // and keeps it in sync with the cloud (Supabase) whenever there is internet.
-import { db } from './pgdb-browser';
+import { db, openDb, standalone } from './pgdb-browser';
 import { initSchemaWith } from '../../schema';
 import { initWeddingsSchema } from '../../weddings';
 import { initAcademySchema } from '../../academy';
@@ -225,6 +225,7 @@ let syncTimer: any = null; let running: Promise<void> | null = null;
 export function syncNow(): Promise<void> {
   if (running) return running;
   running = (async () => {
+    if (tabState.stolen) return;
     if (!getSession() || !navigator.onLine) { syncState.online = navigator.onLine; emit(); return; }
     syncState.syncing = true; syncState.error = null; emit();
     try {
@@ -281,9 +282,39 @@ export const cachedMe = () => JSON.parse(localStorage.getItem('oscar_me') || 'nu
 
 // ---------------------------------------------------------------- boot
 let booted: Promise<void> | null = null;
+// ---- one tab at a time (browser lock) ----
+export class OtherTabError extends Error { constructor() { super('other-tab'); this.name = 'OtherTabError'; } }
+export const tabState = { stolen: false };
+function holdLock(steal: boolean): Promise<boolean> {
+  const locks = (navigator as any).locks;
+  if (!locks?.request) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    locks.request('oscar-db', steal ? { steal: true } : { ifAvailable: true }, (lock: any) => {
+      if (!lock) { resolve(false); return; }
+      resolve(true);
+      return new Promise(() => { /* keep it while this tab is open */ });
+    }).catch(() => {
+      // another window took the app over: stop using the database here
+      tabState.stolen = true;
+      persist();
+      window.dispatchEvent(new Event('oscar-tab-taken'));
+    });
+  });
+}
+let lockHeld = false;
+export async function takeOver() { booted = null; lockHeld = await holdLock(true); }
+
 export function boot(): Promise<void> {
   if (booted) return booted;
   booted = (async () => {
+    // installed app has a single window: always take over (an old frozen copy may still hold the lock)
+    if (!lockHeld && sessionStorage.getItem('oscar_take_over')) { sessionStorage.removeItem('oscar_take_over'); lockHeld = await holdLock(true); }
+    if (!lockHeld) lockHeld = await holdLock(false);
+    if (!lockHeld) {
+      if (standalone) lockHeld = await holdLock(true);
+      else { booted = null; throw new OtherTabError(); }
+    }
+    openDb();
     // ask the browser not to clear this device's data when space is low
     try { await (navigator as any).storage?.persist?.(); } catch { /* ignore */ }
     await setupDatabase();
@@ -301,6 +332,7 @@ export function boot(): Promise<void> {
       const req = input instanceof Request ? input : null;
       const url = new URL(req ? req.url : String(input), location.href);
       if (url.origin === location.origin && /(^|\/)api\//.test(url.pathname) && !url.pathname.startsWith('/api/remote')) {
+        if (tabState.stolen) return new Response(JSON.stringify({ error: 'البرنامج مفتوح في نافذة أخرى' }), { status: 423, headers: { 'Content-Type': 'application/json' } });
         const method = (init?.method || req?.method || 'GET').toUpperCase();
         let body: any = init?.body ?? (req && method !== 'GET' ? await req.text() : undefined);
         if (typeof body === 'string') { try { body = JSON.parse(body); } catch { /* keep text */ } }

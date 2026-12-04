@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { boot, getSession, signIn, loadMe, cachedMe, syncNow, syncState, changePassword, signOutLocal } from './engine';
+import { boot, getSession, signIn, loadMe, cachedMe, syncNow, syncState, changePassword, signOutLocal, takeOver } from './engine';
 
 const ROLE_MAP: Record<string, string> = { owner: 'admin', dept_manager: 'admin', member: 'team', trainee: 'trainee', partner: 'partner' };
 
@@ -33,7 +33,7 @@ const btn = 'w-full rounded-xl py-3 bg-gradient-to-br from-[#ffd84d] to-[#e0a91a
 const Logo = () => <img src={`${import.meta.env.BASE_URL}icons/icon-192x192.png`} alt="Oscar Studio" className="w-20 h-20 rounded-2xl mx-auto mb-4 shadow-lg ring-1 ring-[rgba(255,204,35,0.35)]" />;
 
 export default function CloudGate({ children }: { children: React.ReactNode }) {
-  const [stage, setStage] = useState<'boot' | 'login' | 'password' | 'loading' | 'ready' | 'stuck'>('boot');
+  const [stage, setStage] = useState<'boot' | 'login' | 'password' | 'loading' | 'ready' | 'stuck' | 'othertab' | 'taken'>('boot');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [u, setU] = useState(''); const [p, setP] = useState('');
@@ -60,13 +60,34 @@ export default function CloudGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     // if starting takes unusually long, tell the user instead of spinning forever
     const slow = setTimeout(() => setStage((st) => (st === 'boot' ? 'stuck' : st)), 25000);
-    boot().finally(() => clearTimeout(slow)).then(() => (getSession() ? enter(false) : setStage('login'))).catch((e) => { setErr('تعذّر تشغيل قاعدة البيانات على هذا الجهاز: ' + (e?.message || e)); setStage('login'); });
+    const start = () => boot().finally(() => clearTimeout(slow)).then(() => (getSession() ? enter(false) : setStage('login'))).catch((e) => {
+      if (e?.name === 'OtherTabError') { setStage('othertab'); return; }
+      setErr('تعذّر تشغيل قاعدة البيانات على هذا الجهاز: ' + (e?.message || e)); setStage('login');
+    });
+    (window as any).__oscarStart = start;
+    start();
+    const taken = () => setStage('taken');
+    window.addEventListener('oscar-tab-taken', taken);
     const expired = () => { signOutLocal(); setStage('login'); setErr('انتهت الجلسة، سجّل الدخول من جديد'); };
     window.addEventListener('oscar-auth-expired', expired);
     return () => window.removeEventListener('oscar-auth-expired', expired);
   }, []);
 
   if (stage === 'ready') return <>{children}<SyncBadge /></>;
+
+  if (stage === 'othertab' || stage === 'taken') {
+    return (
+      <div className={box} dir="rtl"><div className={card}>
+        <Logo />
+        <h1 className="text-xl font-bold mb-2">{stage === 'taken' ? 'انتقل البرنامج إلى نافذة أخرى' : 'البرنامج مفتوح في نافذة أخرى'}</h1>
+        <p className="text-sm opacity-90 mb-4">يعمل البرنامج في نافذة واحدة على هذا الجهاز حتى لا تتعارض البيانات. تقدر تكمل هناك، أو تستخدمه هنا.</p>
+        <button className={btn} onClick={async () => {
+          if (stage === 'taken') { sessionStorage.setItem('oscar_take_over', '1'); window.location.reload(); return; }
+          setStage('boot'); await takeOver(); (window as any).__oscarStart?.();
+        }}>استخدمه هنا</button>
+      </div></div>
+    );
+  }
 
   if (stage === 'stuck') {
     return (
