@@ -463,3 +463,17 @@ html .wd-alert, html .wd-alert *, html[data-theme] .wd-alert, html[data-theme] .
 [data-theme="glassmorphism"][data-brand="oscar"] .bg-gray-900 * { color: #1c2614 !important; }
 [data-theme="glassmorphism"][data-brand="oscar"] .bg-white .font-bold.text-2xl,
 [data-theme="glassmorphism"][data-brand="oscar"] .bg-white .text-3xl { text-shadow: 0 0 14px rgba(255,204,35,0.25), 0 2px 6px rgba(0,0,0,0.5) !important; }
+
+/* Popups (modals, notes box, notification list) must be solid so the page behind never shows through */
+[data-theme="glassmorphism"] .fixed.inset-0 .bg-white,
+[data-theme="glassmorphism"] .absolute.z-50.bg-white {
+  background: #140b3a !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+[data-theme="glassmorphism"][data-brand="oscar"] .fixed.inset-0 .bg-white,
+[data-theme="glassmorphism"][data-brand="oscar"] .absolute.z-50.bg-white {
+  background: #1b2414 !important;
+  border-color: rgba(255,204,35,0.28) !important;
+}
+[data-theme="glassmorphism"] .fixed.inset-0 .bg-white .bg-white { background: transparent !important; }
