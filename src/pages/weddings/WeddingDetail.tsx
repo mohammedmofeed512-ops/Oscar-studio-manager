@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { WORK_STATUS } from '@/lib/weddings';
+import { WORK_STATUS, ENGAGEMENTS, SPECIALTIES, waLink, bookingBrief } from '@/lib/weddings';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { ArrowRight, Pencil, Trash2, AlertTriangle, Users, Camera, CreditCard, Plus, X, Phone, MapPin, Clock, CalendarDays, HardDrive, Copy, CheckCircle2, Circle } from 'lucide-react';
+import { ArrowRight, Pencil, Trash2, AlertTriangle, Users, Camera, CreditCard, Plus, X, Phone, MapPin, Clock, CalendarDays, HardDrive, Copy, CheckCircle2, Circle, MessageCircle, UserPlus } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
 import BookingForm from '@/components/weddings/BookingForm';
@@ -21,6 +21,8 @@ export default function WeddingDetail() {
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [crewForm, setCrewForm] = useState({ member_id: '', role: 'photo', pay_type: 'piece', pay_amount: '' });
   const [eqPick, setEqPick] = useState('');
+  const [quick, setQuick] = useState<any>(null); // quick card for someone new
+
   const [payForm, setPayForm] = useState({ amount: '', kind: 'installment', date: todayStr(), note: '' });
   const [folder, setFolder] = useState<string | null>(null);
 
@@ -53,6 +55,19 @@ export default function WeddingDetail() {
       setCrewForm({ member_id: '', role: 'photo', pay_type: 'piece', pay_amount: '' });
       load();
     } catch (e2) { err(e2); }
+  };
+
+  const saveQuick = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const r: any = await api('/api/collaborators', 'POST', quick);
+      const t: any[] = await api('/api/team'); setTeam(t.filter((m) => m.type !== 'partner'));
+      setCrewForm({ ...crewForm, member_id: String(r.id), pay_type: 'piece', pay_amount: quick.piece_price || '' });
+      setQuick(null); ok('أُضيفت بطاقته — اختر دوره ثم أضفه للتغطية');
+    } catch (e2) { err(e2); }
+  };
+  const crewStatus = async (crewId: number, status: string) => {
+    try { await api(`/api/wedding-crew/${crewId}/work-status`, 'PUT', { status, actor_id: localStorage.getItem('studio_user_id') }); load(); } catch (e) { err(e); }
   };
 
   const addEquipment = async (eqId: string) => {
@@ -186,10 +201,17 @@ export default function WeddingDetail() {
                 <div>
                   <span className="font-medium">{c.name}</span>
                   <span className="text-gray-500"> — {CREW_ROLES[c.role] || c.role}</span>
+                  {(c.engagement || 'staff') !== 'staff' && <span className={`mr-1 text-[10px] px-1.5 py-0.5 rounded-full border ${ENGAGEMENTS[c.engagement]?.color}`}>{ENGAGEMENTS[c.engagement]?.short}</span>}
                   <div className="text-xs text-gray-500">{PAY_TYPES[c.pay_type]}{c.pay_type === 'piece' ? ` · ${money(c.pay_amount)}` : ''}</div>
                   <span className={`inline-block mt-1 text-[11px] px-2 py-0.5 rounded-full border ${WORK_STATUS[c.work_status || 'pending']?.color}`}>
                     {WORK_STATUS[c.work_status || 'pending']?.label}{c.status_at ? ` · ${new Date(c.status_at).toLocaleDateString('ar')}` : ''}
                   </span>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <select title="حالة شغله" className="text-[11px] border border-gray-200 rounded px-1 py-0.5 bg-white" value={c.work_status || 'pending'} onChange={(e) => crewStatus(c.id, e.target.value)}>
+                    {Object.entries(WORK_STATUS).map(([k, v]: any) => <option key={k} value={k}>{v.label}</option>)}
+                  </select>
+                  {c.phone && <a title="إرسال تفاصيل الفرح على واتساب" href={waLink(c.phone, bookingBrief(b, CREW_ROLES[c.role]))} target="_blank" rel="noreferrer" className="p-1 text-green-600 hover:text-green-700"><MessageCircle className="w-4 h-4" /></a>}
                 </div>
                 <button onClick={async () => { await api(`/api/wedding-crew/${c.id}`, 'DELETE').catch(err); load(); }} className="p-1 text-gray-400 hover:text-red-600"><X className="w-4 h-4" /></button>
               </div>
@@ -198,11 +220,19 @@ export default function WeddingDetail() {
           <form onSubmit={addCrew} className="grid grid-cols-2 gap-2">
             <select className={input + ' col-span-2'} value={crewForm.member_id} onChange={(e) => {
               const m = team.find((t) => String(t.id) === e.target.value);
-              setCrewForm({ ...crewForm, member_id: e.target.value, pay_type: m?.contract_type === 'contract' ? 'employee' : 'piece' });
+              setCrewForm({ ...crewForm, member_id: e.target.value, pay_type: m?.contract_type === 'contract' ? 'employee' : 'piece', pay_amount: m?.piece_price ? String(m.piece_price) : crewForm.pay_amount });
             }}>
-              <option value="">اختر من الفريق...</option>
-              {team.map((m) => <option key={m.id} value={m.id}>{m.name}{m.department === 'weddings' ? ' ★' : ''}</option>)}
+              <option value="">اختر من الفريق أو المتعاونين...</option>
+              {(['staff', 'freelance', 'oncall'] as const).map((g) => {
+                const list = team.filter((m) => (m.engagement || 'staff') === g);
+                return list.length ? (
+                  <optgroup key={g} label={g === 'staff' ? 'الموظفون الدائمون' : g === 'freelance' ? 'المتعاونون بالقطعة' : 'خدمات الطوارئ'}>
+                    {list.map((m) => <option key={m.id} value={m.id}>{m.name}{m.specialty ? ` — ${m.specialty}` : ''}{g === 'staff' && m.department === 'weddings' ? ' ★' : ''}</option>)}
+                  </optgroup>
+                ) : null;
+              })}
             </select>
+            <button type="button" onClick={() => setQuick({ name: '', phone: '', specialty: 'مصور فوتو', engagement: 'oncall', piece_price: '' })} className="col-span-2 flex items-center justify-center gap-1 text-xs text-indigo-600 border border-dashed border-indigo-300 rounded-lg py-1.5"><UserPlus className="w-3.5 h-3.5" />شخص جديد غير موجود بالقائمة</button>
             <select className={input} value={crewForm.role} onChange={(e) => setCrewForm({ ...crewForm, role: e.target.value })}>
               {Object.entries(CREW_ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
@@ -214,6 +244,20 @@ export default function WeddingDetail() {
             )}
             <button className="col-span-2 flex items-center justify-center gap-1 bg-indigo-600 text-white rounded-lg py-2 text-sm hover:bg-indigo-700"><Plus className="w-4 h-4" />إضافة للتغطية</button>
           </form>
+          {quick && (
+            <form onSubmit={saveQuick} className="mt-3 grid grid-cols-2 gap-2 border border-indigo-200 rounded-lg p-3 bg-indigo-50/40">
+              <div className="col-span-2 text-sm font-bold">بطاقة سريعة لشخص جديد</div>
+              <input required placeholder="الاسم" className={input} value={quick.name} onChange={(e) => setQuick({ ...quick, name: e.target.value })} />
+              <input placeholder="الهاتف / واتساب" dir="ltr" className={input} value={quick.phone} onChange={(e) => setQuick({ ...quick, phone: e.target.value })} />
+              <select className={input} value={quick.specialty} onChange={(e) => setQuick({ ...quick, specialty: e.target.value })}>{SPECIALTIES.map((s) => <option key={s}>{s}</option>)}</select>
+              <select className={input} value={quick.engagement} onChange={(e) => setQuick({ ...quick, engagement: e.target.value })}>
+                <option value="oncall">خدمة طوارئ</option><option value="freelance">متعاون متكرر</option>
+              </select>
+              <input type="number" min="0" placeholder="سعر القطعة (اختياري)" className={input + ' col-span-2'} value={quick.piece_price} onChange={(e) => setQuick({ ...quick, piece_price: e.target.value })} />
+              <button type="button" onClick={() => setQuick(null)} className="border border-gray-300 rounded-lg py-1.5 text-sm">إلغاء</button>
+              <button className="bg-indigo-600 text-white rounded-lg py-1.5 text-sm">حفظ البطاقة</button>
+            </form>
+          )}
           <p className="text-xs text-gray-400 mt-2">أجر القطعة يُسجَّل تلقائياً في المصروفات بعد وضع الفرح على "تم التصوير". ★ = من فريق الأفراح</p>
         </div>
 

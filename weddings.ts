@@ -132,6 +132,22 @@ export async function initWeddingsSchema(q: (sql: string) => Promise<any>) {
   // each crew member reports the state of their own work (editing etc.)
   await q(`ALTER TABLE wedding_crew ADD COLUMN IF NOT EXISTS work_status TEXT DEFAULT 'pending'`);
   await q(`ALTER TABLE wedding_crew ADD COLUMN IF NOT EXISTS status_at TEXT`);
+  // people we work with: staff (own login) / freelance (called often, card only) / oncall (rare, emergencies)
+  await q(`ALTER TABLE team ADD COLUMN IF NOT EXISTS engagement TEXT DEFAULT 'staff'`);
+  await q(`ALTER TABLE team ADD COLUMN IF NOT EXISTS specialty TEXT`);
+  await q(`ALTER TABLE team ADD COLUMN IF NOT EXISTS gear TEXT`);
+  await q(`ALTER TABLE team ADD COLUMN IF NOT EXISTS rating INTEGER`);
+  await q(`ALTER TABLE team ADD COLUMN IF NOT EXISTS admin_notes TEXT`);
+  // money handed to a crew member (the cost itself is already booked as an expense when the wedding is shot)
+  await q(`
+    CREATE TABLE IF NOT EXISTS wedding_crew_payouts (
+      id SERIAL PRIMARY KEY,
+      member_id INTEGER NOT NULL,
+      amount REAL NOT NULL,
+      date TEXT,
+      note TEXT,
+      created_at TEXT
+    )`);
   // personal notifications (the bell): one row per person
   await q(`
     CREATE TABLE IF NOT EXISTS inbox (
@@ -420,7 +436,7 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
       const b = await getOne('SELECT * FROM wedding_bookings WHERE id = ?', [id]);
       if (!b) return res.status(404).json({ error: 'غير موجود' });
       const [crew, equipment, payments] = await Promise.all([
-        getAll(`SELECT c.*, t.name, t.contract_type, t.department FROM wedding_crew c JOIN team t ON t.id = c.member_id WHERE c.booking_id = ? ORDER BY c.id`, [id]),
+        getAll(`SELECT c.*, t.name, t.contract_type, t.department, t.phone, t.engagement FROM wedding_crew c JOIN team t ON t.id = c.member_id WHERE c.booking_id = ? ORDER BY c.id`, [id]),
         getAll(`SELECT we.*, e.kind, e.code, e.name, e.model, e.capacity_gb FROM wedding_equipment we JOIN equipment e ON e.id = we.equipment_id WHERE we.booking_id = ? ORDER BY e.kind, e.code`, [id]),
         getAll(`SELECT * FROM wedding_payments WHERE booking_id = ? ORDER BY date, id`, [id]),
       ]);
@@ -500,7 +516,8 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
         [id, Number(member_id), role || 'photo', pay_type || 'piece', Number(pay_amount) || 0, notes || null]);
       await syncCrewCost(id);
       const b = await getOne('SELECT * FROM wedding_bookings WHERE id = ?', [id]);
-      await notify([Number(member_id)], 'wedding_assigned', `تم تعيينك ${CREW_ROLE_LABEL[role || 'photo'] || ''} في فرح ${b.groom_name}`,
+      const who = await getOne('SELECT engagement FROM team WHERE id = ?', [Number(member_id)]);
+      if ((who?.engagement || 'staff') === 'staff') await notify([Number(member_id)], 'wedding_assigned', `تم تعيينك ${CREW_ROLE_LABEL[role || 'photo'] || ''} في فرح ${b.groom_name}`,
         [b.event_date, b.start_time && `الساعة ${b.start_time}`, b.venue && `الصالة: ${b.venue}`, b.shoot_spot && `زاوية التصوير: ${b.shoot_spot}`].filter(Boolean).join(' · '),
         '/team-dashboard');
       res.json({ id: r.id, conflicts: (await conflictsFor(b)).filter((c: any) => c.member_id === Number(member_id)) });
@@ -534,6 +551,72 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
         `${CREW_ROLE_LABEL[c.role] || ''} · ${c.event_date}`, `/weddings/bookings/${c.booking_id}`);
       res.json({ success: true });
     } catch (e) { fail(req, res, e); }
+  });
+
+  // ---------------- Collaborators (freelance / on-call cards) ----------------
+  const SHOT = `('shot','editing','ready','delivered')`;
+  const earnedSql = `COALESCE((SELECT SUM(c.pay_amount) FROM wedding_crew c JOIN wedding_bookings b ON b.id = c.booking_id
+      WHERE c.member_id = t.id AND c.pay_type = 'piece' AND b.status IN ${SHOT}), 0)`;
+  const paidSql = `COALESCE((SELECT SUM(p.amount) FROM wedding_crew_payouts p WHERE p.member_id = t.id), 0)`;
+  app.get('/api/collaborators', async (req, res) => {
+    try {
+      const rows = await getAll(`SELECT t.id, t.name, t.phone, t.role, t.engagement, t.specialty, t.gear, t.rating, t.admin_notes, t.piece_price, t.avatar, t.avatar_icon,
+          (SELECT COUNT(*) FROM wedding_crew c WHERE c.member_id = t.id) AS jobs,
+          (SELECT MAX(b.event_date) FROM wedding_crew c JOIN wedding_bookings b ON b.id = c.booking_id WHERE c.member_id = t.id) AS last_job,
+          ${earnedSql} AS earned, ${paidSql} AS paid
+        FROM team t WHERE COALESCE(t.engagement, 'staff') <> 'staff' ORDER BY t.engagement, t.name`);
+      res.json(rows.map((r: any) => ({ ...r, earned: Number(r.earned), paid: Number(r.paid), balance: Number(r.earned) - Number(r.paid) })));
+    } catch (e) { fail(req, res, e); }
+  });
+  app.post('/api/collaborators', async (req, res) => {
+    try {
+      const b = req.body || {};
+      if (!String(b.name || '').trim()) return res.status(400).json({ error: 'اكتب الاسم' });
+      const engagement = ['freelance', 'oncall', 'staff'].includes(b.engagement) ? b.engagement : 'oncall';
+      const r = await run(`INSERT INTO team (name, phone, role, type, contract_type, piece_price, engagement, specialty, gear, rating, admin_notes, department)
+        VALUES (?, ?, ?, 'member', 'piecework', ?, ?, ?, ?, ?, ?, 'weddings')`,
+        [String(b.name).trim(), b.phone || null, b.role || b.specialty || null, b.piece_price === '' || b.piece_price == null ? null : Number(b.piece_price),
+          engagement, b.specialty || null, b.gear || null, b.rating ? Number(b.rating) : null, b.admin_notes || null]);
+      res.json({ id: r.id });
+    } catch (e) { fail(req, res, e); }
+  });
+  app.put('/api/collaborators/:id', async (req, res) => {
+    try {
+      const t = await getOne('SELECT * FROM team WHERE id = ?', [Number(req.params.id)]);
+      if (!t) return res.status(404).json({ error: 'غير موجود' });
+      const b = req.body || {};
+      const v = (k: string) => (b[k] === undefined ? t[k] : b[k] === '' ? null : b[k]);
+      await run(`UPDATE team SET name = ?, phone = ?, role = ?, piece_price = ?, engagement = ?, specialty = ?, gear = ?, rating = ?, admin_notes = ? WHERE id = ?`,
+        [v('name') || t.name, v('phone'), v('role'), v('piece_price') == null ? null : Number(v('piece_price')), v('engagement') || 'oncall',
+          v('specialty'), v('gear'), v('rating') == null ? null : Number(v('rating')), v('admin_notes'), t.id]);
+      res.json({ success: true });
+    } catch (e) { fail(req, res, e); }
+  });
+  // one person's card: jobs and dues (works for staff too)
+  app.get('/api/collaborators/:id', async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const t = await getOne(`SELECT t.*, ${earnedSql} AS earned, ${paidSql} AS paid FROM team t WHERE t.id = ?`, [id]);
+      if (!t) return res.status(404).json({ error: 'غير موجود' });
+      delete t.password; delete t.salary;
+      const jobs = await getAll(`SELECT c.id AS crew_id, c.role, c.pay_type, c.pay_amount, c.work_status, b.id AS booking_id, b.groom_name, b.event_date, b.venue, b.status
+        FROM wedding_crew c JOIN wedding_bookings b ON b.id = c.booking_id WHERE c.member_id = ? ORDER BY b.event_date DESC`, [id]);
+      const payouts = await getAll('SELECT * FROM wedding_crew_payouts WHERE member_id = ? ORDER BY date DESC, id DESC', [id]);
+      res.json({ ...t, earned: Number(t.earned), paid: Number(t.paid), balance: Number(t.earned) - Number(t.paid), jobs, payouts });
+    } catch (e) { fail(req, res, e); }
+  });
+  app.post('/api/collaborators/:id/payouts', async (req, res) => {
+    try {
+      const amount = Number(req.body?.amount);
+      if (!(amount > 0)) return res.status(400).json({ error: 'اكتب المبلغ' });
+      const r = await run('INSERT INTO wedding_crew_payouts (member_id, amount, date, note, created_at) VALUES (?, ?, ?, ?, ?)',
+        [Number(req.params.id), amount, req.body.date || new Date().toISOString().slice(0, 10), req.body.note || null, new Date().toISOString()]);
+      res.json({ id: r.id });
+    } catch (e) { fail(req, res, e); }
+  });
+  app.delete('/api/crew-payouts/:id', async (req, res) => {
+    try { await run('DELETE FROM wedding_crew_payouts WHERE id = ?', [Number(req.params.id)]); res.json({ success: true }); }
+    catch (e) { fail(req, res, e); }
   });
 
   // the weddings a person is assigned to (for "my page")

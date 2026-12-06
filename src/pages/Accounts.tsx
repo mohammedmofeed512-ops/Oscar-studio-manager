@@ -22,7 +22,13 @@ export default function Accounts() {
   const load = async () => {
     setErr('');
     try { const r = await rpc('oscar_members', {}); setList(Array.isArray(r) ? r : []); } catch (e: any) { setErr(navigator.onLine ? e.message : 'إدارة الحسابات تحتاج اتصال بالإنترنت'); }
-    try { setTeam(await (await fetch('/api/team')).json()); } catch { /* ignore */ }
+    try {
+      const t = await (await fetch('/api/team')).json(); setTeam(t);
+      // opened from a collaborator card: start the new-account form linked to that person
+      const want = new URLSearchParams(window.location.hash.split('?')[1] || '').get('team');
+      const p = want && t.find((x: any) => String(x.id) === want);
+      if (p) setForm((f: any) => f || { username: '', display_name: p.name, role: 'member', departments: ['weddings'], team_id: String(p.id), password: '' });
+    } catch { /* ignore */ }
   };
   useEffect(() => { load(); }, []);
 

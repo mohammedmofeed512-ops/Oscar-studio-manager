@@ -66,9 +66,9 @@ export default function Team() {
       const statsData = await statsRes.json();
       const evalsData = await evalsRes.json();
 
-      const members = teamData.filter((m: any) => m.type === 'member');
+      const members = teamData.filter((m: any) => m.type === 'member' && (m.engagement || 'staff') === 'staff');
       setTeam(members);
-      setStats(statsData.filter((m: any) => m.type === 'member'));
+      setStats(statsData.filter((m: any) => members.some((x: any) => x.id === m.id)));
       setEvaluations(evalsData);
     } catch (error) {
       console.error('Error fetching data:', error);

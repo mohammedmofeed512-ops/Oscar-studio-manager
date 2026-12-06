@@ -33,8 +33,7 @@ import {
   BookOpen,
   PlayCircle,
   BarChart3,
-  Download,
-} from 'lucide-react';
+  Download, Contact } from 'lucide-react';
 
 import Notifications from '@/components/Notifications';
 import NotificationBell from './NotificationBell';
@@ -107,6 +106,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const staffChildren = [
     sec.management && { name: 'الإدارة', href: '/management', icon: ShieldCheck },
     sec.team && { name: 'الفريق', href: '/team', icon: Users },
+    sec.team && { name: 'المتعاونون (بالقطعة)', href: '/collaborators', icon: Contact },
     sec.trainees && { name: 'المتدربين', href: '/trainees', icon: GraduationCap },
     sec.partners && { name: 'الشركاء', href: '/partners', icon: Handshake },
     cloud && (oscarRole === 'owner' || oscarRole === 'dept_manager') && { name: 'حسابات الدخول', href: '/accounts', icon: ShieldCheck },
@@ -142,7 +142,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
   const weddingsNavigation: NavigationItem[] = [
     ...weddingChildren,
     equipmentItem,
-    ...(sec.team ? [{ name: 'الفريق', href: '/team', icon: Users }] : []),
+    ...(sec.team ? [{ name: 'الفريق', href: '/team', icon: Users }, { name: 'المتعاونون (بالقطعة)', href: '/collaborators', icon: Contact }] : []),
     ...(growthChildren.length > 0 && !limited ? [{ name: 'النمو', icon: TrendingUp, children: growthChildren }] : []),
     ...(sec.tasbeeh ? [{ name: 'المسبحة', href: '/tasbeeh', icon: Heart }] : []),
     { name: 'الملف الشخصي', href: '/profile', icon: User },

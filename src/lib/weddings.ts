@@ -117,3 +117,26 @@ export const ARCHIVE_STATUS: Record<string, { label: string; color: string }> = 
   complete: { label: 'محمي — نسختان مؤكدتان', color: 'bg-green-100 text-green-800' },
 };
 export const COPY_TYPES: Record<string, string> = { primary: 'النسخة الأصلية (ملف العمل)', backup: 'النسخة الاحتياطية' };
+
+// how a person works with us
+export const ENGAGEMENTS: Record<string, { label: string; short: string; color: string }> = {
+  staff: { label: 'موظف دائم', short: 'دائم', color: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+  freelance: { label: 'متعاون بالقطعة', short: 'متعاون', color: 'bg-amber-50 text-amber-700 border-amber-200' },
+  oncall: { label: 'خدمة طوارئ', short: 'طوارئ', color: 'bg-rose-50 text-rose-700 border-rose-200' },
+};
+export const SPECIALTIES = ['مصور فوتو', 'مصور فيديو', 'مونتير', 'مصور درون', 'مساعد', 'إضاءة', 'أخرى'];
+
+// WhatsApp link with a ready message (local numbers starting with 0 are sent as +970)
+export const waLink = (phone: string, text: string) => {
+  let d = String(phone || '').replace(/[^\d+]/g, '');
+  if (d.startsWith('+')) d = d.slice(1); else if (d.startsWith('00')) d = d.slice(2); else if (d.startsWith('0')) d = '970' + d.slice(1);
+  return d ? `https://wa.me/${d}?text=${encodeURIComponent(text)}` : '';
+};
+export const bookingBrief = (b: any, role?: string) => [
+  `السلام عليكم، ${role ? `نحتاجك ${role} ` : ''}في فرح ${b.groom_name}`,
+  `📅 ${fmtDate(b.event_date)}${b.start_time ? ` · ${b.start_time}${b.end_time ? `–${b.end_time}` : ''}` : ''}`,
+  b.venue && `🏛 الصالة: ${b.venue}`,
+  b.shoot_spot && `📍 زاوية التصوير: ${b.shoot_spot}${b.shoot_time ? ` (${b.shoot_time})` : ''}`,
+  b.notes && `📝 ملاحظات: ${b.notes}`,
+  '— Oscar Studio',
+].filter(Boolean).join('\n');

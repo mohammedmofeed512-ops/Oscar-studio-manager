@@ -30,6 +30,7 @@ const TeamDashboard = lazy(() => import('./pages/TeamDashboard'));
 const PartnerDashboard = lazy(() => import('./pages/PartnerDashboard'));
 const Profile = lazy(() => import('./pages/Profile'));
 const Accounts = lazy(() => import('./pages/Accounts'));
+const Collaborators = lazy(() => import('./pages/Collaborators'));
 const Tasbeeh = lazy(() => import('./pages/Tasbeeh'));
 const CompanyStatus = lazy(() => import('./pages/CompanyStatus'));
 const SuperAdmin = lazy(() => import('./pages/SuperAdmin'));
@@ -118,6 +119,7 @@ function AppContent() {
           <Route path="/partner-dashboard" element={<PartnerDashboard />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/accounts" element={<Accounts />} />
+          <Route path="/collaborators" element={<Collaborators />} />
           <Route path="/install" element={<Install />} />
           <Route path="/tasbeeh" element={<Tasbeeh />} />
           <Route path="/company-status" element={<CompanyStatus />} />
