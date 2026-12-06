@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Oscar Team Work</title>
+
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="/Oscar-studio-manager/manifest.json" />
+
+    <!-- Theme color -->
+    <meta name="theme-color" content="#46593c" />
+    <style>html,body{background:#1c2614}</style>
+    <meta name="msapplication-TileColor" content="#4f46e5" />
+    <meta name="msapplication-TileImage" content="/Oscar-studio-manager/icons/icon-144x144.png" />
+
+    <!-- iOS PWA support -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Oscar" />
+    <link rel="apple-touch-icon" href="/Oscar-studio-manager/icons/apple-touch-icon.png?v=2" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/Oscar-studio-manager/favicon-32.png?v=2" />
+    <link rel="icon" href="/Oscar-studio-manager/favicon.ico?v=2" sizes="any" />
+    <link rel="apple-touch-icon" sizes="72x72" href="/Oscar-studio-manager/icons/icon-72x72.png" />
+    <link rel="apple-touch-icon" sizes="96x96" href="/Oscar-studio-manager/icons/icon-96x96.png" />
+    <link rel="apple-touch-icon" sizes="128x128" href="/Oscar-studio-manager/icons/icon-128x128.png" />
+    <link rel="apple-touch-icon" sizes="144x144" href="/Oscar-studio-manager/icons/icon-144x144.png" />
+    <link rel="apple-touch-icon" sizes="152x152" href="/Oscar-studio-manager/icons/icon-152x152.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="/Oscar-studio-manager/icons/icon-192x192.png" />
+    <link rel="apple-touch-icon" sizes="512x512" href="/Oscar-studio-manager/icons/icon-512x512.png" />
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" sizes="192x192" href="/Oscar-studio-manager/icons/icon-192x192.png?v=2" />
+    <link rel="shortcut icon" href="/Oscar-studio-manager/favicon.ico?v=2" />
+
+    <!-- Mobile fullscreen feel -->
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="format-detection" content="telephone=no" />
+    <script type="module" crossorigin src="/Oscar-studio-manager/assets/index-BmHILYvh.js"></script>
+    <link rel="stylesheet" crossorigin href="/Oscar-studio-manager/assets/index-DyoBftqY.css">
+  <script id="vite-plugin-pwa:register-sw" src="/Oscar-studio-manager/registerSW.js"></script></head>
+  <body>
+    <div id="root"></div>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/Oscar-studio-manager/sw.js')
+            .then(reg => console.log('[SW] Registered:', reg.scope))
+            .catch(err => console.warn('[SW] Registration failed:', err));
+        });
+      }
+    </script>
+  </body>
+</html>
