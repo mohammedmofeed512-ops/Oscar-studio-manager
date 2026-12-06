@@ -9,6 +9,11 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
 import { format } from 'date-fns';
 
+const cloud = Boolean(import.meta.env.VITE_CLOUD);
+async function rpc(fn: string, args: any) { const eng = await import('../local/engine'); return eng.rpc(fn, args); }
+const tempPassword = () => Array.from({ length: 8 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 31)]).join('');
+const APP_LINK = 'https://mohammedmofeed512-ops.github.io/Oscar-studio-manager/';
+
 export default function Team() {
   const { userId } = useAuth();
   const [team, setTeam] = useState<any[]>([]);
@@ -38,6 +43,10 @@ export default function Team() {
     notes: ''
   });
 
+  const [accounts, setAccounts] = useState<any[] | null>(null);
+  const [acc, setAcc] = useState({ username: '', password: '' });
+  const [creds, setCreds] = useState<{ name: string; username: string; password: string } | null>(null);
+  const loadAccounts = () => { if (cloud) rpc('oscar_members', {}).then((r: any) => setAccounts(Array.isArray(r) ? r : [])).catch(() => setAccounts(null)); };
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -113,6 +122,7 @@ export default function Team() {
       setEditingMember(null);
       setFormData({ name: '', email: '', role: '', phone: '', type: 'member', department: 'general', contract_type: 'piecework', salary: '', piece_name: '', piece_price: '', services: [], password: '', reward: '', description: '' });
     }
+    setAcc({ username: '', password: '' }); loadAccounts();
     setIsModalOpen(true);
   };
 
@@ -132,11 +142,27 @@ export default function Team() {
           body: JSON.stringify(data)
         });
       } else {
-        await fetch('/api/team', {
+        const r = await fetch('/api/team', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(data)
         });
+        (data as any)._newId = (await r.json().catch(() => ({})))?.id;
+      }
+      // cloud: create the person's own login, linked to this team member
+      const teamId = editingMember ? editingMember.id : (data as any)._newId;
+      if (cloud && acc.username.trim() && teamId) {
+        const pw = acc.password.trim() || tempPassword();
+        const dep = (formData as any).department;
+        try {
+          await rpc('oscar_create_member', { p_username: acc.username.trim(), p_display_name: formData.name, p_password: pw,
+            p_role: formData.type === 'trainee' ? 'trainee' : 'member', p_departments: ['weddings', 'academy', 'production'].includes(dep) ? [dep] : [], p_team_id: Number(teamId) });
+          setCreds({ name: formData.name, username: acc.username.trim().toLowerCase(), password: pw });
+        } catch (e: any) {
+          setIsModalOpen(false); fetchData();
+          setToast({ message: `انحفظ العضو، لكن ما انعمل حساب الدخول: ${navigator.onLine ? e.message : 'لازم اتصال بالإنترنت'}`, type: 'error' });
+          return;
+        }
       }
 
       setToast({ 
@@ -266,6 +292,22 @@ export default function Team() {
 
   return (
     <div className="space-y-6">
+      {creds && (() => {
+        const msg = `أهلاً ${creds.name} 👋\nهذا حسابك على برنامج Oscar Studio:\nالرابط: ${APP_LINK}\nاسم المستخدم: ${creds.username}\nكلمة السر المؤقتة: ${creds.password}\nعند أول دخول سيطلب منك اختيار كلمة سر خاصة بك.`;
+        return (
+          <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setCreds(null)}>
+            <div className="bg-white rounded-xl shadow-xl w-full max-w-md p-5 space-y-3" dir="rtl" onClick={(e) => e.stopPropagation()}>
+              <h3 className="font-bold text-gray-900">✅ جاهز حساب {creds.name}</h3>
+              <pre className="whitespace-pre-wrap text-sm bg-gray-50 border border-gray-200 rounded-lg p-3 font-sans">{msg}</pre>
+              <div className="flex gap-2 justify-end">
+                <button className="px-4 py-2 rounded-lg border border-gray-300 text-sm" onClick={() => navigator.clipboard?.writeText(msg).then(() => setToast({ message: 'تم النسخ', type: 'success' }))}>نسخ الرسالة</button>
+                <button className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm" onClick={() => setCreds(null)}>تم</button>
+              </div>
+              <p className="text-xs text-gray-500">ابعتها إله على واتساب. كلمة السر ما بتظهر مرة تانية، بس بتقدر تعمل كلمة سر جديدة من "تعديل العضو".</p>
+            </div>
+          </div>
+        );
+      })()}
       {toast && (
         <Toast 
           message={toast.message} 
@@ -791,6 +833,33 @@ export default function Team() {
                 </div>
               )}
 
+              {cloud ? (() => {
+                const has = editingMember && accounts?.find((a: any) => Number(a.team_id) === Number(editingMember.id));
+                return (
+                  <div className="border border-indigo-200 rounded-lg p-3 space-y-2">
+                    <div className="text-sm font-bold text-gray-800">حساب الدخول للبرنامج</div>
+                    {has ? (
+                      <div className="flex items-center justify-between gap-2 text-sm">
+                        <span>عنده حساب — اسم المستخدم: <b dir="ltr">{has.username}</b></span>
+                        <button type="button" className="text-xs border border-gray-300 rounded-lg px-3 py-1.5" onClick={async () => {
+                          if (!window.confirm(`إعادة تعيين كلمة سر ${has.display_name}؟`)) return;
+                          const pw = tempPassword();
+                          try { await rpc('oscar_reset_password', { p_user_id: has.user_id, p_password: pw }); setIsModalOpen(false); setCreds({ name: has.display_name, username: has.username, password: pw }); }
+                          catch (e: any) { setToast({ message: e.message, type: 'error' }); }
+                        }}>كلمة سر جديدة</button>
+                      </div>
+                    ) : (
+                      <>
+                        <input dir="ltr" className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none text-left" placeholder="اسم المستخدم بالإنجليزي، مثلاً alaa"
+                          value={acc.username} onChange={(e) => setAcc({ ...acc, username: e.target.value.replace(/[^a-zA-Z0-9_.-]/g, '') })} />
+                        {acc.username && <input dir="ltr" className="w-full border border-gray-300 rounded-lg px-3 py-2 outline-none text-left" placeholder="كلمة سر مؤقتة (اتركها فارغة لتُنشأ تلقائياً)"
+                          value={acc.password} onChange={(e) => setAcc({ ...acc, password: e.target.value })} />}
+                        <p className="text-xs text-gray-500">اتركه فارغاً إذا ما بدك يدخل البرنامج. كلمة السر مؤقتة ويغيّرها بنفسه عند أول دخول.</p>
+                      </>
+                    )}
+                  </div>
+                );
+              })() : (
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">كلمة المرور</label>
                 <input 
@@ -801,6 +870,7 @@ export default function Team() {
                   placeholder="اتركها فارغة لتعيين الافتراضي (123456)"
                 />
               </div>
+              )}
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">المكافأة (شيكل)</label>
