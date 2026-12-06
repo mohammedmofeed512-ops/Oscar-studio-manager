@@ -239,6 +239,7 @@ export function syncNow(): Promise<void> {
       await push(device);
       await pull();
       syncState.lastSync = new Date().toISOString(); syncState.online = true;
+      window.dispatchEvent(new Event('oscar-synced'));
     } catch (e: any) {
       syncState.error = e?.message || String(e);
       if (/not signed in|JWT|invalid.*token|not a member/i.test(syncState.error!)) window.dispatchEvent(new Event('oscar-auth-expired'));

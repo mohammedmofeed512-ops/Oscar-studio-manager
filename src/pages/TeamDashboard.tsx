@@ -6,6 +6,7 @@ import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
 import { getBadgeById } from '@/lib/badges';
 import GoalProgress from '@/components/GoalProgress';
+import MyWeddingWork from '@/components/weddings/MyWeddingWork';
 
 export default function TeamDashboard() {
   const { user, userId, role } = useAuth();
@@ -217,6 +218,7 @@ export default function TeamDashboard() {
     <div className="space-y-8">
       {toast && <Toast message={toast.message} type={toast.type} onClose={() => setToast(null)} />}
       <GoalProgress />
+      <MyWeddingWork />
 
       {profile && profile.reward > 0 && role !== 'trainee' && (
         <div className="bg-gradient-to-r from-yellow-500 to-amber-600 p-6 rounded-xl text-white shadow-lg flex items-center justify-between">

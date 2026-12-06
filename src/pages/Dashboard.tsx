@@ -6,6 +6,7 @@ import DepartmentFinance from '../components/DepartmentFinance';
 import { GoalProgressControl } from '../components/GoalProgress';
 import { useAuth } from '../context/AuthContext';
 import { getBadgeById } from '../lib/badges';
+import MyWeddingWork from '../components/weddings/MyWeddingWork';
 
 // The main dashboard (studio-wide money) is for the management only.
 // Department managers go to their department, team members to their own page.
@@ -272,6 +273,7 @@ function MainDashboard() {
           <button className="mr-3 font-bold" onClick={() => setToast(null)}>×</button>
         </div>
       )}
+      <MyWeddingWork />
       {isAdmin && <GoalProgressControl />}
       {isAdmin && <DepartmentFinance />}
 

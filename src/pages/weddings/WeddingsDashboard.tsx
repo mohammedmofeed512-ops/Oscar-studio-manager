@@ -7,6 +7,7 @@ import { STATUSES, SEGMENTS, CREW_ROLES, CARD_STATES, DELIVERY_FLAGS, api, fmtDa
 import DepartmentFinance from '@/components/DepartmentFinance';
 import StreakBadge from '@/components/StreakBadge';
 import GoalProgress from '@/components/GoalProgress';
+import MyWeddingWork from '@/components/weddings/MyWeddingWork';
 
 export default function WeddingsDashboard() {
   const navigate = useNavigate();
@@ -23,6 +24,7 @@ export default function WeddingsDashboard() {
       {adding && <BookingForm onClose={() => setAdding(false)} onSaved={(id) => navigate(`/weddings/bookings/${id}`)} />}
       <div className="flex justify-end"><StreakBadge /></div>
       <GoalProgress />
+      <MyWeddingWork />
       <DepartmentFinance dept="weddings" />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { WORK_STATUS } from '@/lib/weddings';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { ArrowRight, Pencil, Trash2, AlertTriangle, Users, Camera, CreditCard, Plus, X, Phone, MapPin, Clock, CalendarDays, HardDrive, Copy, CheckCircle2, Circle } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
@@ -129,7 +130,8 @@ export default function WeddingDetail() {
             <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-600">
               <span className="flex items-center gap-1"><CalendarDays className="w-4 h-4" />{fmtDate(b.event_date)}</span>
               {b.start_time && <span className="flex items-center gap-1"><Clock className="w-4 h-4" />{b.start_time}{b.end_time ? ` – ${b.end_time}` : ''}</span>}
-              {b.venue && <span className="flex items-center gap-1"><MapPin className="w-4 h-4" />{b.venue}</span>}
+              {b.venue && <span className="flex items-center gap-1"><MapPin className="w-4 h-4" />الصالة: {b.venue}</span>}
+              {b.shoot_spot && <span className="flex items-center gap-1"><MapPin className="w-4 h-4 text-amber-500" />زاوية التصوير: {b.shoot_spot}{b.shoot_time ? ` (${b.shoot_time})` : ''}</span>}
               {b.phone && <span className="flex items-center gap-1" dir="ltr"><Phone className="w-4 h-4" />{b.phone}</span>}
             </div>
             <div className="flex flex-wrap gap-1.5 mt-3">
@@ -185,6 +187,9 @@ export default function WeddingDetail() {
                   <span className="font-medium">{c.name}</span>
                   <span className="text-gray-500"> — {CREW_ROLES[c.role] || c.role}</span>
                   <div className="text-xs text-gray-500">{PAY_TYPES[c.pay_type]}{c.pay_type === 'piece' ? ` · ${money(c.pay_amount)}` : ''}</div>
+                  <span className={`inline-block mt-1 text-[11px] px-2 py-0.5 rounded-full border ${WORK_STATUS[c.work_status || 'pending']?.color}`}>
+                    {WORK_STATUS[c.work_status || 'pending']?.label}{c.status_at ? ` · ${new Date(c.status_at).toLocaleDateString('ar')}` : ''}
+                  </span>
                 </div>
                 <button onClick={async () => { await api(`/api/wedding-crew/${c.id}`, 'DELETE').catch(err); load(); }} className="p-1 text-gray-400 hover:text-red-600"><X className="w-4 h-4" /></button>
               </div>

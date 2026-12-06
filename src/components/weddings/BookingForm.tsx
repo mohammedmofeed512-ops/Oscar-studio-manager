@@ -17,6 +17,8 @@ export default function BookingForm({ initial, defaultDate, onClose, onSaved }: 
     start_time: initial?.start_time || '',
     end_time: initial?.end_time || '',
     venue: initial?.venue || '',
+    shoot_spot: initial?.shoot_spot || '',
+    shoot_time: initial?.shoot_time || '',
     segments: (initial?.segments || []) as string[],
     package_notes: initial?.package_notes || '',
     total_price: initial?.total_price ?? '',
@@ -70,8 +72,16 @@ export default function BookingForm({ initial, defaultDate, onClose, onSaved }: 
               <input type="date" className={input} value={f.event_date} onChange={(e) => set('event_date', e.target.value)} required />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">القاعة / المكان</label>
-              <input className={input} value={f.venue} onChange={(e) => set('venue', e.target.value)} />
+              <label className="block text-sm font-medium text-gray-700 mb-1">الصالة</label>
+              <input className={input} value={f.venue} onChange={(e) => set('venue', e.target.value)} placeholder="اسم الصالة ومكانها" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">زاوية التصوير (مكان جلسة التصوير)</label>
+              <input className={input} value={f.shoot_spot} onChange={(e) => set('shoot_spot', e.target.value)} placeholder="مثال: حديقة الفندق، شاطئ…" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">وقت جلسة التصوير</label>
+              <input type="time" className={input} value={f.shoot_time} onChange={(e) => set('shoot_time', e.target.value)} />
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">من الساعة</label>
@@ -122,8 +132,8 @@ export default function BookingForm({ initial, defaultDate, onClose, onSaved }: 
             <textarea rows={2} className={input} value={f.package_notes} onChange={(e) => set('package_notes', e.target.value)} placeholder="مثال: كاميرتين + مصورين، عرض الشتاء" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">ملاحظات</label>
-            <textarea rows={2} className={input} value={f.notes} onChange={(e) => set('notes', e.target.value)} />
+            <label className="block text-sm font-medium text-gray-700 mb-1">ملاحظات وتوصيات (من العريس أو للفريق)</label>
+            <textarea rows={3} className={input} value={f.notes} onChange={(e) => set('notes', e.target.value)} placeholder="تظهر للفريق المكلّف بهذا الفرح" />
           </div>
           {error && <div className="bg-red-50 text-red-700 text-sm rounded-lg p-3">{error}</div>}
         </div>

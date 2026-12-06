@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 
 import Notifications from '@/components/Notifications';
+import NotificationBell from './NotificationBell';
 
 type NavigationItem = {
   name: string;
@@ -333,6 +334,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
           <div className="flex-1"></div>
           
           <div className="flex items-center gap-4">
+            <NotificationBell />
             <div className="flex flex-col items-end">
               <span className="text-sm font-medium text-gray-900">{user}</span>
               <span className="text-xs text-gray-500">

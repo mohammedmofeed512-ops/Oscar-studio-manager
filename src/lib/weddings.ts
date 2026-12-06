@@ -40,6 +40,14 @@ export const CREW_ROLES: Record<string, string> = {
   photo: 'مصور فوتو', video: 'مصور فيديو', assistant: 'مساعد', editor: 'مونتير', other: 'أخرى',
 };
 
+// state of each crew member's own work (reported by them from "my page")
+export const WORK_STATUS: Record<string, { label: string; color: string }> = {
+  pending: { label: 'لم يبدأ', color: 'bg-gray-100 text-gray-600 border-gray-200' },
+  in_progress: { label: 'جاري العمل', color: 'bg-blue-100 text-blue-700 border-blue-200' },
+  ready: { label: 'جاهز للتسليم', color: 'bg-amber-100 text-amber-800 border-amber-200' },
+  delivered: { label: 'تم التسليم', color: 'bg-green-100 text-green-700 border-green-200' },
+};
+
 export const PAY_TYPES: Record<string, string> = { piece: 'بالقطعة', employee: 'موظف (ضمن الراتب)' };
 
 export const PAYMENT_KINDS: Record<string, string> = { deposit: 'عربون', installment: 'دفعة', final: 'دفعة نهائية' };
