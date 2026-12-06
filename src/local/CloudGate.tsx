@@ -40,6 +40,21 @@ export default function CloudGate({ children }: { children: React.ReactNode }) {
   const [np, setNp] = useState(''); const [np2, setNp2] = useState('');
 
   const enter = async (fresh: boolean) => {
+    // already signed in on this device: open straight away from the local copy,
+    // and check the account + sync in the background (a weak internet never delays the app)
+    const cached = cachedMe();
+    if (!fresh && cached && !cached.must_change_password) {
+      await applyIdentity(cached);
+      setStage('ready');
+      if (navigator.onLine) {
+        loadMe().then(async (me) => {
+          const changed = me.role !== cached.role || JSON.stringify(me.departments) !== JSON.stringify(cached.departments) || me.team_id !== cached.team_id;
+          await syncNow();
+          if (changed || me.must_change_password) { await applyIdentity(me); window.location.reload(); }
+        }).catch(() => { /* offline or slow: keep working locally */ });
+      }
+      return;
+    }
     setStage('loading'); setErr('');
     try {
       let me = cachedMe();

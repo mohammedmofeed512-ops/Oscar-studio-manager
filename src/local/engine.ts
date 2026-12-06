@@ -51,7 +51,13 @@ export async function changePassword(newPassword: string) {
 export function signOutLocal() { saveSession(null); localStorage.removeItem('oscar_me'); }
 
 // ---------------------------------------------------------------- network
-const nativeFetch = window.fetch.bind(window);
+const rawFetch = window.fetch.bind(window);
+// network calls never hang forever on a weak connection (sync retries later)
+const nativeFetch = (input: any, init: RequestInit = {}, ms = 20000) => {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  return rawFetch(input, { ...init, signal: init.signal || ctrl.signal }).finally(() => clearTimeout(t));
+};
 export const fetchNet = nativeFetch;
 export async function rpc(fn: string, args: any) {
   const r = await nativeFetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
@@ -344,7 +350,7 @@ export function boot(): Promise<void> {
         }
         return res;
       }
-      return nativeFetch(input as any, init);
+      return rawFetch(input as any, init);
     };
     (window as any).fetch = apiFetch;
 
