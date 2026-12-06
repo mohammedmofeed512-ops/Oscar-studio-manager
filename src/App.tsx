@@ -5,10 +5,10 @@ import React from 'react';
  */
 
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, HashRouter, Routes, Route, useLocation } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom';
 const Router: any = import.meta.env.VITE_CLOUD ? HashRouter : BrowserRouter;
 import Layout from './components/Layout';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { SettingsProvider } from './context/SettingsContext';
 import InstallPWA from './components/InstallPWA';
 
@@ -31,6 +31,15 @@ const PartnerDashboard = lazy(() => import('./pages/PartnerDashboard'));
 const Profile = lazy(() => import('./pages/Profile'));
 const Accounts = lazy(() => import('./pages/Accounts'));
 const Collaborators = lazy(() => import('./pages/Collaborators'));
+const MyBooking = lazy(() => import('./pages/MyBooking'));
+
+// Staff, trainees and partners only reach their own pages; every management page sends them home.
+const STAFF_PAGES = ['/', '/team-dashboard', '/tasbeeh', '/profile', '/install'];
+function allowedFor(role: string | null, path: string) {
+  if (!role || role === 'admin') return true;
+  if (role === 'partner') return ['/', '/partner-dashboard', '/profile', '/install'].includes(path);
+  return STAFF_PAGES.includes(path) || path.startsWith('/my/');
+}
 const Tasbeeh = lazy(() => import('./pages/Tasbeeh'));
 const CompanyStatus = lazy(() => import('./pages/CompanyStatus'));
 const SuperAdmin = lazy(() => import('./pages/SuperAdmin'));
@@ -82,6 +91,7 @@ function CloudSignOut() {
 
 function AppContent() {
   const location = useLocation();
+  const { role } = useAuth();
   const isLoginPage = location.pathname === '/login';
   if (location.pathname === '/install' && !import.meta.env.VITE_CLOUD) {
     return (<Suspense fallback={<PageLoader />}><Install /></Suspense>);
@@ -97,6 +107,10 @@ function AppContent() {
         <Login />
       </Suspense>
     );
+  }
+
+  if (!allowedFor(role, location.pathname)) {
+    return <Navigate to={role === 'partner' ? '/partner-dashboard' : '/team-dashboard'} replace />;
   }
 
   return (
@@ -120,6 +134,7 @@ function AppContent() {
           <Route path="/profile" element={<Profile />} />
           <Route path="/accounts" element={<Accounts />} />
           <Route path="/collaborators" element={<Collaborators />} />
+          <Route path="/my/booking/:crewId" element={<MyBooking />} />
           <Route path="/install" element={<Install />} />
           <Route path="/tasbeeh" element={<Tasbeeh />} />
           <Route path="/company-status" element={<CompanyStatus />} />

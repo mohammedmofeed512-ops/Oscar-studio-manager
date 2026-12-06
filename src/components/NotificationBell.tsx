@@ -29,9 +29,9 @@ export default function NotificationBell() {
     window.addEventListener('oscar-synced', onSync);
     return () => { clearInterval(t); window.removeEventListener('oscar-synced', onSync); };
   }, [me]);
-  useEffect(() => { setOpen(false); }, [location.pathname]);
+  useEffect(() => { if (open) { setOpen(false); load(); } }, [location.pathname]);
   useEffect(() => {
-    const close = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    const close = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen((o) => { if (o) load(); return false; }); };
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close);
   }, []);
@@ -46,7 +46,14 @@ export default function NotificationBell() {
 
   return (
     <div className="relative" ref={box}>
-      <button onClick={() => setOpen(!open)} className="relative p-2 rounded-full hover:bg-gray-100" title="الإشعارات">
+      <button onClick={() => {
+        const next = !open; setOpen(next);
+        // opening the list counts as reading it: the red badge goes away (unread ones stay highlighted while the list is open)
+        if (next && data.unread > 0) {
+          setData((d) => ({ ...d, unread: 0 }));
+          fetch(`/api/inbox/${me}/read-all`, { method: 'PUT' }).catch(() => {});
+        }
+      }} className="relative p-2 rounded-full hover:bg-gray-100" title="الإشعارات">
         <Bell className="w-5 h-5 text-gray-600" />
         {data.unread > 0 && (
           <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">

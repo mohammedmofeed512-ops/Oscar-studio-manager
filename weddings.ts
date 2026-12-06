@@ -133,6 +133,7 @@ export async function initWeddingsSchema(q: (sql: string) => Promise<any>) {
   await q(`ALTER TABLE wedding_crew ADD COLUMN IF NOT EXISTS work_status TEXT DEFAULT 'pending'`);
   await q(`ALTER TABLE wedding_crew ADD COLUMN IF NOT EXISTS status_at TEXT`);
   // people we work with: staff (own login) / freelance (called often, card only) / oncall (rare, emergencies)
+  await q(`ALTER TABLE wedding_crew ADD COLUMN IF NOT EXISTS work_note TEXT`);
   await q(`ALTER TABLE team ADD COLUMN IF NOT EXISTS engagement TEXT DEFAULT 'staff'`);
   await q(`ALTER TABLE team ADD COLUMN IF NOT EXISTS specialty TEXT`);
   await q(`ALTER TABLE team ADD COLUMN IF NOT EXISTS gear TEXT`);
@@ -349,7 +350,7 @@ export async function storageUsage() {
 export function registerWeddingRoutes(app: Express, logError: (m: string, p: string, e: any) => void) {
   const fail = (req: any, res: any, e: any) => { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); };
   const CREW_ROLE_LABEL: Record<string, string> = { photo: 'مصور فوتو', video: 'مصور فيديو', assistant: 'مساعد', editor: 'مونتير', other: '' };
-  const WORK_STATUS: Record<string, string> = { pending: 'لم يبدأ', in_progress: 'جاري العمل', ready: 'جاهز للتسليم', delivered: 'تم التسليم' };
+  const WORK_STATUS: Record<string, string> = { pending: 'لم يبدأ', in_progress: 'جاري العمل', ready: 'جاهز للتسليم', delivered: 'تم التسليم', issue: 'يوجد خلل' };
   const notify = async (memberIds: number[], kind: string, title: string, body: string, link: string) => {
     for (const m of [...new Set(memberIds)].filter(Boolean)) {
       await run('INSERT INTO inbox (member_id, kind, title, body, link, created_at) VALUES (?, ?, ?, ?, ?, ?)', [m, kind, title, body || null, link || null, new Date().toISOString()]);
@@ -539,17 +540,32 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
   // a crew member updates the state of their own work; the management is notified
   app.put('/api/wedding-crew/:id/work-status', async (req, res) => {
     try {
-      const { status, actor_id } = req.body || {};
+      const { status, actor_id, note } = req.body || {};
+      if (status === 'issue' && !String(note || '').trim()) return res.status(400).json({ error: 'اكتب ما هو الخلل' });
       if (!WORK_STATUS[status]) return res.status(400).json({ error: 'حالة غير صالحة' });
       const c = await getOne(`SELECT c.*, t.name, b.groom_name, b.event_date FROM wedding_crew c JOIN team t ON t.id = c.member_id
         JOIN wedding_bookings b ON b.id = c.booking_id WHERE c.id = ?`, [Number(req.params.id)]);
       if (!c) return res.status(404).json({ error: 'غير موجود' });
-      await run('UPDATE wedding_crew SET work_status = ?, status_at = ? WHERE id = ?', [status, new Date().toISOString(), c.id]);
+      await run('UPDATE wedding_crew SET work_status = ?, status_at = ?, work_note = ? WHERE id = ?', [status, new Date().toISOString(), note ? String(note).trim() : null, c.id]);
       const managers = await getAll(`SELECT id FROM team WHERE type = 'admin' AND COALESCE(department, 'general') IN ('general', 'weddings')`);
       await notify(managers.map((m: any) => Number(m.id)).filter((m: number) => m !== Number(actor_id) && m !== Number(c.member_id)),
         'wedding_work_status', `${c.name}: ${WORK_STATUS[status]} — فرح ${c.groom_name}`,
-        `${CREW_ROLE_LABEL[c.role] || ''} · ${c.event_date}`, `/weddings/bookings/${c.booking_id}`);
+        [note ? `📝 ${String(note).trim()}` : '', `${CREW_ROLE_LABEL[c.role] || ''} · ${c.event_date}`].filter(Boolean).join(' — '), `/weddings/bookings/${c.booking_id}`);
       res.json({ success: true });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  // what a crew member may see about a booking they work on: the brief only (no prices, no client phone, no payments)
+  app.get('/api/my/booking/:crewId', async (req, res) => {
+    try {
+      const me = Number(req.query.member);
+      const c = await getOne('SELECT * FROM wedding_crew WHERE id = ?', [Number(req.params.crewId)]);
+      if (!c || (me && Number(c.member_id) !== me)) return res.status(404).json({ error: 'غير موجود' });
+      const b = await getOne(`SELECT id, groom_name, event_date, start_time, end_time, venue, shoot_spot, shoot_time, segments, notes, delivery_due, status
+        FROM wedding_bookings WHERE id = ?`, [c.booking_id]);
+      if (!b) return res.status(404).json({ error: 'غير موجود' });
+      const crew = await getAll(`SELECT t.name, w.role FROM wedding_crew w JOIN team t ON t.id = w.member_id WHERE w.booking_id = ? ORDER BY w.id`, [c.booking_id]);
+      res.json({ ...b, crew_id: c.id, my_role: c.role, work_status: c.work_status || 'pending', work_note: c.work_note, status_at: c.status_at, crew });
     } catch (e) { fail(req, res, e); }
   });
 
@@ -622,7 +638,7 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
   // the weddings a person is assigned to (for "my page")
   app.get('/api/my/wedding-work/:memberId', async (req, res) => {
     try {
-      const rows = await getAll(`SELECT c.id AS crew_id, c.role, c.work_status, c.status_at, b.id AS booking_id, b.groom_name, b.event_date,
+      const rows = await getAll(`SELECT c.id AS crew_id, c.role, c.work_status, c.work_note, c.status_at, b.id AS booking_id, b.groom_name, b.event_date,
           b.start_time, b.end_time, b.venue, b.shoot_spot, b.shoot_time, b.notes, b.status AS booking_status, b.delivery_due, b.segments
         FROM wedding_crew c JOIN wedding_bookings b ON b.id = c.booking_id
         WHERE c.member_id = ? AND b.status <> 'cancelled' AND (c.work_status IS DISTINCT FROM 'delivered' OR b.event_date >= ?)

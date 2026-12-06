@@ -1,29 +1,62 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Briefcase, MapPin, Clock, StickyNote, Play, PackageCheck, CheckCircle2 } from 'lucide-react';
+import { Briefcase, MapPin, Clock, StickyNote, Play, PackageCheck, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { api, fmtDate, CREW_ROLES, WORK_STATUS, SEGMENTS } from '@/lib/weddings';
 
-// "My work": the weddings this person is assigned to, with buttons to report progress
-export default function MyWeddingWork({ alwaysShow = false }: { alwaysShow?: boolean }) {
+// The buttons a crew member uses to report progress, plus "there is a problem" with a note
+export function WorkActions({ crewId, status, onDone }: { crewId: number; status: string; onDone: () => void }) {
   const me = localStorage.getItem('studio_user_id');
-  const [rows, setRows] = useState<any[] | null>(null);
-  const [busy, setBusy] = useState<number | null>(null);
-  const [openNote, setOpenNote] = useState<number | null>(null);
-  const load = () => { if (me) api(`/api/my/wedding-work/${me}`).then((r: any) => setRows(r)).catch(() => setRows([])); };
-  useEffect(load, [me]);
-
-  const setStatus = async (crewId: number, status: string) => {
-    setBusy(crewId);
-    try { await api(`/api/wedding-crew/${crewId}/work-status`, 'PUT', { status, actor_id: me }); load(); }
-    finally { setBusy(null); }
+  const [busy, setBusy] = useState(false);
+  const [issue, setIssue] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const send = async (s: string, note?: string) => {
+    setBusy(true); setError('');
+    try { await api(`/api/wedding-crew/${crewId}/work-status`, 'PUT', { status: s, actor_id: me, note }); setIssue(null); onDone(); }
+    catch (e: any) { setError(e.message || 'حدث خطأ'); }
+    finally { setBusy(false); }
   };
-
-  if (!rows || (!rows.length && !alwaysShow)) return null;
   const actions = [
     { s: 'in_progress', label: 'بدأت العمل', icon: Play },
     { s: 'ready', label: 'جاهز للتسليم', icon: PackageCheck },
     { s: 'delivered', label: 'تم التسليم', icon: CheckCircle2 },
   ];
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {actions.map(({ s, label, icon: Icon }) => (
+          <button key={s} disabled={busy || status === s} onClick={() => send(s)}
+            className={`flex items-center gap-1 text-xs rounded-lg px-3 py-1.5 border disabled:opacity-60 ${status === s ? 'bg-indigo-600 text-white border-indigo-600' : 'border-gray-300 text-gray-700'}`}>
+            <Icon className="w-3.5 h-3.5" />{label}
+          </button>
+        ))}
+        <button disabled={busy} onClick={() => setIssue(issue === null ? '' : null)}
+          className={`flex items-center gap-1 text-xs rounded-lg px-3 py-1.5 border ${status === 'issue' ? 'bg-red-600 text-white border-red-600' : 'border-red-300 text-red-600'}`}>
+          <AlertTriangle className="w-3.5 h-3.5" />يوجد خلل
+        </button>
+      </div>
+      {issue !== null && (
+        <div className="flex flex-wrap gap-2">
+          <input autoFocus className="flex-1 min-w-[180px] border border-red-200 rounded-lg px-3 py-1.5 text-sm bg-white" placeholder="اكتب الخلل باختصار (مثلاً: كرت الميموري تالف، ناقص ملفات الفيديو…)"
+            value={issue} onChange={(e) => setIssue(e.target.value)} />
+          <button disabled={busy || !issue.trim()} onClick={() => send('issue', issue)} className="text-xs bg-red-600 text-white rounded-lg px-3 py-1.5 disabled:opacity-50">إرسال للإدارة</button>
+        </div>
+      )}
+      {error && <p className="text-xs text-red-600">{error}</p>}
+    </div>
+  );
+}
+
+// "My work": the weddings this person is assigned to, with buttons to report progress
+export default function MyWeddingWork({ alwaysShow = false }: { alwaysShow?: boolean }) {
+  const me = localStorage.getItem('studio_user_id');
+  const [rows, setRows] = useState<any[] | null>(null);
+  const isAdmin = localStorage.getItem('studio_role') === 'admin';
+  const [openNote, setOpenNote] = useState<number | null>(null);
+  const load = () => { if (me) api(`/api/my/wedding-work/${me}`).then((r: any) => setRows(r)).catch(() => setRows([])); };
+  useEffect(load, [me]);
+
+
+  if (!rows || (!rows.length && !alwaysShow)) return null;
   return (
     <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
       <h2 className="font-bold text-gray-900 flex items-center gap-2 mb-4"><Briefcase className="w-5 h-5 text-indigo-600" />أعمالي في الأفراح</h2>
@@ -53,15 +86,9 @@ export default function MyWeddingWork({ alwaysShow = false }: { alwaysShow?: boo
                 </button>
               )}
               {openNote === r.crew_id && <p className="mt-1 text-sm bg-amber-50 border border-amber-200 rounded-lg p-2 whitespace-pre-wrap">{r.notes}</p>}
-              <div className="flex flex-wrap gap-2 mt-3">
-                {actions.map(({ s, label, icon: Icon }) => (
-                  <button key={s} disabled={busy === r.crew_id || r.work_status === s} onClick={() => setStatus(r.crew_id, s)}
-                    className={`flex items-center gap-1 text-xs rounded-lg px-3 py-1.5 border disabled:opacity-50 ${r.work_status === s ? 'bg-indigo-600 text-white border-indigo-600' : 'border-gray-300 text-gray-700'}`}>
-                    <Icon className="w-3.5 h-3.5" />{label}
-                  </button>
-                ))}
-                <Link to={`/weddings/bookings/${r.booking_id}`} className="text-xs text-indigo-600 underline self-center mr-auto">تفاصيل الحجز</Link>
-              </div>
+              {r.work_status === 'issue' && r.work_note && <p className="mt-2 text-xs text-red-700">📝 {r.work_note}</p>}
+              <div className="mt-3"><WorkActions crewId={r.crew_id} status={r.work_status || 'pending'} onDone={load} /></div>
+              <Link to={isAdmin ? `/weddings/bookings/${r.booking_id}` : `/my/booking/${r.crew_id}`} className="inline-block mt-2 text-xs text-indigo-600 underline">تفاصيل الحجز</Link>
             </div>
           );
         })}

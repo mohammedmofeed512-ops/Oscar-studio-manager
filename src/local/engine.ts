@@ -268,7 +268,8 @@ export async function loadMe(): Promise<any> {
   localStorage.setItem('oscar_me', JSON.stringify(me));
   // The local copy remembers which account (and permissions) it was filled for.
   // Another person, or different permissions -> start from a clean copy of what THIS account may see.
-  const sig = JSON.stringify({ u: me.user_id, r: me.role, d: [...(me.departments || [])].sort() });
+  // p = data-policy version: bump it when what an account may receive changes, so every device refills once
+  const sig = JSON.stringify({ u: me.user_id, r: me.role, d: [...(me.departments || [])].sort(), p: 2 });
   const prevSig = await meta('account_sig');
   if (prevSig !== sig) {
     const prevUser = prevSig ? JSON.parse(prevSig).u : null;

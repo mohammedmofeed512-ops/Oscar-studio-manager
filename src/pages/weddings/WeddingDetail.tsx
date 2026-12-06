@@ -206,6 +206,7 @@ export default function WeddingDetail() {
                   <span className={`inline-block mt-1 text-[11px] px-2 py-0.5 rounded-full border ${WORK_STATUS[c.work_status || 'pending']?.color}`}>
                     {WORK_STATUS[c.work_status || 'pending']?.label}{c.status_at ? ` · ${new Date(c.status_at).toLocaleDateString('ar')}` : ''}
                   </span>
+                  {c.work_note && <div className="text-xs text-red-700 mt-1">📝 {c.work_note}</div>}
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
                   <select title="حالة شغله" className="text-[11px] border border-gray-200 rounded px-1 py-0.5 bg-white" value={c.work_status || 'pending'} onChange={(e) => crewStatus(c.id, e.target.value)}>
