@@ -22,6 +22,8 @@ const input = 'border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none'
 // One independent archive block: either the raw footage or the files ready for delivery
 export default function ArchiveGroup({ bookingId, group, title, hint, status, estimate, items, copies, devices, onChange, onError, ensureFolder }: Props) {
   const [form, setForm] = useState({ copy_type: 'primary', equipment_id: '', path: '', size_gb: estimate ? String(estimate) : '' });
+  const [devQ, setDevQ] = useState('');
+  const devList = devices.filter((e: any) => !devQ.trim() || `${e.code} ${e.name || ''} ${e.alias || ''} ${e.model || ''}`.toLowerCase().includes(devQ.trim().toLowerCase()));
   const st = ARCHIVE_STATUS[status] || ARCHIVE_STATUS.none;
 
   const add = async (e: React.FormEvent) => {
@@ -112,10 +114,17 @@ export default function ArchiveGroup({ bookingId, group, title, hint, status, es
         <select className={input} value={form.copy_type} onChange={(e) => setForm({ ...form, copy_type: e.target.value })}>
           {Object.entries(COPY_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
-        <select className={input} required value={form.equipment_id} onChange={(e) => setForm({ ...form, equipment_id: e.target.value })}>
-          <option value="">على أي هارد / جهاز؟</option>
-          {devices.map((e) => <option key={e.id} value={e.id}>{e.code}{e.name ? ` — ${e.name}` : ''}</option>)}
-        </select>
+        <div className="flex flex-col gap-1">
+          {devices.length > 4 && <input className={input + ' text-xs py-1'} placeholder="ابحث: هارد إسلام، الأصفر، HD-05…" value={devQ} onChange={(e) => {
+            setDevQ(e.target.value);
+            const m = devices.filter((x: any) => `${x.code} ${x.name || ''} ${x.alias || ''} ${x.model || ''}`.toLowerCase().includes(e.target.value.trim().toLowerCase()));
+            if (m.length === 1) setForm({ ...form, equipment_id: String(m[0].id) });
+          }} />}
+          <select className={input} required value={form.equipment_id} onChange={(e) => setForm({ ...form, equipment_id: e.target.value })}>
+            <option value="">على أي هارد / جهاز؟</option>
+            {devList.map((e: any) => <option key={e.id} value={e.id}>{e.code}{e.alias ? ` — ${e.alias}` : ''}{e.name ? ` (${e.name})` : ''}</option>)}
+          </select>
+        </div>
         <div className="flex gap-1">
           <input dir="ltr" className={input + ' font-mono flex-1 min-w-0'} placeholder="المسار (اختياري)" value={form.path} onChange={(e) => setForm({ ...form, path: e.target.value })} />
           <input type="number" min="0" className={input + ' w-20'} placeholder="GB" title="الحجم بالجيجا" value={form.size_gb} onChange={(e) => setForm({ ...form, size_gb: e.target.value })} />

@@ -3,6 +3,8 @@ import { DollarSign, TrendingDown, TrendingUp, Wallet, RefreshCw, Download } fro
 import { useAuth } from '@/context/AuthContext';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
+import BalancesPanel from '@/components/finance/BalancesPanel';
+import ReimbursementsPanel from '@/components/finance/ReimbursementsPanel';
 
 const CATEGORY_LABELS: Record<string, string> = {
   general: 'نثريات عامة',
@@ -95,6 +97,9 @@ export default function Finance() {
           onClose={() => setToast(null)}
         />
       )}
+
+      <BalancesPanel />
+      <ReimbursementsPanel />
 
       <div className="flex justify-between items-center">
         <h2 className="text-2xl font-bold text-gray-900">المالية</h2>

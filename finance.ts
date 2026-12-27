@@ -27,6 +27,36 @@ const r2 = (n: any) => Math.round(Number(n || 0) * 100) / 100;
 
 export async function initFinanceSchema(q: (sql: string) => Promise<any>) {
   await q(`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS department TEXT`);
+  // who paid it (a team member out of pocket → owed back) and from which money account
+  await q(`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS paid_by INTEGER`);
+  await q(`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS from_account INTEGER`);
+  await q(`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS reimbursed_at TEXT`);
+  await q(`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS reimbursed_from INTEGER`);
+  await q(`ALTER TABLE expenses ADD COLUMN IF NOT EXISTS logged_at TEXT`);
+  // money accounts (owners only): bank, wallets, cash — balance = last snapshot ± later movements
+  await q(`CREATE TABLE IF NOT EXISTS fin_accounts (id SERIAL PRIMARY KEY, name TEXT NOT NULL, kind TEXT DEFAULT 'bank', sort INTEGER DEFAULT 0, active INTEGER DEFAULT 1, created_at TEXT)`);
+  await q(`CREATE TABLE IF NOT EXISTS fin_balance_updates (id SERIAL PRIMARY KEY, account_id INTEGER NOT NULL, amount REAL NOT NULL, at TEXT NOT NULL, by_name TEXT, note TEXT)`);
+  await q(`CREATE TABLE IF NOT EXISTS fin_transfers (id SERIAL PRIMARY KEY, from_account INTEGER NOT NULL, to_account INTEGER NOT NULL, amount REAL NOT NULL, date TEXT, at TEXT NOT NULL, by_name TEXT, note TEXT)`);
+}
+
+// Current balance of every money account: its latest snapshot, then every movement recorded after it
+export async function accountBalances() {
+  const accounts = await getAll(`SELECT * FROM fin_accounts WHERE COALESCE(active, 1) = 1 ORDER BY sort, id`);
+  const out = [];
+  for (const a of accounts) {
+    const snap = (await getAll(`SELECT * FROM fin_balance_updates WHERE account_id = ? ORDER BY at DESC, id DESC LIMIT 1`, [a.id]))[0];
+    const since = snap?.at || '';
+    const n = async (sql: string, p: any[]) => Number((await getAll(sql, p))[0]?.v || 0);
+    const tin = await n(`SELECT COALESCE(SUM(amount),0) AS v FROM fin_transfers WHERE to_account = ? AND at > ?`, [a.id, since]);
+    const tout = await n(`SELECT COALESCE(SUM(amount),0) AS v FROM fin_transfers WHERE from_account = ? AND at > ?`, [a.id, since]);
+    const spent = await n(`SELECT COALESCE(SUM(amount),0) AS v FROM expenses WHERE from_account = ? AND COALESCE(logged_at, date || 'T23:59') > ? AND category NOT IN ('إيرادات_مشروع','إيرادات_مهمة')`, [a.id, since]);
+    const received = await n(`SELECT COALESCE(SUM(amount),0) AS v FROM expenses WHERE from_account = ? AND COALESCE(logged_at, date || 'T23:59') > ? AND category IN ('إيرادات_مشروع','إيرادات_مهمة')`, [a.id, since]);
+    const repaid = await n(`SELECT COALESCE(SUM(amount),0) AS v FROM expenses WHERE reimbursed_from = ? AND reimbursed_at > ?`, [a.id, since]);
+    const moved = tin - tout - spent + received - repaid;
+    out.push({ ...a, snapshot: snap ? Number(snap.amount) : null, snapshot_at: snap?.at || null, snapshot_by: snap?.by_name || null,
+      moved: r2(moved), balance: r2((snap ? Number(snap.amount) : 0) + moved) });
+  }
+  return { accounts: out, total: r2(out.reduce((t, a) => t + a.balance, 0)) };
 }
 
 function range(q: any) {
@@ -146,6 +176,97 @@ export async function repairLedger() {
 }
 
 export function registerFinanceRoutes(app: Express, logError: (m: string, p: string, e: any) => void) {
+  const now = () => new Date().toISOString();
+  const bad = (res: any, m: string) => res.status(400).json({ error: m });
+
+  // ---- Money accounts & balances (owners only — the server never sends these rows to anyone else)
+  app.get('/api/balances', async (req, res) => {
+    try { res.json(await accountBalances()); } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
+  });
+  app.post('/api/balances/accounts', async (req, res) => {
+    try {
+      const name = String(req.body?.name || '').trim();
+      if (!name) return bad(res, 'اكتب اسم الحساب');
+      const kind = ['bank', 'wallet', 'cash'].includes(req.body.kind) ? req.body.kind : 'bank';
+      const sort = Number((await getAll('SELECT COALESCE(MAX(sort),0) AS m FROM fin_accounts'))[0]?.m || 0) + 1;
+      const r = await run('INSERT INTO fin_accounts (name, kind, sort, active, created_at) VALUES (?, ?, ?, 1, ?)', [name, kind, sort, now()]);
+      res.json({ id: r.id });
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
+  });
+  app.put('/api/balances/accounts/:id', async (req, res) => {
+    try {
+      const a = (await getAll('SELECT * FROM fin_accounts WHERE id = ?', [Number(req.params.id)]))[0];
+      if (!a) return res.status(404).json({ error: 'غير موجود' });
+      const b = req.body || {};
+      await run('UPDATE fin_accounts SET name = ?, kind = ?, sort = ?, active = ? WHERE id = ?',
+        [b.name ?? a.name, b.kind ?? a.kind, b.sort ?? a.sort, b.active === undefined ? a.active : (b.active ? 1 : 0), a.id]);
+      res.json({ success: true });
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
+  });
+  app.post('/api/balances/update', async (req, res) => {
+    try {
+      const { account_id, amount, note, by_name } = req.body || {};
+      if (!account_id || amount === '' || amount == null || isNaN(Number(amount))) return bad(res, 'اختر الحساب واكتب الرصيد');
+      const r = await run('INSERT INTO fin_balance_updates (account_id, amount, at, by_name, note) VALUES (?, ?, ?, ?, ?)',
+        [Number(account_id), Number(amount), now(), by_name || null, note || null]);
+      res.json({ id: r.id });
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
+  });
+  app.post('/api/balances/transfer', async (req, res) => {
+    try {
+      const { from_account, to_account, amount, date, note, by_name } = req.body || {};
+      if (!from_account || !to_account || Number(from_account) === Number(to_account)) return bad(res, 'اختر حسابين مختلفين');
+      if (!(Number(amount) > 0)) return bad(res, 'اكتب المبلغ');
+      const r = await run('INSERT INTO fin_transfers (from_account, to_account, amount, date, at, by_name, note) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        [Number(from_account), Number(to_account), Number(amount), date || today(), now(), by_name || null, note || null]);
+      res.json({ id: r.id });
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
+  });
+  app.delete('/api/balances/:kind/:id', async (req, res) => {
+    try {
+      const t = req.params.kind === 'update' ? 'fin_balance_updates' : req.params.kind === 'transfer' ? 'fin_transfers' : null;
+      if (!t) return res.status(404).json({ error: 'غير موجود' });
+      await run(`DELETE FROM ${t} WHERE id = ?`, [Number(req.params.id)]);
+      res.json({ success: true });
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
+  });
+  // Everything that happened on one account, newest first
+  app.get('/api/balances/:id/history', async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const names = Object.fromEntries((await getAll('SELECT id, name FROM fin_accounts')).map((a: any) => [a.id, a.name]));
+      const ups = (await getAll('SELECT * FROM fin_balance_updates WHERE account_id = ?', [id])).map((u: any) => ({ type: 'update', id: u.id, at: u.at, amount: Number(u.amount), by_name: u.by_name, note: u.note, label: 'تحديث الرصيد' }));
+      const trs = (await getAll('SELECT * FROM fin_transfers WHERE from_account = ? OR to_account = ?', [id, id])).map((t: any) => {
+        const out = Number(t.from_account) === id;
+        return { type: 'transfer', id: t.id, at: t.at, date: t.date, amount: out ? -Number(t.amount) : Number(t.amount), by_name: t.by_name, note: t.note,
+          label: out ? `تحويل إلى ${names[t.to_account] || '—'}` : `تحويل من ${names[t.from_account] || '—'}` };
+      });
+      const exs = (await getAll(`SELECT * FROM expenses WHERE from_account = ? OR reimbursed_from = ?`, [id, id])).map((e: any) => {
+        const income = INCOME_CATS.includes(e.category);
+        if (Number(e.reimbursed_from) === id && Number(e.from_account) !== id) return { type: 'repay', id: e.id, at: e.reimbursed_at, amount: -Number(e.amount), label: `سداد مستحق: ${e.title}` };
+        return { type: 'expense', id: e.id, at: e.logged_at || `${e.date}T23:59`, date: e.date, amount: income ? Number(e.amount) : -Number(e.amount), label: e.title };
+      });
+      res.json([...ups, ...trs, ...exs].sort((a, b) => String(b.at).localeCompare(String(a.at))));
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
+  });
+
+  // ---- Money a team member paid out of pocket for the studio, still owed back to them
+  app.get('/api/reimbursements', async (req, res) => {
+    try {
+      const rows = await getAll(`SELECT e.id, e.title, e.amount, e.date, e.paid_by, e.reimbursed_at, t.name AS paid_by_name
+        FROM expenses e LEFT JOIN team t ON t.id = e.paid_by WHERE e.paid_by IS NOT NULL AND e.reimbursed_at IS NULL ORDER BY e.date`);
+      res.json(rows);
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
+  });
+  app.put('/api/reimbursements/:id', async (req, res) => {
+    try {
+      const undo = !!req.body?.undo;
+      await run('UPDATE expenses SET reimbursed_at = ?, reimbursed_from = ? WHERE id = ?',
+        [undo ? null : now(), undo || !req.body?.account_id ? null : Number(req.body.account_id), Number(req.params.id)]);
+      res.json({ success: true });
+    } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
+  });
+
   const fail = (req: any, res: any, e: any) => { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); };
 
   app.get('/api/finance/departments', async (req, res) => {

@@ -3,6 +3,7 @@ import { Plus, Search, Filter, Trash2, Edit2, FileText, Calendar, ArrowDownRight
 import { cn } from '@/lib/utils';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import { useAuth } from '@/context/AuthContext';
+import { isOwner } from '@/components/finance/BalancesPanel';
 
 const INCOME_CATEGORIES = ['إيرادات_مشروع', 'إيرادات_مهمة'];
 
@@ -25,6 +26,8 @@ const initialForm = {
   date: new Date().toISOString().split('T')[0],
   project_id: '',
   department: 'general',
+  paid_by: '',
+  from_account: '',
 };
 
 const DEPARTMENT_LABELS: Record<string, string> = { general: 'عام / مشترك', weddings: 'الأفراح', academy: 'الأكاديمي', production: 'الإنتاج' };
@@ -39,6 +42,13 @@ export default function Expenses() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterCategory, setFilterCategory] = useState('all');
   const [formData, setFormData] = useState(initialForm);
+  // who paid (team member out of pocket) and from which money account (accounts are visible to owners only)
+  const [people, setPeople] = useState<any[]>([]);
+  const [accounts, setAccounts] = useState<any[]>([]);
+  useEffect(() => {
+    fetch('/api/team').then((r) => r.json()).then((t) => setPeople((t || []).filter((m: any) => m.type !== 'partner' && (m.engagement || 'staff') === 'staff'))).catch(() => {});
+    if (isOwner()) fetch('/api/balances').then((r) => r.json()).then((d) => setAccounts(d.accounts || [])).catch(() => {});
+  }, []);
 
   const fetchExpenses = async () => {
     try {
@@ -83,6 +93,8 @@ export default function Expenses() {
       date: expense.date || new Date().toISOString().split('T')[0],
       project_id: expense.project_id ? String(expense.project_id) : '',
       department: expense.department || expense.dept_effective || 'general',
+      paid_by: expense.paid_by ? String(expense.paid_by) : '',
+      from_account: expense.from_account ? String(expense.from_account) : '',
     });
     setShowModal(true);
   };
@@ -98,6 +110,8 @@ export default function Expenses() {
         project_id: formData.project_id ? parseInt(formData.project_id) : null,
         created_by: user || 'Admin',
         department: formData.department,
+        paid_by: (formData as any).paid_by || null,
+        from_account: (formData as any).paid_by ? null : ((formData as any).from_account || null),
       };
 
       if (editingId) {
@@ -243,7 +257,10 @@ export default function Expenses() {
             {filteredExpenses.length > 0 ? (
               filteredExpenses.map((expense) => (
                 <tr key={expense.id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 text-sm font-medium text-gray-900">{expense.title?.replace(/\s*\[.*?\]\s*$/, '')}</td>
+                  <td className="px-6 py-4 text-sm font-medium text-gray-900">{expense.title?.replace(/\s*\[.*?\]\s*$/, '')}
+                    {expense.paid_by && <span className={`mr-2 text-[11px] px-2 py-0.5 rounded-full ${expense.reimbursed_at ? 'bg-green-50 text-green-700' : 'bg-amber-50 text-amber-700'}`}>
+                      من جيب {people.find((m) => m.id === Number(expense.paid_by))?.name || 'أحد الفريق'}{expense.reimbursed_at ? ' · انرجعله' : ' · مستحق'}</span>}
+                  </td>
                   <td className="px-6 py-4 text-sm text-gray-500">
                     <span className={cn(
                       "px-2 py-1 rounded-full text-xs font-medium",
@@ -351,6 +368,27 @@ export default function Expenses() {
                     <option key={key} value={key}>{label}</option>
                   ))}
                 </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">مدفوع من</label>
+                  <select value={(formData as any).paid_by} onChange={(e) => setFormData({ ...formData, paid_by: e.target.value } as any)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                    <option value="">حساب الاستوديو</option>
+                    {people.map((m) => <option key={m.id} value={m.id}>من جيب {m.name}</option>)}
+                  </select>
+                </div>
+                {accounts.length > 0 && !(formData as any).paid_by ? (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">من أي حساب (اختياري)</label>
+                    <select value={(formData as any).from_account} onChange={(e) => setFormData({ ...formData, from_account: e.target.value } as any)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                      <option value="">— بدون —</option>
+                      {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+                    </select>
+                  </div>
+                ) : (formData as any).paid_by ? <p className="text-xs text-amber-700 self-end pb-2">بيصير المبلغ مستحق إله لحد ما ينرجعله من صفحة المالية</p> : <div />}
               </div>
 
               <div>

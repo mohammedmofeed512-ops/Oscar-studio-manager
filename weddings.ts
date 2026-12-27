@@ -134,6 +134,15 @@ export async function initWeddingsSchema(q: (sql: string) => Promise<any>) {
   await q(`ALTER TABLE wedding_crew ADD COLUMN IF NOT EXISTS status_at TEXT`);
   // people we work with: staff (own login) / freelance (called often, card only) / oncall (rare, emergencies)
   await q(`ALTER TABLE wedding_crew ADD COLUMN IF NOT EXISTS work_note TEXT`);
+  // keep a wedding's files (never offered for deletion), equipment nick-names, approximate payment dates
+  await q(`ALTER TABLE wedding_bookings ADD COLUMN IF NOT EXISTS keep_files INTEGER DEFAULT 0`);
+  await q(`ALTER TABLE wedding_bookings ADD COLUMN IF NOT EXISTS keep_reason TEXT`);
+  await q(`ALTER TABLE equipment ADD COLUMN IF NOT EXISTS alias TEXT`);
+  await q(`ALTER TABLE wedding_payments ADD COLUMN IF NOT EXISTS date_approx INTEGER DEFAULT 0`);
+  // editing progress of every covered part of a wedding
+  await q(`CREATE TABLE IF NOT EXISTS wedding_segment_edits (
+      id SERIAL PRIMARY KEY, booking_id INTEGER NOT NULL, segment TEXT NOT NULL,
+      status TEXT DEFAULT 'pending', editor_group TEXT, note TEXT, updated_at TEXT, updated_by TEXT)`);
   await q(`ALTER TABLE team ADD COLUMN IF NOT EXISTS engagement TEXT DEFAULT 'staff'`);
   await q(`ALTER TABLE team ADD COLUMN IF NOT EXISTS specialty TEXT`);
   await q(`ALTER TABLE team ADD COLUMN IF NOT EXISTS gear TEXT`);
@@ -271,7 +280,7 @@ async function archiveItems(bookingId: number) {
 
 async function archivesFor(bookingId: number) {
   const items = await archiveItems(bookingId);
-  const copies = await getAll(`SELECT a.*, e.code, e.name, e.kind FROM wedding_archives a JOIN equipment e ON e.id = a.equipment_id
+  const copies = await getAll(`SELECT a.*, e.code, e.name, e.kind, e.alias FROM wedding_archives a JOIN equipment e ON e.id = a.equipment_id
     WHERE a.booking_id = ? ORDER BY a.copy_type DESC, a.id`, [bookingId]);
   for (const c of copies) {
     const checks = await getAll('SELECT item_id, checked_at FROM wedding_archive_checks WHERE archive_id = ?', [c.id]);
@@ -292,6 +301,20 @@ async function syncVerified(archiveId: number) {
   const c = copies.find((x: any) => x.id === archiveId);
   const v = c?.verified ? 1 : 0;
   await run('UPDATE wedding_archives SET verified = ?, verified_at = ? WHERE id = ?', [v, v ? (a.verified_at || today()) : null, archiveId]);
+}
+
+// Who edits which part by default: party & zaffa → the young men, hall & outdoor session → the girls
+export const EDITOR_GROUP_DEFAULT: Record<string, string> = { hafla: 'boys', zaffa: 'boys', hall: 'girls', outdoor: 'girls', short: 'boys' };
+export const SEG_EDIT_STATUS: Record<string, string> = { pending: 'لم يبدأ', editing: 'قيد المونتاج', render: 'جاهز بدو ريندر', ready: 'جاهز' };
+const segList = (j: any): string[] => { try { return (Array.isArray(j) ? j : JSON.parse(j || '[]')).filter((x: string) => SEGMENTS[x]); } catch { return []; } };
+// One row per covered part (missing ones shown as "not started", without writing anything)
+async function segmentEdits(b: any) {
+  const rows = await getAll('SELECT * FROM wedding_segment_edits WHERE booking_id = ?', [b.id]);
+  return segList(b.segments).map((sg) => {
+    const r = rows.find((x: any) => x.segment === sg);
+    return { segment: sg, label: SEGMENTS[sg], status: r?.status || 'pending', editor_group: r?.editor_group || EDITOR_GROUP_DEFAULT[sg] || null,
+      note: r?.note || null, updated_at: r?.updated_at || null, id: r?.id || null };
+  });
 }
 
 function decorate(b: any, paid: number, est: Record<string, [number, number]> = DEFAULT_ESTIMATES) {
@@ -386,23 +409,23 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
 
   app.post('/api/equipment', async (req, res) => {
     try {
-      const { kind, code, name, model, capacity_gb, status, notes, reserved_gb } = req.body;
+      const { kind, code, name, model, capacity_gb, status, notes, reserved_gb, alias } = req.body;
       if (!EQUIPMENT_KINDS[kind] || !code) return res.status(400).json({ error: 'النوع والرمز مطلوبان' });
       const exists = await getOne('SELECT id FROM equipment WHERE code = ?', [code.trim()]);
       if (exists) return res.status(409).json({ error: 'هذا الرمز مستخدم لقطعة أخرى' });
-      const r = await run('INSERT INTO equipment (kind, code, name, model, capacity_gb, status, notes, reserved_gb) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [kind, code.trim(), name || null, model || null, capacity_gb || null, status || 'active', notes || null, Number(reserved_gb) || 0]);
+      const r = await run('INSERT INTO equipment (kind, code, name, model, capacity_gb, status, notes, reserved_gb, alias) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [kind, code.trim(), name || null, model || null, capacity_gb || null, status || 'active', notes || null, Number(reserved_gb) || 0, alias || null]);
       res.json({ id: r.id });
     } catch (e) { fail(req, res, e); }
   });
 
   app.put('/api/equipment/:id', async (req, res) => {
     try {
-      const { kind, code, name, model, capacity_gb, status, notes, reserved_gb } = req.body;
+      const { kind, code, name, model, capacity_gb, status, notes, reserved_gb, alias } = req.body;
       const dup = await getOne('SELECT id FROM equipment WHERE code = ? AND id <> ?', [code?.trim(), Number(req.params.id)]);
       if (dup) return res.status(409).json({ error: 'هذا الرمز مستخدم لقطعة أخرى' });
-      await run('UPDATE equipment SET kind = ?, code = ?, name = ?, model = ?, capacity_gb = ?, status = ?, notes = ?, reserved_gb = ? WHERE id = ?',
-        [kind, code?.trim(), name || null, model || null, capacity_gb || null, status || 'active', notes || null, Number(reserved_gb) || 0, Number(req.params.id)]);
+      await run('UPDATE equipment SET kind = ?, code = ?, name = ?, model = ?, capacity_gb = ?, status = ?, notes = ?, reserved_gb = ?, alias = ? WHERE id = ?',
+        [kind, code?.trim(), name || null, model || null, capacity_gb || null, status || 'active', notes || null, Number(reserved_gb) || 0, alias || null, Number(req.params.id)]);
       res.json({ success: true });
     } catch (e) { fail(req, res, e); }
   });
@@ -427,7 +450,9 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
          ORDER BY b.event_date, b.start_time NULLS LAST`,
         [from || '', from || '', to || '', to || '']);
       const est = await getEstimates();
-      res.json(rows.map((b: any) => decorate(b, Number(b.paid_sum), est)));
+      const edits = await getAll('SELECT booking_id, segment, status FROM wedding_segment_edits');
+      res.json(rows.map((b: any) => ({ ...decorate(b, Number(b.paid_sum), est),
+        segment_edits: segList(b.segments).map((sg) => ({ segment: sg, status: edits.find((e: any) => e.booking_id === b.id && e.segment === sg)?.status || 'pending' })) })));
     } catch (e) { fail(req, res, e); }
   });
 
@@ -446,7 +471,7 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
       const est = await getEstimates();
       const cardCap = equipment.filter((e: any) => e.kind === 'memory').reduce((n: number, e: any) => n + Number(e.capacity_gb || 0), 0);
       res.json({ ...decorate(b, await paidTotal(id), est), cards_capacity_gb: cardCap, crew, equipment, payments, conflicts: await conflictsFor(b),
-        archives, ...archiveStatuses(archives), folder_suggestion: suggestFolder(b), archive_items: await archiveItems(id) });
+        archives, ...archiveStatuses(archives), folder_suggestion: suggestFolder(b), archive_items: await archiveItems(id), segment_edits: await segmentEdits(b) });
     } catch (e) { fail(req, res, e); }
   });
 
@@ -473,6 +498,41 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
         package_notes = ?, total_price = ?, delivery_due = ?, notes = ?, shoot_spot = ?, shoot_time = ? WHERE id = ?`, [...bookingFields(req.body), id]);
       await syncCrewCost(id);
       await ensureArchiveItems(id);
+      res.json({ success: true });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  // Editing progress of one part; when every part is ready the booking becomes "ready to deliver"
+  app.put('/api/weddings/:id/segment-edit', async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      const b = await getOne('SELECT * FROM wedding_bookings WHERE id = ?', [id]);
+      if (!b) return res.status(404).json({ error: 'غير موجود' });
+      const { segment, status, editor_group, note, by } = req.body || {};
+      if (!segList(b.segments).includes(segment)) return res.status(400).json({ error: 'هذا الجزء غير مسجّل في تغطية الفرح' });
+      if (status && !SEG_EDIT_STATUS[status]) return res.status(400).json({ error: 'حالة غير صالحة' });
+      const cur = await getOne('SELECT * FROM wedding_segment_edits WHERE booking_id = ? AND segment = ?', [id, segment]);
+      const vals = [status || cur?.status || 'pending', editor_group !== undefined ? (editor_group || null) : (cur?.editor_group || EDITOR_GROUP_DEFAULT[segment] || null),
+        note !== undefined ? (note || null) : (cur?.note || null), new Date().toISOString(), by || null];
+      if (cur) await run('UPDATE wedding_segment_edits SET status = ?, editor_group = ?, note = ?, updated_at = ?, updated_by = ? WHERE id = ?', [...vals, cur.id]);
+      else await run('INSERT INTO wedding_segment_edits (status, editor_group, note, updated_at, updated_by, booking_id, segment) VALUES (?, ?, ?, ?, ?, ?, ?)', [...vals, id, segment]);
+      // booking status follows the parts (never moves a delivered / cancelled booking)
+      const parts = await segmentEdits(b);
+      let next = b.status;
+      if (!['delivered', 'cancelled', 'tentative'].includes(b.status)) {
+        if (parts.length && parts.every((x) => x.status === 'ready')) next = 'ready';
+        else if (parts.some((x) => x.status !== 'pending')) next = 'editing';
+        else if (b.status === 'editing' || b.status === 'ready') next = 'shot';
+      }
+      if (next !== b.status) { await run('UPDATE wedding_bookings SET status = ? WHERE id = ?', [next, id]); await syncCrewCost(id); }
+      res.json({ success: true, status: next, parts });
+    } catch (e) { fail(req, res, e); }
+  });
+
+  app.put('/api/weddings/:id/keep-files', async (req, res) => {
+    try {
+      const keep = !!req.body?.keep;
+      await run('UPDATE wedding_bookings SET keep_files = ?, keep_reason = ? WHERE id = ?', [keep ? 1 : 0, keep ? (req.body.reason || null) : null, Number(req.params.id)]);
       res.json({ success: true });
     } catch (e) { fail(req, res, e); }
   });
@@ -716,12 +776,12 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
   app.post('/api/weddings/:id/payments', async (req, res) => {
     try {
       const id = Number(req.params.id);
-      const { amount, kind, date, note } = req.body;
+      const { amount, kind, date, note, date_approx } = req.body;
       if (!(Number(amount) > 0)) return res.status(400).json({ error: 'أدخل مبلغاً صحيحاً' });
       const b = await getOne('SELECT * FROM wedding_bookings WHERE id = ?', [id]);
       if (!b) return res.status(404).json({ error: 'غير موجود' });
       const d = date || today();
-      const r = await run('INSERT INTO wedding_payments (booking_id, amount, kind, date, note) VALUES (?, ?, ?, ?, ?)', [id, Number(amount), kind || 'installment', d, note || null]);
+      const r = await run('INSERT INTO wedding_payments (booking_id, amount, kind, date, note, date_approx) VALUES (?, ?, ?, ?, ?, ?)', [id, Number(amount), kind || 'installment', d, note || null, date_approx ? 1 : 0]);
       const label = kind === 'deposit' ? 'عربون' : kind === 'final' ? 'دفعة نهائية' : 'دفعة';
       await run('INSERT INTO expenses (title, amount, category, date, created_by) VALUES (?, ?, ?, ?, ?)',
         [`${label} فرح ${b.groom_name} [فرح:${id}] [دفعة:${r.id}]`, Number(amount), 'إيرادات_مشروع', d, 'نظام الأفراح']);
@@ -842,7 +902,7 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
         await ensureArchiveItems(b.id);
         const copies = await archivesFor(b.id);
         all.push(...copies);
-        rows.push({ id: b.id, groom_name: b.groom_name, event_date: b.event_date, status: b.status,
+        rows.push({ id: b.id, groom_name: b.groom_name, event_date: b.event_date, status: b.status, keep_files: !!b.keep_files, keep_reason: b.keep_reason,
           folder_name: b.folder_name || suggestFolder(b), folder_saved: !!b.folder_name, copies, ...archiveStatuses(copies) });
       }
       const est = await getEstimates();
@@ -850,11 +910,14 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
       const upcoming = await getAll(`SELECT * FROM wedding_bookings WHERE status NOT IN ('cancelled') AND event_date > ? AND event_date <= ? ORDER BY event_date`, [today(), addDays(today(), 7)]);
       const upcomingRows = upcoming.map((b: any) => ({ id: b.id, groom_name: b.groom_name, event_date: b.event_date, ...estimateFor(b.segments, est) }));
       for (const r of rows as any[]) Object.assign(r, estimateFor(bookings.find((b: any) => b.id === r.id)?.segments, est));
-      res.json({ rows, upcoming: upcomingRows, estimates: est, segments: SEGMENTS,
+      // delivered weddings whose files can now be cleared (never the ones marked "keep files")
+      const to_delete = (rows as any[]).filter((r) => r.status === 'delivered' && !r.keep_files && r.copies.some((c: any) => !c.removed_at))
+        .map((r) => ({ id: r.id, groom_name: r.groom_name, event_date: r.event_date, copies: r.copies.filter((c: any) => !c.removed_at).map((c: any) => ({ id: c.id, code: c.code, alias: c.alias, path: c.path, copy_type: c.copy_type })) }));
+      res.json({ rows, to_delete, upcoming: upcomingRows, estimates: est, segments: SEGMENTS,
         devices: usage.map((d: any) => {
           const list = all.filter((a: any) => a.equipment_id === d.id).map((a: any) => {
             const b = bookings.find((x: any) => x.id === a.booking_id);
-            return { id: a.id, booking_id: a.booking_id, groom_name: b?.groom_name, event_date: b?.event_date, copy_type: a.copy_type, content: a.content,
+            return { id: a.id, booking_id: a.booking_id, groom_name: b?.groom_name, event_date: b?.event_date, keep_files: !!b?.keep_files, copy_type: a.copy_type, content: a.content,
               verified: a.verified, path: a.path, items_done: a.items_done, items_total: a.items_total, size_gb: a.size_gb, removed_at: a.removed_at };
           });
           return { ...d, grooms: new Set(list.filter((x: any) => !x.removed_at).map((x: any) => x.booking_id)).size, list };
@@ -868,6 +931,10 @@ export function registerWeddingRoutes(app: Express, logError: (m: string, p: str
       const a = await getOne('SELECT * FROM wedding_archives WHERE id = ?', [Number(req.params.id)]);
       if (!a) return res.status(404).json({ error: 'غير موجود' });
       if (req.body.removed) {
+        const bk = await getOne('SELECT keep_files, keep_reason FROM wedding_bookings WHERE id = ?', [a.booking_id]);
+        if (bk?.keep_files && !req.body.force) {
+          return res.status(409).json({ error: `ملفات هذا الفرح محفوظة ولا تُحذف${bk.keep_reason ? ` (${bk.keep_reason})` : ''}`, needs_force: true });
+        }
         const copies = await archivesFor(a.booking_id);
         const others = copies.filter((c: any) => c.id !== a.id && !c.removed_at && c.verified &&
           ((c.content || 'all') === 'all' || (a.content || 'all') === 'all' || c.content === a.content));

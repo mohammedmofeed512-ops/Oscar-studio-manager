@@ -4,6 +4,7 @@ import { Plus, Search, StickyNote, X } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import BookingForm from '@/components/weddings/BookingForm';
 import { STATUSES, SEGMENTS, DELIVERY_FLAGS, api, fmtDate, money, todayStr } from '@/lib/weddings';
+import { SegmentBar } from '@/components/weddings/SegmentEdits';
 
 export default function WeddingBookings() {
   const navigate = useNavigate();
@@ -68,7 +69,9 @@ export default function WeddingBookings() {
                 <td className="p-3 text-xs max-w-[160px]">{b.shoot_spot || <span className="text-gray-300">—</span>}
                   {b.shoot_time && <div className="text-gray-500" dir="ltr">{b.shoot_time}</div>}</td>
                 <td className="p-3 text-xs">{b.segments.map((s: string) => SEGMENTS[s]).join('، ') || '—'}</td>
-                <td className="p-3"><span className={`text-xs px-2 py-0.5 rounded-full border ${STATUSES[b.status]?.color}`}>{STATUSES[b.status]?.label}</span></td>
+                <td className="p-3"><span className={`text-xs px-2 py-0.5 rounded-full border ${STATUSES[b.status]?.color}`}>{STATUSES[b.status]?.label}</span>
+                  {['shot', 'editing', 'ready'].includes(b.status) && b.segment_edits?.length > 0 && <div className="mt-1.5"><SegmentBar parts={b.segment_edits.map((p: any) => ({ ...p, label: SEGMENTS[p.segment] }))} /></div>}
+                  {b.keep_files ? <div className="text-[10px] text-purple-700 mt-1">🗂️ ملفات محفوظة</div> : null}</td>
                 <td className="p-3">{Number(b.crew_count) || <span className="text-red-500 text-xs">لا أحد</span>}</td>
                 <td className={`p-3 ${b.remaining > 0 ? 'text-red-600' : 'text-green-700'}`}>{money(b.remaining)}</td>
                 <td className="p-3 text-xs">

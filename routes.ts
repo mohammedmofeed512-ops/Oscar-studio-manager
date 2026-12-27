@@ -969,9 +969,9 @@ export function registerApiRoutes(app: any, opts: { notify?: (message: string) =
 
   app.post('/api/expenses', async (req, res) => {
     try {
-      const { title, amount, category, date, project_id, created_by, department } = req.body;
-      const result = await run('INSERT INTO expenses (title, amount, category, date, project_id, created_by, department) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [title, amount, category, date, project_id || null, created_by, department || null]);
+      const { title, amount, category, date, project_id, created_by, department, paid_by, from_account } = req.body;
+      const result = await run('INSERT INTO expenses (title, amount, category, date, project_id, created_by, department, paid_by, from_account, logged_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [title, amount, category, date, project_id || null, created_by, department || null, paid_by ? Number(paid_by) : null, from_account ? Number(from_account) : null, new Date().toISOString()]);
       res.json({ id: result.id });
     } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });
@@ -981,6 +981,11 @@ export function registerApiRoutes(app: any, opts: { notify?: (message: string) =
       const { title, amount, category, date, project_id, department } = req.body;
       await run('UPDATE expenses SET title = ?, amount = ?, category = ?, date = ?, project_id = ?, department = COALESCE(?, department) WHERE id = ?',
         [title, amount, category, date, project_id || null, department || null, req.params.id]);
+      // who paid / which account: only touched when the form sends them
+      if ('paid_by' in req.body || 'from_account' in req.body) {
+        await run('UPDATE expenses SET paid_by = ?, from_account = ? WHERE id = ?',
+          [req.body.paid_by ? Number(req.body.paid_by) : null, req.body.from_account ? Number(req.body.from_account) : null, req.params.id]);
+      }
       res.json({ success: true });
     } catch (e) { logError(req.method, req.path, e); res.status(500).json({ error: 'Server error' }); }
   });

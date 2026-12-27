@@ -141,3 +141,12 @@ export const bookingBrief = (b: any, role?: string) => [
   b.notes && `📝 ملاحظات: ${b.notes}`,
   '— Oscar Studio',
 ].filter(Boolean).join('\n');
+
+// Editing progress of each covered part
+export const SEG_EDIT_STATUS: Record<string, { label: string; hex: string; row: string }> = {
+  pending: { label: 'لم يبدأ', hex: '#d1d5db', row: 'border-gray-200' },
+  editing: { label: 'قيد المونتاج', hex: '#3b82f6', row: 'border-blue-200 bg-blue-50/40' },
+  render: { label: 'جاهز بدو ريندر', hex: '#f59e0b', row: 'border-amber-200 bg-amber-50/40' },
+  ready: { label: 'جاهز', hex: '#22c55e', row: 'border-green-200 bg-green-50/40' },
+};
+export const EDITOR_GROUPS: Record<string, string> = { boys: 'الشباب', girls: 'البنات' };

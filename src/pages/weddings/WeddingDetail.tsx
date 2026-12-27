@@ -6,6 +6,7 @@ import LoadingSpinner from '@/components/LoadingSpinner';
 import Toast from '@/components/Toast';
 import BookingForm from '@/components/weddings/BookingForm';
 import ArchiveGroup from '@/components/weddings/ArchiveGroup';
+import SegmentEdits from '@/components/weddings/SegmentEdits';
 import {
   STATUSES, STATUS_FLOW, SEGMENTS, CREW_ROLES, PAY_TYPES, PAYMENT_KINDS, EQUIPMENT_KINDS,
   CARD_STATES, CARD_FLOW, DELIVERY_FLAGS, ARCHIVE_STATUS, COPY_TYPES, api, fmtDate, money, todayStr, gb, estRange,
@@ -23,7 +24,7 @@ export default function WeddingDetail() {
   const [eqPick, setEqPick] = useState('');
   const [quick, setQuick] = useState<any>(null); // quick card for someone new
 
-  const [payForm, setPayForm] = useState({ amount: '', kind: 'installment', date: todayStr(), note: '' });
+  const [payForm, setPayForm] = useState<any>({ amount: '', kind: 'installment', date: todayStr(), note: '', date_approx: false });
   const [folder, setFolder] = useState<string | null>(null);
 
   const load = async () => {
@@ -97,7 +98,7 @@ export default function WeddingDetail() {
     e.preventDefault();
     try {
       await api(`/api/weddings/${id}/payments`, 'POST', payForm);
-      setPayForm({ amount: '', kind: 'installment', date: todayStr(), note: '' });
+      setPayForm({ amount: '', kind: 'installment', date: todayStr(), note: '', date_approx: false });
       ok('سُجلت الدفعة وأُضيفت للمالية');
       load();
     } catch (e2) { err(e2); }
@@ -189,6 +190,8 @@ export default function WeddingDetail() {
           ))}
         </div>
       )}
+
+      <SegmentEdits bookingId={id!} parts={b.segment_edits} onChange={load} onError={err} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Crew */}
@@ -318,7 +321,17 @@ export default function WeddingDetail() {
       <div className={card}>
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h2 className="font-bold text-gray-900 flex items-center gap-2"><HardDrive className="w-5 h-5 text-indigo-600" />الأرشيف: أين ملفات العريس؟</h2>
-          <span className={`text-xs px-2.5 py-1 rounded-full ${ast.color}`}>{ast.label}</span>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={async () => {
+              if (b.keep_files) { if (!window.confirm('إلغاء "احتفظ بالملفات"؟ رح يرجع يظهر بقائمة الجاهز للحذف بعد التسليم.')) return; await api(`/api/weddings/${id}/keep-files`, 'PUT', { keep: false }).catch(err); }
+              else { const reason = window.prompt('ليش بدنا نحتفظ بملفات هالفرح؟ (اختياري)', ''); if (reason === null) return; await api(`/api/weddings/${id}/keep-files`, 'PUT', { keep: true, reason }).catch(err); }
+              load();
+            }} className={`text-xs px-2.5 py-1 rounded-full border ${b.keep_files ? 'bg-purple-600 text-white border-purple-600' : 'border-gray-300 text-gray-600'}`}
+              title={b.keep_files ? (b.keep_reason || '') : 'منع حذف ملفات هالفرح'}>
+              🗂️ {b.keep_files ? `محفوظة — لا تُحذف${b.keep_reason ? ` (${b.keep_reason})` : ''}` : 'احتفظ بالملفات'}
+            </button>
+            <span className={`text-xs px-2.5 py-1 rounded-full ${ast.color}`}>{ast.label}</span>
+          </div>
         </div>
         <label className="block text-sm font-medium text-gray-700 mb-1">اسم مجلد العريس (نفس الاسم على كل الأجهزة)</label>
         <div className="flex gap-2 mb-1">
@@ -358,7 +371,7 @@ export default function WeddingDetail() {
         <div className="space-y-1 mb-4">
           {b.payments.map((p: any) => (
             <div key={p.id} className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2 text-sm">
-              <span>{PAYMENT_KINDS[p.kind]} — <b>{money(p.amount)}</b> <span className="text-gray-500">· {p.date}{p.note ? ` · ${p.note}` : ''}</span></span>
+              <span>{PAYMENT_KINDS[p.kind]} — <b>{money(p.amount)}</b> <span className="text-gray-500">· {p.date}{p.date_approx ? <span className="mr-1 text-[11px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800" title="التاريخ الدقيق غير معروف">تقريبي</span> : null}{p.note ? ` · ${p.note}` : ''}</span></span>
               <button onClick={async () => { if (window.confirm('حذف هذه الدفعة؟')) { await api(`/api/wedding-payments/${p.id}`, 'DELETE').catch(err); load(); } }} className="p-1 text-gray-400 hover:text-red-600"><X className="w-4 h-4" /></button>
             </div>
           ))}
@@ -369,6 +382,7 @@ export default function WeddingDetail() {
             {Object.entries(PAYMENT_KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
           <input type="date" className={input} value={payForm.date} onChange={(e) => setPayForm({ ...payForm, date: e.target.value })} />
+          <label className="flex items-center gap-1 text-xs text-gray-600 whitespace-nowrap"><input type="checkbox" checked={!!payForm.date_approx} onChange={(e) => setPayForm({ ...payForm, date_approx: e.target.checked })} />التاريخ الدقيق غير معروف</label>
           <input placeholder="ملاحظة" className={input + ' flex-1 min-w-[120px]'} value={payForm.note} onChange={(e) => setPayForm({ ...payForm, note: e.target.value })} />
           <button className="flex items-center gap-1 bg-green-600 text-white rounded-lg px-4 py-2 text-sm hover:bg-green-700"><Plus className="w-4 h-4" />تسجيل دفعة</button>
         </form>

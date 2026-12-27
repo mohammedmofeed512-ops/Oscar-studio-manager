@@ -6,12 +6,13 @@ import Toast from '@/components/Toast';
 import { EQUIPMENT_KINDS, EQUIPMENT_STATUS, CARD_STATES, api, gb } from '@/lib/weddings';
 
 const ICONS: Record<string, any> = { camera: Camera, memory: MemoryStick, hard: HardDrive, laptop: Laptop };
-const EMPTY = { kind: 'camera', code: '', name: '', model: '', capacity_gb: '', reserved_gb: '', status: 'active', notes: '' };
+const EMPTY = { kind: 'camera', code: '', name: '', alias: '', model: '', capacity_gb: '', reserved_gb: '', status: 'active', notes: '' };
 
 export default function Equipment() {
   const [rows, setRows] = useState<any[] | null>(null);
   const [tab, setTab] = useState('camera');
   const [form, setForm] = useState<any>(null);
+  const [q, setQ] = useState('');
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   const load = () => api('/api/equipment').then(setRows).catch(() => setRows([]));
@@ -40,7 +41,7 @@ export default function Equipment() {
   };
 
   if (!rows) return <LoadingSpinner />;
-  const list = rows.filter((r) => r.kind === tab);
+  const list = (rows.filter((r) => r.kind === tab)).filter((r: any) => !q.trim() || `${r.code} ${r.name || ''} ${r.alias || ''} ${r.model || ''} ${r.notes || ''}`.toLowerCase().includes(q.trim().toLowerCase()));
   const showCapacity = tab === 'memory' || tab === 'hard' || tab === 'laptop';
   const input = 'w-full border border-gray-300 rounded-lg px-3 py-2 text-sm outline-none';
 
@@ -68,6 +69,8 @@ export default function Equipment() {
         })}
       </div>
 
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="ابحث بالرمز أو الاسم أو الاسم المتداول (مثلاً: هارد إسلام، الأصفر)" className="border border-gray-300 rounded-lg px-3 py-2 text-sm w-full sm:w-96" />
+
       <div className="bg-white rounded-xl border border-gray-200 shadow-sm overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-gray-600">
@@ -86,7 +89,7 @@ export default function Equipment() {
             {list.map((r) => (
               <tr key={r.id} className="border-t border-gray-100">
                 <td className="p-3 font-mono font-bold">{r.code}</td>
-                <td className="p-3">{r.name || '—'}{r.model ? <span className="text-gray-500 text-xs"> · {r.model}</span> : ''}{r.notes ? <div className="text-xs text-gray-400">{r.notes}</div> : null}</td>
+                <td className="p-3">{r.alias && <div className="font-bold text-indigo-700">«{r.alias}»</div>}{r.name || '—'}{r.model ? <span className="text-gray-500 text-xs"> · {r.model}</span> : ''}{r.notes ? <div className="text-xs text-gray-400">{r.notes}</div> : null}</td>
                 {showCapacity && <td className="p-3">{r.capacity_gb ? (r.capacity_gb >= 1000 ? `${(r.capacity_gb / 1000).toFixed(r.capacity_gb % 1000 ? 1 : 0)} TB` : `${r.capacity_gb} GB`) : '—'}</td>}
                 <td className="p-3"><span className={`text-xs px-2 py-0.5 rounded-full ${r.status === 'active' ? 'bg-green-100 text-green-700' : r.status === 'maintenance' ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-500'}`}>{EQUIPMENT_STATUS[r.status]}</span></td>
                 <td className="p-3 text-xs">
@@ -139,6 +142,11 @@ export default function Equipment() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">{form.kind === 'memory' ? 'النوع / الماركة' : 'الاسم'}</label>
                 <input className={input} value={form.name || ''} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder={form.kind === 'camera' ? 'مثال: Sony A7 III' : form.kind === 'memory' ? 'مثال: SanDisk Extreme Pro' : form.kind === 'hard' ? 'مثال: هارد الأرشيف الأسود' : 'مثال: ماك بوك المونتاج'} />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">الاسم المتداول (اختياري)</label>
+                <input className={input} value={form.alias || ''} onChange={(e) => setForm({ ...form, alias: e.target.value })} placeholder="مثال: هارد إسلام 05، الهارد الأصفر" />
+                <p className="text-[11px] text-gray-400 mt-0.5">الاسم اللي بيستعمله الفريق بالكلام وبالجروبات</p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">الموديل / الرقم التسلسلي</label>
